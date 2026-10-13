@@ -1,0 +1,171 @@
+"""Ghi log JSON cho Wazuh (CLAUDE.md §8, §15.8).
+
+- File: <LOG_DIR>/app.json, mỗi sự kiện MỘT dòng JSON. Wazuh agent đọc bằng log_format json.
+- Trường chung, luôn đứng đầu: timestamp (UTC, ISO 8601), log_type, request_id, src_ip.
+- KHÔNG BAO GIỜ ghi mật khẩu, token đầy đủ, cookie, hash refresh token. Chỉ ghi token_id (jti).
+  Vì vậy 3 hàm log_* chỉ nhận keyword cố định, không có **kwargs: không có đường nào để
+  truyền nhầm một giá trị bí mật vào log.
+
+Ghi thread-safe và không xen dòng: mỗi dòng ghi bằng một lần os.write trên fd mở O_APPEND
+(kèm lock trong process). Với dòng ngắn hơn 4096 byte, O_APPEND cũng giữ dòng nguyên vẹn khi
+process khác (ví dụ scripts/seed.py) ghi cùng file; các trường dài đều bị cắt bớt bên dưới.
+"""
+
+import json
+import os
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+LOG_FILENAME = "app.json"
+
+AUTH_ACTIONS = frozenset({"login", "refresh", "logout"})
+LOGIN_RESULTS = frozenset({"success", "wrong_password", "unknown_user", "locked"})
+BEHAVIOR_EVENTS = frozenset({"stuffing_suspect", "bola_suspect", "refresh_reuse"})
+
+# Cắt các trường do client điều khiển: chặn làm ngập log và giữ mỗi dòng < 4096 byte.
+MAX_USER_AGENT_LEN = 512
+MAX_USERNAME_LEN = 128
+
+_lock = threading.Lock()
+_fd: int | None = None
+
+
+def setup(log_dir: Path) -> Path:
+    """Mở (hoặc mở lại) file log. Gọi một lần lúc khởi động, trước khi nhận request."""
+    global _fd
+    log_dir.mkdir(parents=True, exist_ok=True)
+    path = log_dir / LOG_FILENAME
+    # O_BINARY (chỉ có trên Windows): không đổi "\n" thành "\r\n" khi chạy test trên máy dev.
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags, 0o644)
+    with _lock:
+        old, _fd = _fd, fd
+    if old is not None:
+        os.close(old)
+    return path
+
+
+def close() -> None:
+    global _fd
+    with _lock:
+        old, _fd = _fd, None
+    if old is not None:
+        os.close(old)
+
+
+def _timestamp() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _write(log_type: str, request_id: str | None, src_ip: str | None, fields: dict[str, Any]) -> None:
+    record = {"timestamp": _timestamp(), "log_type": log_type, "request_id": request_id, "src_ip": src_ip, **fields}
+    line = (json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    with _lock:
+        if _fd is None:
+            raise RuntimeError("logging_json.setup() chưa được gọi")
+        os.write(_fd, line)
+
+
+def _truncate(value: str | None, limit: int) -> str | None:
+    return value[:limit] if value is not None else None
+
+
+def log_request(
+    *,
+    request_id: str,
+    src_ip: str | None,
+    user_id: int | None,
+    token_id: str | None,
+    method: str,
+    path: str,
+    route: str | None,
+    object_id: int | str | None,
+    status: int,
+    latency_ms: float,
+    user_agent: str | None,
+) -> None:
+    _write(
+        "request",
+        request_id,
+        src_ip,
+        {
+            "user_id": user_id,
+            "token_id": token_id,
+            "method": method,
+            # Phòng hờ: không bao giờ ghi query string (?access_token=..., CLAUDE.md §15.8)
+            "path": path.split("?", 1)[0],
+            "route": route,
+            "object_id": object_id,
+            "status": status,
+            "latency_ms": latency_ms,
+            "user_agent": _truncate(user_agent, MAX_USER_AGENT_LEN),
+        },
+    )
+
+
+def log_auth(
+    *,
+    request_id: str,
+    src_ip: str | None,
+    action: str,
+    username: str | None,
+    login_result: str | None = None,
+    user_id: int | None = None,
+) -> None:
+    """login_result chỉ dùng cho action=login (bắt buộc); refresh/logout để None."""
+    if action not in AUTH_ACTIONS:
+        raise ValueError(f"action không hợp lệ: {action!r}")
+    if action == "login":
+        if login_result not in LOGIN_RESULTS:
+            raise ValueError(f"login_result không hợp lệ cho login: {login_result!r}")
+    elif login_result is not None:
+        raise ValueError(f"login_result chỉ dùng cho action=login, không dùng cho {action!r}")
+    _write(
+        "auth",
+        request_id,
+        src_ip,
+        {
+            "action": action,
+            "username": _truncate(username, MAX_USERNAME_LEN),
+            "login_result": login_result,
+            "user_id": user_id,
+        },
+    )
+
+
+def log_behavior(
+    *,
+    request_id: str | None,
+    src_ip: str | None,
+    event_type: str,
+    user_id: int | None,
+    token_id: str | None,
+    count: int,
+    window_s: int,
+    threshold: int,
+    owned_count: int | None = None,
+    family_id: str | None = None,
+) -> None:
+    """owned_count bắt buộc với bola_suspect, family_id bắt buộc với refresh_reuse (CLAUDE.md §8)."""
+    if event_type not in BEHAVIOR_EVENTS:
+        raise ValueError(f"event_type không hợp lệ: {event_type!r}")
+    if (owned_count is not None) != (event_type == "bola_suspect"):
+        raise ValueError("owned_count bắt buộc với bola_suspect và chỉ dùng cho bola_suspect")
+    if (family_id is not None) != (event_type == "refresh_reuse"):
+        raise ValueError("family_id bắt buộc với refresh_reuse và chỉ dùng cho refresh_reuse")
+
+    fields: dict[str, Any] = {
+        "event_type": event_type,
+        "user_id": user_id,
+        "token_id": token_id,
+        "count": count,
+        "window_s": window_s,
+        "threshold": threshold,
+    }
+    if owned_count is not None:
+        fields["owned_count"] = owned_count
+    if family_id is not None:
+        fields["family_id"] = family_id
+    _write("behavior", request_id, src_ip, fields)

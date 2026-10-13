@@ -14,6 +14,7 @@ from collections.abc import Iterator
 
 import uvicorn
 
+from app import logging_json
 from app.config import get_settings
 from app.main import create_app, create_internal_app
 
@@ -62,6 +63,8 @@ async def _serve_all(servers: list[uvicorn.Server]) -> None:
 def main() -> None:
     # Đọc cấu hình trước khi mở cổng: thiếu cờ, secret mẫu, khóa sai -> dừng ngay tại đây.
     settings = get_settings()
+    # Mở file log trước khi mở cổng: thư mục log không ghi được -> dừng ngay, không mất log lúc đo.
+    logging_json.setup(settings.log_dir)
 
     forwarded_allow_ips = os.environ.get("FORWARDED_ALLOW_IPS")
     if not forwarded_allow_ips:
@@ -88,7 +91,8 @@ def main() -> None:
         )
     )
 
-    # Tạm dùng logger của uvicorn; chuyển sang logging_json.py khi có (CLAUDE.md §8).
+    # Snapshot đi qua logger của uvicorn (docker logs), không vào app.json: app.json chỉ có
+    # 3 log_type của CLAUDE.md §8.
     logger.info("Cấu hình khởi động: %s", json.dumps(settings.startup_snapshot(), ensure_ascii=False))
     logger.info("forwarded_allow_ips=%s", forwarded_allow_ips)
 
