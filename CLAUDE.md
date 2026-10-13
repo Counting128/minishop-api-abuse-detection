@@ -105,7 +105,7 @@ App chính (8000) để nguyên `/docs`, `/redoc`, `/openapi.json` bật mặc �
 - **Rotation** (RFC 9700 §4.14.2): mỗi lần refresh cấp token mới, token cũ bị vô hiệu nhưng vẫn nhớ quan hệ. Nếu token đã vô hiệu bị dùng lại: **API tự thu hồi cả family ngay** (đây là cơ chế ngăn chặn, không chờ Wazuh) và ghi sự kiện `refresh_reuse`.
 - **DPoP** (RFC 9449 §4.3): kiểm tra đủ các bước: `typ` phải là `dpop+jwt`, `alg` bất đối xứng (ES256), chữ ký khớp `jwk`, `jwk` không chứa khóa riêng, `htm`/`htu` khớp request, `iat` trong cửa sổ 60 giây, `ath` khớp hash access token, khóa khớp `cnf.jkt`. Lưu `jti` của proof trong Redis trong thời gian cửa sổ để chặn dùng lại proof. Refresh token cũng gắn với khóa DPoP.
 - Phía trình duyệt: khóa DPoP tạo bằng WebCrypto **không xuất được**, lưu trong IndexedDB.
-- Hàm dùng chung `make_dpop_proof(method, url, access_token=None)` (Python, PyJWT) cho Locust và script. Lưu ý PyJWT mặc định đặt `typ`, phải ghi đè thành `dpop+jwt`.
+- Hàm dùng chung `make_dpop_proof(method, url, access_token=None)` (Python, PyJWT) cho Locust và script. Lưu ý PyJWT mặc định đặt `typ`, phải ghi đè thành `dpop+jwt`. (Thực tế proof phải gắn với một khóa, nên khóa do `DPoPKey` trong `common/dpop.py` giữ và signature là `make_dpop_proof(key, method, url, access_token=None, nonce=None)`.)
 
 ## 8. Log JSON
 
