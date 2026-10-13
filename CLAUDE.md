@@ -208,7 +208,8 @@ Access token là JWT stateless nên để thu hồi giữa chừng, mỗi reques
 ### 15.5 Endpoint internal
 
 - `POST /internal/revoke` theo `token_id`: thu hồi token đó **và cả family** của nó.
-- `POST /internal/lock`: đặt trạng thái `locked` cho user **và** nâng `revoke_after` lên thời điểm hiện tại, giữ trong `LOCK_DEFAULT_S` (mặc định 900s).
+- `POST /internal/revoke` theo `user_id`: đặt `user:revoke_after` = hiện tại (chặn cả access lẫn refresh cấp trước mốc). Active response nên ưu tiên cách này cho thu hồi bền vững (xem `docs/issues-week1.md`).
+- `POST /internal/lock`: đặt `user:locked` cho user với TTL = thời gian khóa (mặc định `LOCK_DEFAULT_S=900s`, tự mở khi hết hạn), **và** nâng `revoke_after` lên thời điểm hiện tại (watermark **vĩnh viễn, không TTL** — token cấp trước mốc chết luôn, kể cả sau khi hết khóa).
 - Server internal 8081 **không** phát `log_type:request` (tránh lẫn với traffic người dùng); nếu cần audit riêng thì phối hợp với Thiện, ghi kênh khác.
 
 ### 15.6 Hành vi ở Before

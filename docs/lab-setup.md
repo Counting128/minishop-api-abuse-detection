@@ -128,7 +128,8 @@ curl    http://192.168.50.30:8000/health  # phải KHÔNG kết nối được
 curl    http://192.168.50.30:8081/internal/revoke  # phải KHÔNG kết nối được
 ```
 
-`GET /health` qua Nginx trả `{"status":"ok"}`. Lưu ý: `/api/products` và các endpoint nghiệp vụ
-khác CHƯA có ở khung tuần 1 (sẽ viết ở phần nghiệp vụ), nên mốc "chạy được" hiện tại là `/health`.
+`GET /health` qua Nginx trả `{"status":"ok"}`. Khung tuần 1 đã có `/auth/*`, `/api/products`,
+`/api/orders/{id}` (+`/invoice`), `/api/me`. Sau khi chạy `seed.py`, `GET /api/products` trả danh sách sản phẩm —
+đây là mốc 'chạy được' đầy đủ end-to-end (Nginx → API → Postgres).
 
 Tất cả khóa, cert, `.env`, log đều đã gitignore. Không commit chúng.

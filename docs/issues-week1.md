@@ -1,5 +1,35 @@
 # Issues tuần 1
 
+## Trạng thái & bàn giao (cho Thiện)
+
+**Phần backend (Bảo) — ĐÃ XONG, 114 test xanh, đã push GitHub:**
+- `auth.py` + `security.py`: login/refresh/logout, `get_current_user`, JWT ES256, refresh token trong Redis, thu hồi/khóa qua Redis.
+- `routers/`: `/api/products`, `/api/orders/{id}` (BOLA cố ý ở Before), `/invoice` (cố ý mở), `/api/me`.
+- `routers/internal.py` (cổng 8081): `/internal/revoke`, `/internal/lock`.
+- `logging_json.py` + middleware: ghi `app.json` (request/auth/behavior).
+- Nginx log sạch → `nginx.json`.
+- `seed.py`: 26 user / 50 sản phẩm / ~247 đơn + `kb1_combos.txt` + `users.csv`.
+- `common/dpop.py`: `make_dpop_proof` cho Locust/attack.
+
+**Giao diện sẵn cho Thiện (đã chốt, cứ dựa vào):**
+- Log: `app.json` (3 `log_type`) + `nginx.json` — định dạng đầy đủ ở `docs/log-format.md`. Decoder cần map `src_ip` → `srcip`.
+- Active response gọi API nội bộ 8081 (header `X-Internal-Key`): `/internal/revoke` {token_id|user_id}, `/internal/lock` {user_id, seconds?}. Ưu tiên revoke theo `user_id`.
+- Chặn IP KB1: ghi đè `deploy/nginx/blocklist.map` tại chỗ (cùng inode) rồi `nginx -s reload`.
+- Dữ liệu: chạy `seed.py`; combo KB1 ở `attacks/kb1_combos.txt`; mật khẩu Locust ở `locust/users.csv`.
+- DPoP proof cho Locust/attack: `from common.dpop import make_dpop_proof, DPoPKey`.
+
+**Chưa chạy (chung):**
+- [ ] Smoke test Docker end-to-end trên App VM — xem mục bên dưới. Đây là mốc 'xong tuần 1'.
+
+**Việc tiếp theo của Thiện:**
+- [ ] Dựng App VM (Ubuntu 24.04) + Wazuh OVA theo `docs/lab-setup.md`; cài Wazuh agent trên App VM.
+- [ ] Wazuh decoder đọc `app.json` + `nginx.json` (`log_format json`), map `src_ip`→`srcip`.
+- [ ] Rule tương quan KB1/KB2/KB3 + active response (chặn IP qua `blocklist.map`; gọi `/internal/revoke`, `/internal/lock`).
+- [ ] `backend/app/behavior.py`: module đếm hành vi (cờ `BEHAVIOR_MODULE`), dùng Redis cửa sổ trượt, gọi `logging_json.log_behavior`; ngưỡng theo §9/§15.9 (stuffing_suspect, bola_suspect).
+- [ ] Script tấn công: KB1 (dùng `kb1_combos.txt`, 20 IP, giả `X-Forwarded-For`), KB2 (ffuf duyệt `/api/orders/{id}` + `/invoice`), KB3 (3a Referer, 3b refresh reuse).
+- [ ] Locust traffic hợp lệ (dùng `users.csv`, DPoP khi After); sinh `locust/constraints.txt`.
+- [ ] Hiệu chỉnh ngưỡng rate limit Nginx và ngưỡng module bằng Locust.
+
 ## Việc còn treo
 
 - [x] **Sinh `backend/constraints.txt`** (bước 7): `pip freeze` trong container `api` (31 gói, gồm
@@ -27,7 +57,7 @@
 
 ### [Tuần 1] Smoke test Docker end-to-end (CHƯA chạy)
 
-Unit test đã xanh (50 passed) nhưng chưa kiểm trên stack Docker thật. Chạy khi App VM sẵn sàng:
+Unit test đã xanh (114 passed) nhưng chưa kiểm trên stack Docker thật. Chạy khi App VM sẵn sàng:
 
 ```bash
 docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
@@ -35,9 +65,12 @@ docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 
 Kỳ vọng:
 
-- `curl -k "https://<app>/health?access_token=abc"` → 200; `app.json` KHÔNG có dòng cho `/health` (đã loại trừ).
-- `curl -k "https://<app>/api/products"` → tuần 1 chưa có route → 404; `app.json` PHẢI có 1 dòng
-  `log_type:"request"`, `path:"/api/products"`, `route:null`, `status:404`, KHÔNG chứa `"abc"`.
+- Chạy seed để có dữ liệu:
+  `docker compose --env-file .env -f deploy/docker-compose.yml exec api python -m scripts.seed`
+- `curl -k "https://<app>/health?access_token=abc"` → 200; `app.json` KHÔNG có dòng cho `/health`.
+- `curl -k "https://<app>/api/products"` → 200, trả danh sách sản phẩm; `app.json` có 1 dòng
+  `log_type:"request"`, `path:"/api/products"`, `route:"/api/products"`, `status:200`, KHÔNG chứa `"abc"`.
+- `curl -k "https://<app>/api/khong-ton-tai"` → 404; `app.json` có dòng `route:null`, `status:404`.
 - `tail /var/log/minishop/app.json` trên App VM thấy log JSON xuất hiện.
 
 Điều kiện môi trường:
