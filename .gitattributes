@@ -1,0 +1,8 @@
+# Repo được sửa trên Windows nhưng chạy trên Linux: script shell và file cấu hình
+# trong container phải giữ LF, CRLF làm hỏng shebang (`/bin/sh^M: not found`).
+*.sh            text eol=lf
+Dockerfile      text eol=lf
+*.conf          text eol=lf
+*.template      text eol=lf
+*.map           text eol=lf
+.env.example    text eol=lf

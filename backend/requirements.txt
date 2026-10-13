@@ -1,0 +1,12 @@
+# Python 3.13 (Docker: python:3.13-slim). Phiên bản kiểm bằng `pip index versions`
+# trên Python 3.13; đã xác nhận có wheel cp313/abi3 cho manylinux x86_64.
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+sqlalchemy==2.1.4
+psycopg[binary]==3.3.6
+redis==8.1.0
+# pyjwt và cryptography: giữ cùng phiên bản với locust/requirements.txt (DPoP proof)
+pyjwt==2.15.1
+cryptography==50.0.2
+argon2-cffi==25.1.0
+pydantic-settings==2.15.0

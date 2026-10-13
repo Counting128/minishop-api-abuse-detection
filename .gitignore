@@ -1,0 +1,51 @@
+# --- Bí mật và cấu hình môi trường (CLAUDE.md §13) ---
+.env
+.env.*
+!.env.example
+
+# --- Khóa và chứng chỉ ---
+# Cặp khóa EC ký access token (sinh bằng deploy/gen-keys.sh)
+deploy/keys/
+# Cert TLS tự ký cho Nginx (sinh bằng deploy/gen-cert.sh)
+deploy/nginx/certs/
+*.pem
+*.key
+*.crt
+*.csr
+
+# --- Dữ liệu sinh ra bởi backend/scripts/seed.py (sinh lại được, seed 2026) ---
+attacks/kb1_combos.txt
+locust/users.csv
+
+# --- Blocklist thật (Wazuh active response ghi vào); chỉ commit .example ---
+deploy/nginx/blocklist.map
+
+# --- Log ---
+logs/
+*.log
+/var/log/minishop/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# --- Frontend (React, làm sau tuần 2) ---
+node_modules/
+dist/
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Các file tạm ---
+*.pdf

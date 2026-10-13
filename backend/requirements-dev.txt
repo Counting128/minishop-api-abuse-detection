@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==9.1.1
+fakeredis==2.39.0
+# TestClient của FastAPI và make_dpop_proof(); cùng bản với locust/requirements.txt
+httpx==0.28.1

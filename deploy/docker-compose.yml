@@ -1,0 +1,106 @@
+# Mini shop – lab Before/After (CLAUDE.md §2). Compose nằm trong deploy/, .env ở gốc repo,
+# nên LUÔN chạy kèm --env-file ../.env (xem docs/lab-setup.md §5):
+#   docker compose --env-file ../.env -f deploy/docker-compose.yml up -d --build
+# Đường dẫn volume/build dưới đây tương đối theo thư mục deploy/.
+
+name: minishop
+
+networks:
+  # Nginx <-> API
+  frontend:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+  # API <-> PostgreSQL, Redis. internal: true -> không có route ra ngoài.
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
+
+volumes:
+  pgdata:
+  redisdata:
+
+services:
+  nginx:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    # Cổng duy nhất mở ra ngoài App VM (CLAUDE.md §2).
+    ports:
+      - "443:443"
+    environment:
+      # Chọn snippet realip theo cờ; chỉ thay đúng biến này khi envsubst (CLAUDE.md §5).
+      TRUST_ANY_XFF: ${TRUST_ANY_XFF}
+      NGINX_ENVSUBST_FILTER: TRUST_ANY_XFF
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      # :ro = container chỉ đọc. Wazuh active response ghi file này Ở HOST rồi `nginx -s reload`.
+      - ./nginx/blocklist.map:/etc/nginx/blocklist.map:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - frontend
+
+  api:
+    build:
+      context: ../backend
+    image: minishop-api:dev
+    restart: unless-stopped
+    # 8000 KHÔNG publish (chỉ Nginx trên mạng frontend gọi tới). Chỉ 8081 internal,
+    # bind trên 127.0.0.1 của App VM cho script active response (CLAUDE.md §6).
+    ports:
+      - "127.0.0.1:8081:8081"
+    # Mọi biến trong .env (cờ, ngưỡng, secret, host db/redis) vào container.
+    env_file:
+      - ../.env
+    volumes:
+      # Cặp khóa ES256 ký token, chỉ đọc (CLAUDE.md §7; sinh bằng deploy/gen-keys.sh).
+      - ./keys:/run/keys:ro
+      # Log JSON cho Wazuh agent đọc (CLAUDE.md §8). LOG_HOST_DIR trên host phải chown UID 10001.
+      - ${LOG_HOST_DIR}:/var/log/minishop
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+
+  db:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # $$ để shell trong container tự nở biến, không phải compose interpolate.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - backend
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # appendonly: refresh token nằm ở Redis, restart không được mất (CLAUDE.md §7, KB3).
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend

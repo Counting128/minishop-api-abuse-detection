@@ -1,0 +1,61 @@
+# Template cho Nginx (CLAUDE.md §5, §8, §10). Image chính thức chạy envsubst trên
+# /etc/nginx/templates/*.template -> /etc/nginx/conf.d/default.conf lúc khởi động.
+# CHỈ biến ${TRUST_ANY_XFF} được thay (đặt NGINX_ENVSUBST_FILTER=TRUST_ANY_XFF ở compose);
+# mọi $biến_nginx khác ($remote_addr, $host, $blocked, ...) phải giữ nguyên.
+# File này nằm trong http{} (nginx.conf include conf.d/*.conf), nên geo/limit_req_zone hợp lệ ở đây.
+
+# --- Chặn IP (phần của Thiện): Wazuh active response ghi "<ip> 1;" vào blocklist.map rồi reload ---
+# geo mặc định dùng $remote_addr (IP SAU realip = đúng src_ip được ghi log).
+geo $blocked {
+    default 0;
+    include /etc/nginx/blocklist.map;
+}
+
+# --- Rate limit baseline (Before VÀ After, không phải cờ) ---
+# Key = $binary_remote_addr SAU realip: ở Before, mỗi X-Forwarded-For giả thành một key
+# riêng nên credential stuffing phân tán (25 lần/IP) lọt qua -> đúng KB1 (module hành vi mới bắt).
+# Ngưỡng đặt lỏng, chỉ chặn hammering thô; sẽ hiệu chỉnh theo Locust (docs/issues-week1.md).
+limit_req_zone $binary_remote_addr zone=perip:10m rate=50r/s;
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+
+    server_tokens off;
+
+    ssl_certificate     /etc/nginx/certs/server.crt;
+    ssl_certificate_key /etc/nginx/certs/server.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+
+    # Lấy IP client theo cờ TRUST_ANY_XFF: realip_on.conf (Before) hoặc realip_off.conf (After).
+    # PHẢI ở cấp server: realip chạy ở POST_READ, trước khi limit_req/geo đọc $remote_addr.
+    # Sau include này, $remote_addr đã mang khác biệt Before/After; location chỉ việc forward nó.
+    include /etc/nginx/snippets/realip_${TRUST_ANY_XFF}.conf;
+
+    # IP đã bị Wazuh gắn cờ -> 403 (sau realip nên khớp src_ip đã log).
+    if ($blocked) {
+        return 403;
+    }
+
+    client_max_body_size 1m;
+
+    location / {
+        limit_req zone=perip burst=100 nodelay;
+        limit_req_status 429;
+
+        # Chỉ proxy tới server chính 8000. KHÔNG proxy tới 8081 (internal, chỉ 127.0.0.1 App VM).
+        proxy_pass http://api:8000;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Ghi đè X-Forwarded-For = $remote_addr (sau realip). Before: $remote_addr là IP giả
+        # (realip_on đã tin XFF); After: IP thật. Đặt Ở ĐÂY cùng cấp với các proxy_set_header
+        # trên: location có proxy_set_header thì KHÔNG kế thừa proxy_set_header cấp server,
+        # nên không thể để dòng này trong snippet cấp server (XFF giả sẽ lọt nguyên lên app).
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}

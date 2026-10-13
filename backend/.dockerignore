@@ -1,0 +1,8 @@
+# Chỉ cần requirements.txt, docker-entrypoint.sh, app/, scripts/ trong build context.
+tests/
+requirements-dev.txt
+pytest.ini
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.venv/
