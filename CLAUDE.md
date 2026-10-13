@@ -201,7 +201,7 @@ Các quyết định chốt sau khi rà soát thiết kế. Khi mâu thuẫn v�
 
 Access token là JWT stateless nên để thu hồi giữa chừng, mỗi request kiểm tra Redis:
 - **jti denylist**: `jti` nằm trong denylist → từ chối.
-- **`revoke_after` theo user**: nếu `revoke_after[user_id]` > `iat` của token → từ chối (vô hiệu mọi access token cấp trước mốc đó).
+- **`revoke_after` theo user**: `iat ≤ revoke_after` → từ chối (so sánh theo giây, token cấp trong cùng giây với lệnh thu hồi cũng bị chặn).
 - **user bị khóa**: nếu user đang trong trạng thái `locked` → từ chối.
 - Lưu `jti → family_id` trong Redis để từ một access token lần ngược ra family khi cần thu hồi.
 
@@ -225,6 +225,7 @@ Access token là JWT stateless nên để thu hồi giữa chừng, mỗi reques
 - File log: `/var/log/minishop/app.json`.
 - Trường `path` **loại bỏ query string** (tránh ghi `?access_token=` vào log).
 - **Không bao giờ** ghi hash của refresh token vào log.
+- Log Nginx: `/var/log/minishop/nginx.json`, `log_type` `"nginx"`, không có query string và referer. `app.json` chỉ chứa 3 `log_type` của §8. Error log Nginx không gửi Wazuh.
 
 ### 15.9 BOLA – chi tiết đếm
 

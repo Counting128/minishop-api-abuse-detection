@@ -39,6 +39,9 @@ services:
       - ./nginx/certs:/etc/nginx/certs:ro
       # :ro = container chỉ đọc. Wazuh active response ghi file này Ở HOST rồi `nginx -s reload`.
       - ./nginx/blocklist.map:/etc/nginx/blocklist.map:ro
+      # Cùng thư mục log với api: Nginx ghi nginx.json cạnh app.json (docs/log-format.md).
+      # Master nginx chạy root nên tạo được file trong thư mục của UID 10001.
+      - ${LOG_HOST_DIR}:/var/log/minishop
     depends_on:
       api:
         condition: service_healthy

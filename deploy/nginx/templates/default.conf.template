@@ -17,12 +17,31 @@ geo $blocked {
 # Ngưỡng đặt lỏng, chỉ chặn hammering thô; sẽ hiệu chỉnh theo Locust (docs/issues-week1.md).
 limit_req_zone $binary_remote_addr zone=perip:10m rate=50r/s;
 
+# --- Access log JSON đã làm sạch cho Wazuh (CLAUDE.md §15.8, docs/log-format.md §2) ---
+# - path = $uri: KHÔNG dùng $request / $request_uri vì có query string (?access_token=... ở Before).
+# - KHÔNG ghi $http_referer (Before: Referer chứa URL có token), Authorization, Cookie.
+# - src_ip = $remote_addr SAU realip, khớp src_ip trong app.json.
+# log_format chỉ hợp lệ ở khối http (file này nằm trong http{}).
+log_format minishop_json escape=json
+    '{"timestamp":"$time_iso8601","log_type":"nginx","src_ip":"$remote_addr",'
+    '"method":"$request_method","path":"$uri","status":$status,'
+    '"bytes":$body_bytes_sent,"request_time":$request_time,'
+    '"user_agent":"$http_user_agent","limit_req":"$limit_req_status"}';
+
 server {
     listen 443 ssl;
     http2 on;
     server_name _;
 
     server_tokens off;
+
+    # Khai báo access_log ở cấp server thay thế access_log "main" của nginx.conf mặc định
+    # (format main có $request và $http_referer, tức có query string và token).
+    # nginx.json nằm cạnh app.json trong thư mục bind mount, KHÔNG ghi chung file.
+    access_log /var/log/minishop/nginx.json minishop_json;
+    access_log /dev/stdout minishop_json;
+    # error_log giữ mặc định (stderr -> docker logs), KHÔNG gửi Wazuh: khi limit_req chặn,
+    # error log ghi nguyên request kèm query và referrer, ở Before có thể chứa token.
 
     ssl_certificate     /etc/nginx/certs/server.crt;
     ssl_certificate_key /etc/nginx/certs/server.key;
