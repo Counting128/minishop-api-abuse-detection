@@ -61,7 +61,6 @@ class Settings(BaseSettings):
     access_token_ttl_s: PositiveInt
     refresh_token_ttl_s: PositiveInt
     dpop_iat_window_s: PositiveInt
-    cookie_secure: bool
 
     # --- 4. Endpoint internal (CLAUDE.md §6) ---
     internal_api_key: SecretStr

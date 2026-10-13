@@ -182,7 +182,7 @@ def test_concurrent_writes_do_not_interleave(log_file):
 
 
 @pytest.fixture
-def client(log_file):
+def client(env, log_file):  # env: ReferrerPolicyMiddleware đọc cờ TOKEN_IN_URL
     app = create_app()
 
     @app.get("/api/x")
