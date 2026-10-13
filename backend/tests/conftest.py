@@ -1,17 +1,43 @@
-"""Fixture dùng chung: cặp khóa thử và biến môi trường = .env.example (profile Before)."""
+"""Fixture dùng chung: khóa thử, biến môi trường (profile Before), DB có dữ liệu, client API + internal."""
 
+from decimal import Decimal
+from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
+import fakeredis
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
+from app import logging_json, security
 from app.config import get_settings
+from app.db import get_db, init_db
+from app.main import create_app, create_internal_app
+from app.models import Order, OrderItem, Product, User
+from app.security import get_redis
 
 ENV_EXAMPLE = Path(__file__).resolve().parents[2] / ".env.example"
 
 # Mật khẩu có đủ ký tự hay làm hỏng URL: @ : / dấu cách + %
 TRICKY_PASSWORD = "p@ss:w/rd +x%" + "z" * 30
+
+PASSWORDS = {
+    "admin": "Admin-Str0ng-Pw!",
+    "alice": "Alice-Str0ng-Passw0rd!",
+    "bob": "Bob-Str0ng-Passw0rd!",
+}
+INTERNAL_KEY = "k" * 40  # khớp INTERNAL_API_KEY mà fixture env đặt
+
+
+@lru_cache
+def cached_hash(password: str) -> str:
+    """Băm Argon2 chậm; cache để nhiều test dùng lại cùng một hash."""
+    return security.hash_password(password)
 
 
 def _read_env_example() -> dict[str, str]:
@@ -80,3 +106,103 @@ def env(monkeypatch: pytest.MonkeyPatch, keys):
     set_env()
     yield set_env
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def log_file(tmp_path: Path):
+    path = logging_json.setup(tmp_path / "logs")
+    yield path
+    logging_json.close()
+
+
+@pytest.fixture
+def fake_redis():
+    return fakeredis.FakeRedis(decode_responses=True)
+
+
+@pytest.fixture
+def seeded(env):
+    """SQLite in-memory + admin/alice/bob, mỗi người 2 đơn có order_item. Trả namespace tiện tra cứu.
+
+    seeded.users[name] -> User; seeded.orders[name] -> list[Order]; seeded.session_factory.
+    """
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    init_db(engine)
+    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with session_factory() as s:
+        products = [
+            Product(name="Áo thun", price=Decimal("199000.00")),
+            Product(name="Quần jean", price=Decimal("499000.00")),
+            Product(name="Nón", price=Decimal("89000.00")),
+        ]
+        s.add_all(products)
+        users = {
+            "admin": User(
+                username="admin", password_hash=cached_hash(PASSWORDS["admin"]), role="admin",
+                full_name="Quản trị", email="admin@lab",
+            ),
+            "alice": User(
+                username="alice", password_hash=cached_hash(PASSWORDS["alice"]),
+                full_name="Alice", email="alice@lab",
+            ),
+            "bob": User(
+                username="bob", password_hash=cached_hash(PASSWORDS["bob"]),
+                full_name="Bob", email="bob@lab",
+            ),
+        }
+        s.add_all(users.values())
+        s.flush()
+
+        orders: dict[str, list[Order]] = {name: [] for name in users}
+        # Đan xen đơn giữa các user để ID không gom theo user (CLAUDE.md §12).
+        for round_ in range(2):
+            for name, user in users.items():
+                order = Order(
+                    user_id=user.id, status="paid", total=Decimal("0.00"), shipping_address=f"{name}-{round_}"
+                )
+                product = products[(round_ + len(name)) % len(products)]
+                qty = round_ + 1
+                order.items.append(OrderItem(product=product, quantity=qty, unit_price=product.price))
+                order.total = Decimal(qty) * product.price
+                s.add(order)
+                s.flush()
+                orders[name].append(order)
+        s.commit()
+
+    yield SimpleNamespace(session_factory=session_factory, users=users, orders=orders)
+    engine.dispose()
+
+
+@pytest.fixture
+def api_client(seeded, log_file, fake_redis):
+    """Client cho app chính 8000, override DB + Redis bằng SQLite/fakeredis của test."""
+    app = create_app()
+
+    def override_db():
+        with seeded.session_factory() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_redis] = lambda: fake_redis
+    return TestClient(app, base_url="https://testserver")
+
+
+@pytest.fixture
+def internal_client(env, fake_redis):
+    """Client cho app internal 8081, kèm X-Internal-Key hợp lệ; chia sẻ fake_redis với api_client."""
+    app = create_internal_app()
+    app.dependency_overrides[get_redis] = lambda: fake_redis
+    client = TestClient(app, base_url="https://testserver")
+    client.headers["X-Internal-Key"] = INTERNAL_KEY
+    return client
+
+
+def login(client: TestClient, username: str) -> str:
+    """Đăng nhập, trả access token (cookie refresh được lưu trong client.cookies)."""
+    response = client.post("/auth/login", json={"username": username, "password": PASSWORDS[username]})
+    assert response.status_code == 200, response.text
+    return response.json()["access_token"]
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}

@@ -60,3 +60,11 @@ theo cờ, hoặc dùng thẻ `<meta name="referrer" content="unsafe-url">` tron
 (`ReferrerPolicyMiddleware`) chưa đủ, vì trình duyệt áp policy theo trang HTML đang mở chứ không theo response JSON
 của API. Mặc định trình duyệt dùng `strict-origin-when-cross-origin`, chỉ gửi origin chứ không gửi query, nên thiếu
 header này thì token không lộ và KB3a ở Before không tái hiện được.
+
+### [Internal] Chọn revoke theo user_id hay token_id (cho script active response)
+
+Active response bền vững nên **revoke theo `user_id`** (watermark `user:revoke_after` vĩnh viễn, không TTL):
+token cấp trước mốc chết luôn, kể cả sau khi lock hết hạn. Revoke theo `token_id` chỉ hiệu lực khi token còn
+trong `ACCESS_TOKEN_TTL_S` (5 phút), vì `jti_family:{jti}` hết hạn theo access token — quá đó `/internal/revoke`
+`{token_id}` trả `revoked:false` dù family (refresh) vẫn sống 24h. KB2 bắt token đang hoạt động nên thực tế luôn
+còn tươi, nhưng script nên ưu tiên `user_id` khi đã tương quan ra được tài khoản.

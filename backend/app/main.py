@@ -19,6 +19,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import auth, logging_json
+from app.routers import internal, me, orders, products
 from app.config import get_settings
 
 # Không ghi log_type:request cho các path này (so khớp nguyên path): HEALTHCHECK của Docker
@@ -132,7 +133,9 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth.router)
-    # TODO: include_router products, orders, me
+    app.include_router(products.router)
+    app.include_router(orders.router)
+    app.include_router(me.router)
 
     app.add_middleware(ReferrerPolicyMiddleware)
     # Thêm middleware log SAU CÙNG để nó nằm ngoài cùng (add_middleware chèn lên đầu chồng),
@@ -164,5 +167,5 @@ def create_internal_app() -> FastAPI:
             return JSONResponse({"detail": "invalid internal key"}, status_code=status.HTTP_401_UNAUTHORIZED)
         return await call_next(request)
 
-    # TODO: include_router(internal.router) – POST /internal/revoke, POST /internal/lock
+    app.include_router(internal.router)
     return app
