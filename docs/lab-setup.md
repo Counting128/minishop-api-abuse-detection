@@ -133,3 +133,36 @@ curl    http://192.168.50.30:8081/internal/revoke  # phải KHÔNG kết nối �
 đây là mốc 'chạy được' đầy đủ end-to-end (Nginx → API → Postgres).
 
 Tất cả khóa, cert, `.env`, log đều đã gitignore. Không commit chúng.
+
+## 7. Topology, mạng và stack (tham chiếu, CLAUDE.md §2–§3)
+
+| VM | Hệ điều hành | IP | Ghi chú |
+|---|---|---|---|
+| Kali | Kali Linux (rolling) | External .10, IP ảo .101–.120 | Tấn công |
+| Client | Ubuntu Server 24.04 LTS | External .20 | Locust (traffic hợp lệ) |
+| App VM | Ubuntu Server 24.04 LTS | External .30, SOC .11 | Docker Compose, Wazuh agent 4.14.8 |
+| Wazuh | OVA chính thức (Wazuh 4.14.8) | SOC .10 | Manager, indexer, dashboard |
+
+- External: `192.168.50.0/24`; SOC: `10.10.30.0/24`.
+- Trong App VM, Docker có 2 mạng:
+  - `frontend` `172.20.0.0/24`: Nginx ↔ API.
+  - `backend` `172.21.0.0/24`, `internal: true`: API ↔ PostgreSQL, Redis.
+- App VM chỉ mở 443 ra ngoài. API, DB, Redis **không publish cổng** ra ngoài.
+- Tất cả VM đồng bộ giờ bằng chrony. Thời gian trong log dùng **UTC, ISO 8601**.
+- `src_ip` lấy từ IP mà Nginx thấy. After: Nginx ghi đè `X-Forwarded-For` bằng `$remote_addr`;
+  uvicorn chạy `--proxy-headers --forwarded-allow-ips 172.20.0.0/24`.
+
+**Stack**: Python 3.13 (`python:3.13-slim`), FastAPI, Uvicorn, SQLAlchemy 2, PostgreSQL, Redis.
+PyJWT kèm `cryptography` (ký/kiểm JWT, DPoP proof ES256), `argon2-cffi` (băm mật khẩu).
+Nginx reverse proxy + phục vụ frontend React. Locust (traffic hợp lệ), ffuf, Burp Suite, script `httpx` (tấn công).
+Ghim phiên bản trong `requirements.txt` (gói trực tiếp) và `backend/constraints.txt` (sinh bằng `pip freeze`
+trong container `api`) để Before/After tái lập được. Dockerfile cài bằng
+`pip install --only-binary=:all: -c constraints.txt -r requirements.txt`.
+
+## 8. Vệ sinh repo (CLAUDE.md §13, §15.12)
+
+- Sau `git init`: xác minh `.env`, `deploy/keys/`, `deploy/nginx/certs/`, `deploy/nginx/blocklist.map` đã bị ignore.
+- `*.pdf` trong `.gitignore` sẽ loại luôn `TaiLieu_BaoCao/` — cần ngoại lệ nếu muốn commit báo cáo.
+- Comment đầu `docker-compose.yml` phải khớp mục 5 ở trên.
+- Active response (Thiện) phải **ghi đè `blocklist.map` tại chỗ (cùng inode)** rồi `nginx -s reload`, không tạo file mới.
+- Không commit: `.env`, khóa (kể cả cặp khóa EC ký token), dữ liệu log, `attacks/kb1_combos.txt`, `locust/users.csv`.
