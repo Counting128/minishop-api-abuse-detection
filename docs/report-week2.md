@@ -1,0 +1,135 @@
+# Báo cáo tuần 2
+
+> **Đây là báo cáo sống của tuần 2.** Ghi lại những gì đã làm được và chưa làm được trong tuần.
+> Mọi plan hoặc việc đang làm dở ngưng giữa chừng đều viết vào đây, rồi tiếp tục cập nhật cho đến khi
+> xong thì thôi. Việc đã xong giữ lại để tổng kết (đánh dấu `[x]`), không xóa.
+>
+> Đầu tuần file này là **kế hoạch**; cập nhật dần trạng thái từng mục trong tuần.
+
+## 1. Mục tiêu tuần
+
+Hoàn thiện giai đoạn dựng lab + Wazuh + khung mini shop theo đề cương, đồng thời dứt điểm hai vấn đề
+tồn của tuần 1 (Wazuh chưa tách trường JSON; seed.py ghi file lỗi quyền). Đây là nền để tuần 3 viết luật
+tương quan KB1–KB3 và bắt đầu xoay vòng refresh token.
+
+**Trạng thái xuất phát (đã xong ở tuần 1 — xem `report-week1.md` §1):** lab 4 VM + Wazuh đã dựng xong,
+stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archives-*`, có `data.srcip`).
+→ **Không cần smoke test lại từ đầu**; tuần 2 đi thẳng vào xử lý 2 vấn đề tồn + phần phân tích.
+
+## 2. Tổng kết nhanh
+
+**Đã làm được:**
+
+- [x] **Sửa seed.py ghi file ra host** (Bảo): `SEED_OUT_DIR` + bind mount `../attacks`,`../locust` vào
+  `/srv`; test_seed 12/12 xanh. *Còn lại: chạy seed trong container trên App VM để xác nhận file ra tới host.*
+
+**Đang làm / chưa xong:**
+
+- [ ] Sửa decoder Wazuh để tách đủ trường JSON — không chỉ `srcip` (Thiện). **Việc chặn đầu tuần.**
+- [ ] Rule nền nhận diện từng loại log (Thiện).
+- [ ] Locust traffic sạch + hiệu chỉnh ngưỡng rate limit + `locust/constraints.txt` (Thiện).
+- [ ] Khung frontend React: đăng nhập, sản phẩm, đơn của tôi (Bảo).
+- [ ] Chuẩn bị rotation cho tuần 3 (Bảo).
+
+---
+
+## 3. Thứ tự & phụ thuộc
+
+Smoke test đã xong ở tuần 1 nên **không còn là việc chặn**. Việc chặn mới của tuần 2 là **sửa decoder
+cho tách đủ field JSON** — vì mọi luật nền và luật tương quan KB1–KB3 (tuần 3) đều lọc theo
+`data.log_type`, `data.user_id`... mà hiện chỉ `data.srcip` tách được.
+
+```text
+Tuần 1: lab + stack + e2e + log tới Wazuh (data.srcip)  ──► ĐÃ XONG
+                         │
+                         ▼
+Thiện: sửa decoder tách đủ field ──► rule nền ──► (tuần 3) rule tương quan KB
+                         │
+                         ▼
+          Locust ──► hiệu chỉnh rate limit
+
+Bảo (song song): sửa seed ghi file ─┐
+                 frontend React  ───┴─► không phụ thuộc Wazuh
+```
+
+---
+
+## 4. Việc chặn đầu tuần — sửa decoder Wazuh (Thiện)
+
+Vấn đề tồn từ tuần 1 (xem [report-week1.md §3.1a](report-week1.md)): trên Discover **chỉ `data.srcip`**
+được tách; các trường khác (`log_type, path, status, user_id, token_id, object_id, route`) không thành
+field, phải tìm trong `full_log`. Nghi do decoder tùy biến `minishop-srcip` làm Wazuh không parse JSON
+như bình thường.
+
+- Cho Wazuh parse JSON gốc đầy đủ **và** vẫn có `srcip` (map từ `src_ip`); đọc cả `app.json` + `nginx.json`.
+- Kiểm bằng `wazuh-logtest` trên mẫu của cả 2 file.
+- **Done:** trên Discover lọc được `data.log_type`, `data.user_id`, `data.status`... như field riêng (không
+  phải tìm trong `full_log`).
+
+---
+
+## 5. Thiện
+
+### 5.1. Rule nền theo loại log (sau khi decoder tách được field)
+
+- 4 nhóm sibling rule nhận diện: `request` / `auth` / `behavior` / `nginx`, mỗi nhóm có rule cha theo
+  `log_type`.
+- **Done:** mỗi loại log sinh alert đúng nhóm rule, level thấp (nền), có comment "tuần 3 bổ sung tương
+  quan KB1–KB3".
+
+### 5.2. Locust traffic sạch + ngưỡng rate limit (stack đã chạy sẵn)
+
+- Dựng Locust trên Client VM, dùng `locust/users.csv`.
+- **Ràng buộc kép** khi chỉnh `rate=50r/s burst=100`: (a) traffic sạch không 429 **và** (b) mỗi IP KB1
+  ~25 req không bị baseline chặn — đừng chỉ chỉnh theo (a).
+- Sinh `locust/constraints.txt` (`pip freeze` trong venv Locust — việc treo từ tuần 1).
+- **Done:** chạy Locust tải thường không thấy `429` / `limit_req` trong `nginx.json`; ghi lại con số
+  ngưỡng đã chốt vào §8 bên dưới.
+
+---
+
+## 6. Bảo
+
+### 6.1. Sửa seed.py để ghi file ra ngoài container
+
+Vấn đề tồn từ tuần 1 (xem [report-week1.md §3.1b](report-week1.md)): seed ghi DB OK nhưng tính sai đường
+dẫn `kb1_combos.txt` + `users.csv` trong container (cố tạo `/attacks`) → lỗi quyền, phải workaround thủ công.
+
+- Sửa đường dẫn để ghi `attacks/kb1_combos.txt` + `locust/users.csv` ra host (bind mount), không chép tay.
+- **Done:** một lệnh `seed` → dữ liệu DB + 2 file xuất hiện trên host; `pytest` vẫn xanh.
+
+### 6.2. Khung frontend React (chạy ở Before, `DPOP=off`)
+
+- Trang: đăng nhập, danh sách sản phẩm, "đơn hàng của tôi" — gọi API **qua Nginx** (HTTPS).
+- Ghi chú trước (không làm tuần này): khi After bật DPoP, frontend phải ký proof — đánh dấu là việc
+  tuần 3+ để không bất ngờ.
+- **Done:** login được, xem sản phẩm + đơn của mình trên web.
+
+### 6.3. Chuẩn bị rotation cho tuần 3
+
+Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** code rotation flow mới:
+
+- (a) Viết/soát test KB3b (refresh reuse → thu hồi family), có thể để `xfail`.
+- (b) Phác luồng UI gọi `/auth/refresh`.
+- **Done:** có test KB3b khung + 1 ghi chú ngắn luồng refresh cho tuần 3.
+
+---
+
+## 7. Tiêu chí hoàn thành tuần 2
+
+- [ ] `wazuh-logtest` decode **cả** `app.json` + `nginx.json`; Discover lọc được `data.log_type`,
+  `data.user_id`, `data.status`... như field riêng (không phải `full_log`).
+- [ ] Rule nền cho 4 loại log chạy đúng.
+- [ ] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host.
+- [ ] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1).
+- [ ] `locust/constraints.txt` đã sinh.
+- [ ] Đăng nhập + xem sản phẩm/đơn trên web.
+
+---
+
+## 8. Số liệu & ghi chú chốt trong tuần
+
+> Ghi lại con số/kết quả thực tế khi làm (ngưỡng rate limit sau hiệu chỉnh, lỗi gặp phải & cách xử lý,
+> thay đổi so với kế hoạch...).
+
+- _(cập nhật dần)_

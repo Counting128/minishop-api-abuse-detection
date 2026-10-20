@@ -14,6 +14,7 @@ Hai file này CHỨA MẬT KHẨU RÕ, chỉ dùng trong lab, đã nằm trong .
 """
 
 import argparse
+import os
 import random
 import string
 import sys
@@ -30,8 +31,12 @@ from app.security import hash_password
 
 SEED = 2026
 REPO_ROOT = Path(__file__).resolve().parents[2]
-KB1_COMBOS_PATH = REPO_ROOT / "attacks" / "kb1_combos.txt"
-USERS_CSV_PATH = REPO_ROOT / "locust" / "users.csv"
+# Thư mục ghi 2 file mẫu. Mặc định = gốc repo (chạy trên host: attacks/ và locust/ có sẵn).
+# Trong container WORKDIR=/srv nên parents[2] thành "/" (ghi /attacks → lỗi quyền UID 10001):
+# compose đặt SEED_OUT_DIR=/srv và bind mount ../attacks, ../locust vào /srv để file ra tới host.
+SEED_OUT_DIR = Path(os.getenv("SEED_OUT_DIR") or REPO_ROOT)
+KB1_COMBOS_PATH = SEED_OUT_DIR / "attacks" / "kb1_combos.txt"
+USERS_CSV_PATH = SEED_OUT_DIR / "locust" / "users.csv"
 
 N_STRONG = 20
 N_WEAK = 5

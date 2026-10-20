@@ -7,5 +7,5 @@ Nguồn quyết định: CLAUDE.md §10. **Việc của Thiện.**
 - **KB3**: API đã tự thu hồi; Wazuh chỉ cảnh báo.
 
 Chi tiết thao tác chặn IP: ghi đè `deploy/nginx/blocklist.map` **tại chỗ (cùng inode)** rồi `nginx -s reload`,
-không tạo file mới — xem `docs/lab-setup.md` §3b và `docs/issues-week1.md`.
+không tạo file mới — xem `docs/lab-setup.md` §3b và `docs/report-week1.md`.
 Endpoint `/internal/revoke`, `/internal/lock` và lựa chọn revoke theo `user_id`: xem `docs/token-design.md` §7.

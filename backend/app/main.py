@@ -104,7 +104,7 @@ class ReferrerPolicyMiddleware:
 
     Đọc cờ theo từng request (không đọc lúc tạo app) để create_app() không cần Settings.
     Lưu ý: trình duyệt áp policy theo TRANG HTML đang mở; header này chỉ có tác dụng với trang
-    do API phục vụ (xem docs/issues-week1.md, mục KB3a).
+    do API phục vụ (xem docs/report-week1.md, mục KB3a).
     """
 
     def __init__(self, app: ASGIApp) -> None:

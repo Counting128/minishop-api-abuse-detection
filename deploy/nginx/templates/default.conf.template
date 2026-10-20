@@ -14,7 +14,7 @@ geo $blocked {
 # --- Rate limit baseline (Before VÀ After, không phải cờ) ---
 # Key = $binary_remote_addr SAU realip: ở Before, mỗi X-Forwarded-For giả thành một key
 # riêng nên credential stuffing phân tán (25 lần/IP) lọt qua -> đúng KB1 (module hành vi mới bắt).
-# Ngưỡng đặt lỏng, chỉ chặn hammering thô; sẽ hiệu chỉnh theo Locust (docs/issues-week1.md).
+# Ngưỡng đặt lỏng, chỉ chặn hammering thô; sẽ hiệu chỉnh theo Locust (docs/report-week1.md).
 limit_req_zone $binary_remote_addr zone=perip:10m rate=50r/s;
 
 # --- Access log JSON đã làm sạch cho Wazuh (CLAUDE.md §15.8, docs/log-format.md §2) ---

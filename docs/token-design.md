@@ -49,11 +49,11 @@ Access token là JWT stateless nên để thu hồi giữa chừng, mỗi reques
 - Server internal 8081 publish **chỉ trên `127.0.0.1` của App VM** (`127.0.0.1:8081:8081`). Cổng `8000` không publish ra host.
 - Bắt buộc header `X-Internal-Key` (lấy từ `.env`).
 - `POST /internal/revoke` theo `token_id`: thu hồi token đó **và cả family** của nó.
-- `POST /internal/revoke` theo `user_id`: đặt `user:revoke_after` = hiện tại (chặn cả access lẫn refresh cấp trước mốc). Active response **ưu tiên cách này** cho thu hồi bền vững (xem `docs/issues-week1.md`).
+- `POST /internal/revoke` theo `user_id`: đặt `user:revoke_after` = hiện tại (chặn cả access lẫn refresh cấp trước mốc). Active response **ưu tiên cách này** cho thu hồi bền vững (xem `docs/report-week1.md`).
 - `POST /internal/lock`: đặt `user:locked` với TTL = thời gian khóa (mặc định `LOCK_DEFAULT_S=900s`, tự mở khi hết hạn), **và** nâng `revoke_after` lên hiện tại (watermark **vĩnh viễn, không TTL** — token cấp trước mốc chết luôn, kể cả sau khi hết khóa).
 - Server internal 8081 **không** phát `log_type:request` (tránh lẫn với traffic người dùng).
 
 ## 8. KB3a — Referrer-Policy (§15.7)
 
 - Khi `TOKEN_IN_URL=on` (Before), đặt header `Referrer-Policy: unsafe-url` để token rò qua `Referer` — đánh dấu `# INTENTIONAL-VULN (Before)`. After tắt cờ, không đặt header này.
-- Trang tấn công (trang tải ảnh từ Kali): xem `docs/scenarios.md`. Lưu ý trình duyệt áp policy theo trang HTML đang mở, không theo response JSON của API — chi tiết follow-up ở `docs/issues-week1.md`.
+- Trang tấn công (trang tải ảnh từ Kali): xem `docs/scenarios.md`. Lưu ý trình duyệt áp policy theo trang HTML đang mở, không theo response JSON của API — chi tiết follow-up ở `docs/report-week1.md`.

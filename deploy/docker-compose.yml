@@ -60,11 +60,18 @@ services:
     # Mọi biến trong .env (cờ, ngưỡng, secret, host db/redis) vào container.
     env_file:
       - ../.env
+    environment:
+      # seed.py ghi attacks/kb1_combos.txt + locust/users.csv vào đây; bind mount bên dưới
+      # đưa file ra tới host. Không đặt thì seed tính path theo repo root -> "/" trong container.
+      SEED_OUT_DIR: /srv
     volumes:
       # Cặp khóa ES256 ký token, chỉ đọc (CLAUDE.md §7; sinh bằng deploy/gen-keys.sh).
       - ./keys:/run/keys:ro
       # Log JSON cho Wazuh agent đọc (CLAUDE.md §8). LOG_HOST_DIR trên host phải chown UID 10001.
       - ${LOG_HOST_DIR}:/var/log/minishop
+      # seed.py ghi 2 file mẫu ra host (CLAUDE.md §2). Thư mục trên host phải chown UID 10001.
+      - ../attacks:/srv/attacks
+      - ../locust:/srv/locust
     depends_on:
       db:
         condition: service_healthy

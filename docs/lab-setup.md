@@ -84,6 +84,16 @@ sudo chmod 0755 /var/log/minishop
 App (UID 10001) ghi log JSON vào đây; Wazuh agent trên App VM (chạy root) đọc được.
 Đổi đường dẫn bằng `LOG_HOST_DIR` trong `.env`.
 
+Tương tự, `seed.py` trong container ghi `attacks/kb1_combos.txt` và `locust/users.csv` ra host qua bind
+mount (`SEED_OUT_DIR=/srv` → `../attacks`, `../locust`). Hai thư mục này cũng phải cho UID 10001 ghi được:
+
+```bash
+sudo mkdir -p attacks locust
+sudo chown 10001:10001 attacks locust
+```
+
+(Trên Docker Desktop/Windows thường ghi được sẵn; bước chown là cho App VM Linux.)
+
 ## 5. Chạy Docker Compose
 
 `docker-compose.yml` nằm trong `deploy/`, còn `.env` ở gốc repo. Compose mặc định chỉ tìm `.env`

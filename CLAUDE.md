@@ -119,7 +119,8 @@ số liệu). Báo cáo phần hardening sẽ nhắc việc tắt chúng ở mô
 | Phản ứng Wazuh / active response (§10) | `docs/wazuh-response.md` |
 | Kịch bản KB1/KB2/KB3 (§11, §15.7) | `docs/scenarios.md` |
 | Dữ liệu mẫu seed (§12, §15.10) | `docs/seed-data.md` |
-| Trạng thái, bàn giao & việc treo tuần 1 (§14) | `docs/issues-week1.md` |
+| Báo cáo tuần 1: đã/chưa làm, bàn giao & việc treo (§14) | `docs/report-week1.md` |
+| Báo cáo tuần 2: kế hoạch, trạng thái & số liệu chốt | `docs/report-week2.md` |
 
 > Các mục §15 (quyết định bổ sung chốt 2026-10-13) đã được **gộp vào đúng doc chủ đề** ở trên; khi mâu thuẫn,
 > quyết định trong doc chủ đề (có đánh số §15.x gốc) là bản sau cùng, thắng mô tả cũ.
