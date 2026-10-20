@@ -85,14 +85,17 @@ App (UID 10001) ghi log JSON vào đây; Wazuh agent trên App VM (chạy root) 
 Đổi đường dẫn bằng `LOG_HOST_DIR` trong `.env`.
 
 Tương tự, `seed.py` trong container ghi `attacks/kb1_combos.txt` và `locust/users.csv` ra host qua bind
-mount (`SEED_OUT_DIR=/srv` → `../attacks`, `../locust`). Hai thư mục này cũng phải cho UID 10001 ghi được:
+mount (`SEED_OUT_DIR=/srv` → `../attacks`, `../locust`). Hai thư mục này phải cho UID 10001 ghi được:
 
 ```bash
 sudo mkdir -p attacks locust
-sudo chown 10001:10001 attacks locust
+sudo chmod 777 attacks locust     # cho UID 10001 (container) ghi; giữ nguyên chủ sở hữu
 ```
 
-(Trên Docker Desktop/Windows thường ghi được sẵn; bước chown là cho App VM Linux.)
+Dùng `chmod 777` chứ **không** `chown 10001` như thư mục log: `attacks/` và `locust/` có file được git
+theo dõi, nếu đổi chủ sang UID 10001 thì `git pull` chạy bằng user thường sẽ không ghi được vào đó.
+`chmod 777` giữ chủ sở hữu là user host (git chạy tốt) mà vẫn cho container ghi. Trên lab chấp nhận được.
+(Docker Desktop/Windows thường ghi được sẵn; bước này là cho App VM Linux.)
 
 ## 5. Chạy Docker Compose
 

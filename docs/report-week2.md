@@ -21,7 +21,8 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
 **Đã làm được:**
 
 - [x] **Sửa seed.py ghi file ra host** (Bảo): `SEED_OUT_DIR` + bind mount `../attacks`,`../locust` vào
-  `/srv`; test_seed 12/12 xanh. *Còn lại: chạy seed trong container trên App VM để xác nhận file ra tới host.*
+  `/srv`; test_seed 12/12 xanh. **Đã xác minh trên App VM:** một lệnh seed ra `attacks/kb1_combos.txt`
+  (500 dòng) + `locust/users.csv` (22 dòng) trên host (cần `chmod 777 attacks locust` cho UID 10001 ghi).
 
 **Đang làm / chưa xong:**
 
@@ -120,7 +121,7 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
 - [ ] `wazuh-logtest` decode **cả** `app.json` + `nginx.json`; Discover lọc được `data.log_type`,
   `data.user_id`, `data.status`... như field riêng (không phải `full_log`).
 - [ ] Rule nền cho 4 loại log chạy đúng.
-- [ ] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host.
+- [x] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host. ✓ (App VM: 500 + 22 dòng)
 - [ ] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1).
 - [ ] `locust/constraints.txt` đã sinh.
 - [ ] Đăng nhập + xem sản phẩm/đơn trên web.
