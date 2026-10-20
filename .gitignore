@@ -46,6 +46,7 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+.claude
 
 # --- Các file tạm ---
 reports/
