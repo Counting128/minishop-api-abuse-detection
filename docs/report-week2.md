@@ -23,13 +23,15 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
 - [x] **Sửa seed.py ghi file ra host** (Bảo): `SEED_OUT_DIR` + bind mount `../attacks`,`../locust` vào
   `/srv`; test_seed 12/12 xanh. **Đã xác minh trên App VM:** một lệnh seed ra `attacks/kb1_combos.txt`
   (500 dòng) + `locust/users.csv` (22 dòng) trên host (cần `chmod 777 attacks locust` cho UID 10001 ghi).
+- [x] **Khung frontend React** (Bảo): Vite + React SPA trong `frontend/` — đăng nhập, sản phẩm, đơn của tôi;
+  Nginx serve bản build cùng origin với API. Thêm `GET /api/me/orders` (pytest 117/117 xanh). Đã kiểm
+  build image + định tuyến Nginx bằng API giả trên máy dev; **chưa chạy trên App VM** với API thật.
 
 **Đang làm / chưa xong:**
 
 - [ ] Sửa decoder Wazuh để tách đủ trường JSON — không chỉ `srcip` (Thiện). **Việc chặn đầu tuần.**
 - [ ] Rule nền nhận diện từng loại log (Thiện).
 - [ ] Locust traffic sạch + hiệu chỉnh ngưỡng rate limit + `locust/constraints.txt` (Thiện).
-- [ ] Khung frontend React: đăng nhập, sản phẩm, đơn của tôi (Bảo).
 - [ ] Chuẩn bị rotation cho tuần 3 (Bảo).
 
 ---
@@ -105,6 +107,7 @@ dẫn `kb1_combos.txt` + `users.csv` trong container (cố tạo `/attacks`) →
 - Ghi chú trước (không làm tuần này): khi After bật DPoP, frontend phải ký proof — đánh dấu là việc
   tuần 3+ để không bất ngờ.
 - **Done:** login được, xem sản phẩm + đơn của mình trên web.
+- **Trạng thái:** code xong (xem §8); còn bước xác minh trên App VM: `up -d --build` → mở web, login, xem đơn.
 
 ### 6.3. Chuẩn bị rotation cho tuần 3
 
@@ -133,4 +136,15 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
 > Ghi lại con số/kết quả thực tế khi làm (ngưỡng rate limit sau hiệu chỉnh, lỗi gặp phải & cách xử lý,
 > thay đổi so với kế hoạch...).
 
-- _(cập nhật dần)_
+- **Frontend = Vite + React SPA**, không Next.js: build tĩnh do Nginx serve, không thêm container Node; token
+  chỉ ở bộ nhớ trình duyệt (không `localStorage`), refresh cookie `Path=/auth`; DPoP sau này ký bằng WebCrypto.
+- **Endpoint mới `GET /api/me/orders`** (đã ghi CLAUDE.md §5): luôn lọc theo user ở cả Before/After, không
+  thuộc kịch bản. Lý do: không có nó frontend phải dò `/api/orders/{id}` — giống hệt KB2, làm nhiễu module hành vi.
+- **Nginx tách location** (báo Thiện): `/api/`, `/auth/`, `/health`, `/docs`... → API **có** `limit_req`
+  (`snippets/proxy_api.conf`); còn lại → SPA **không** rate limit. Hệ quả:
+  - Hiệu chỉnh ngưỡng: lọc `nginx.json` theo `limit_req != ""` để chỉ đếm request API.
+  - Đường dẫn lạ ngoài các prefix API giờ trả `index.html` (200) thay vì tới API (404 trong `app.json`).
+- Trang SPA có CSP `default-src 'self'` nhưng **không** đặt `Referrer-Policy`: trang nạn nhân KB3a (tuần sau)
+  cần đặt policy theo cờ `TOKEN_IN_URL`, xem `report-week1.md` [KB3a].
+- Việc tuần 3+ của frontend: ký DPoP proof khi `DPOP=on` (TODO trong `frontend/src/api/client.ts`); refresh
+  đã single-flight để không tự gây "reuse" khi bật rotation.

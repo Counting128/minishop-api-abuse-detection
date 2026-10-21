@@ -44,6 +44,17 @@ class OrderOut(BaseModel):
     items: list[OrderItemOut]
 
 
+class OrderSummaryOut(BaseModel):
+    """Một dòng trong GET /api/me/orders; chi tiết món hàng lấy qua GET /api/orders/{id}."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status: str
+    total: Decimal
+    created_at: datetime
+
+
 class InvoiceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

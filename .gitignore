@@ -37,9 +37,10 @@ venv/
 htmlcov/
 *.egg-info/
 
-# --- Frontend (React, làm sau tuần 2) ---
+# --- Frontend (React + Vite) ---
 node_modules/
 dist/
+*.tsbuildinfo
 
 # --- Editor / OS ---
 .vscode/

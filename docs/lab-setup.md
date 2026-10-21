@@ -145,6 +145,19 @@ curl    http://192.168.50.30:8081/internal/revoke  # phải KHÔNG kết nối �
 `/api/orders/{id}` (+`/invoice`), `/api/me`. Sau khi chạy `seed.py`, `GET /api/products` trả danh sách sản phẩm —
 đây là mốc 'chạy được' đầy đủ end-to-end (Nginx → API → Postgres).
 
+### 6b. Frontend React
+
+Service `nginx` build từ `frontend/Dockerfile`: stage Node build SPA (Vite), stage cuối là `nginx:1.29-alpine`
+chứa sẵn `dist/`. App VM **không cần cài Node**; `up -d --build` là build luôn frontend. Cấu hình Nginx vẫn mount
+từ `deploy/nginx/` nên sửa config không phải build lại image (chỉ `restart nginx`).
+
+- Mở `https://192.168.50.30/` (cert tự ký) → trang sản phẩm; đăng nhập bằng user trong `locust/users.csv`.
+- Định tuyến: `/api/`, `/auth/`, `/health`, `/docs`, `/redoc`, `/openapi.json` → API, có `limit_req`
+  (`snippets/proxy_api.conf`); mọi đường dẫn khác → SPA, không rate limit. Trong `nginx.json`, request tĩnh có
+  `limit_req:""`, request API có `"PASSED"`/`"REJECTED"` — dùng để lọc khi hiệu chỉnh ngưỡng.
+- Dev trên máy cá nhân (hot reload, gọi API thật của lab):
+  `cd frontend && npm install && VITE_PROXY_TARGET=https://192.168.50.30 npm run dev`.
+
 Tất cả khóa, cert, `.env`, log đều đã gitignore. Không commit chúng.
 
 ## 7. Topology, mạng và stack (tham chiếu, CLAUDE.md §2–§3)

@@ -113,6 +113,32 @@ def test_me_returns_own_profile_without_password_hash(api_client, seeded):
     assert_no_password_hash(response.json())
 
 
+def test_my_orders_lists_only_own_orders_newest_first(api_client, seeded):
+    token = login(api_client, "alice")
+
+    response = api_client.get("/api/me/orders", headers=bearer(token))
+
+    assert response.status_code == 200
+    body = response.json()
+    expected_ids = sorted((o.id for o in seeded.orders["alice"]), reverse=True)
+    assert [o["id"] for o in body] == expected_ids
+    assert {"id", "status", "total", "created_at"} == set(body[0])
+    assert_no_password_hash(body)
+
+
+def test_my_orders_scoped_even_with_authz_off(api_client, seeded):
+    # OBJECT_AUTHZ chỉ áp cho /api/orders/{id}; /api/me/orders lọc theo user ở cả hai trạng thái.
+    token = login(api_client, "bob")
+
+    ids = {o["id"] for o in api_client.get("/api/me/orders", headers=bearer(token)).json()}
+
+    assert ids == {o.id for o in seeded.orders["bob"]}
+
+
+def test_my_orders_requires_token(api_client):
+    assert api_client.get("/api/me/orders").status_code == 401
+
+
 # --- log request có object_id ---
 
 

@@ -60,21 +60,40 @@ server {
 
     client_max_body_size 1m;
 
+    # --- API: mọi đường dẫn backend phục vụ (CLAUDE.md §5), có rate limit (snippets/proxy_api.conf) ---
+    location /api/ {
+        include /etc/nginx/snippets/proxy_api.conf;
+    }
+    location /auth/ {
+        include /etc/nginx/snippets/proxy_api.conf;
+    }
+    location = /health {
+        include /etc/nginx/snippets/proxy_api.conf;
+    }
+    # /docs, /redoc, /openapi.json vẫn bật như trước (CLAUDE.md §5).
+    location ~ ^/(docs|redoc|openapi\.json)(/|$) {
+        include /etc/nginx/snippets/proxy_api.conf;
+    }
+
+    # --- Frontend React (SPA, build tĩnh trong image, xem frontend/Dockerfile) ---
+    # Không rate limit. Đường dẫn lạ ngoài các location API trả index.html (router phía client),
+    # nên chúng không còn tới API/app.json như trước khi có frontend.
+    root /usr/share/nginx/html;
+
+    # File có hash trong tên (Vite) -> cache lâu; thiếu file thì 404 thật, không trả index.html.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+
     location / {
-        limit_req zone=perip burst=100 nodelay;
-        limit_req_status 429;
-
-        # Chỉ proxy tới server chính 8000. KHÔNG proxy tới 8081 (internal, chỉ 127.0.0.1 App VM).
-        proxy_pass http://api:8000;
-        proxy_http_version 1.1;
-
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        # Ghi đè X-Forwarded-For = $remote_addr (sau realip). Before: $remote_addr là IP giả
-        # (realip_on đã tin XFF); After: IP thật. Đặt Ở ĐÂY cùng cấp với các proxy_set_header
-        # trên: location có proxy_set_header thì KHÔNG kế thừa proxy_set_header cấp server,
-        # nên không thể để dòng này trong snippet cấp server (XFF giả sẽ lọt nguyên lên app).
-        proxy_set_header X-Forwarded-For $remote_addr;
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        # Bản build Vite không có script/style inline nên chỉ cần 'self'. KHÔNG đặt Referrer-Policy ở
+        # đây: trang nạn nhân KB3a cần policy theo cờ TOKEN_IN_URL (docs/report-week1.md, [KB3a]).
+        add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
     }
 }

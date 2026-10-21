@@ -50,10 +50,11 @@ backend/
     routers/           # products, orders, me, internal, schemas
   scripts/seed.py      # dữ liệu mẫu + danh sách KB1
   tests/
+frontend/              # React + Vite SPA (login, sản phẩm, đơn của tôi); Dockerfile build ra image Nginx
 common/dpop.py         # make_dpop_proof + DPoPKey (Locust & script tấn công dùng chung)
 deploy/
   docker-compose.yml
-  nginx/               # template + snippet realip on/off (envsubst theo TRUST_ANY_XFF), geo map chặn IP, certs/
+  nginx/               # template + snippet realip on/off + proxy_api (rate limit chỉ cho API) (envsubst theo TRUST_ANY_XFF), geo map chặn IP, certs/
   keys/                # cặp khóa EC ký token (gitignore)
   gen-keys.sh gen-cert.sh
 attacks/               # script tấn công (kb1_combos.txt sinh ra, gitignore)
@@ -93,11 +94,15 @@ internal ở `8081`. Service `api` **không publish `8000`** ra host (chỉ Ngin
 | `GET /api/orders/{id}` | Kiểm tra quyền khi `OBJECT_AUTHZ=on` |
 | `GET /api/orders/{id}/invoice` | **CỐ Ý không kiểm quyền ở cả hai trạng thái** (biến thể KB2). Ghi chú rõ trong code |
 | `GET /api/me` | Hồ sơ của chính user |
+| `GET /api/me/orders` | Danh sách đơn **của chính user**, luôn lọc theo user ở cả hai trạng thái (cho frontend; không thuộc kịch bản) |
 | `GET /health` | |
 | `POST /internal/revoke`, `POST /internal/lock` | Chỉ cổng 8081, bắt buộc `X-Internal-Key`; cho script active response |
 
 App chính để nguyên `/docs`, `/redoc`, `/openapi.json` bật mặc định (không thuộc kịch bản nào, không ảnh hưởng
 số liệu). Báo cáo phần hardening sẽ nhắc việc tắt chúng ở môi trường thật.
+
+Nginx chỉ proxy `/api/`, `/auth/`, `/health`, `/docs`, `/redoc`, `/openapi.json` sang API (có `limit_req`);
+mọi đường dẫn khác là frontend React tĩnh (SPA fallback `index.html`, không rate limit).
 
 ## 6. Quy ước
 

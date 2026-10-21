@@ -24,7 +24,10 @@ volumes:
 
 services:
   nginx:
-    image: nginx:1.29-alpine
+    # nginx:1.29-alpine + bản build frontend React (multi-stage, frontend/Dockerfile).
+    build:
+      context: ../frontend
+    image: minishop-nginx:dev
     restart: unless-stopped
     # Cổng duy nhất mở ra ngoài App VM (CLAUDE.md §2).
     ports:
