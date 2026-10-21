@@ -32,13 +32,15 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
   được `data.log_type`, `data.user_id`, `data.status`... (xem §4).
 - [x] **Rule nền 4 loại log** (Bảo làm thay Thiện): `deploy/wazuh/minishop_rules.xml`, ID 100100 (cha, level 0) +
   100110 request / 100120 auth / 100130 behavior / 100140 nginx (level 3). `wazuh-logtest` đúng cả 4 (xem §5.1).
+- [x] **Locust traffic sạch + chốt ngưỡng rate limit** (Bảo làm thay Thiện): `locust/locustfile.py`, đo 3 mức
+  20/50/100 user trên Client VM → **0 lỗi, không 429, không 5xx**; giữ nguyên `rate=50r/s burst=100` (xem §8).
+  `locust/constraints.txt` sinh từ venv Locust (locust 2.46.7, PyJWT 2.15.1, cryptography 50.0.2, httpx 0.28.1).
 - [x] **Chuẩn bị rotation cho tuần 3** (Bảo): (a) `backend/tests/test_rotation.py` — 7 test KB3b
   `xfail(strict=True, raises=NotImplementedError)`; (b) ghi chú luồng refresh ở `token-design.md` §9.
   pytest: 117 passed, 7 xfailed.
 
 **Đang làm / chưa xong:**
 
-- [ ] Locust traffic sạch + hiệu chỉnh ngưỡng rate limit + `locust/constraints.txt` (Thiện).
 
 ---
 
@@ -100,9 +102,7 @@ như bình thường.
 - Sinh `locust/constraints.txt` (`pip freeze` trong venv Locust — việc treo từ tuần 1).
 - **Done:** chạy Locust tải thường không thấy `429` / `limit_req` trong `nginx.json`; ghi lại con số
   ngưỡng đã chốt vào §8 bên dưới.
-- **Trạng thái:** `locust/locustfile.py` đã viết (Bảo), chạy thử OK trên máy dev (login/refresh/đơn của mình,
-  không sinh behavior). **Còn:** chạy 3 mức `-u 20/50/100` trên Client VM + sinh `constraints.txt` — quy trình
-  `docs/lab-setup.md` §10.
+- **Trạng thái:** ✓ đo xong 2026-10-21 (số liệu §8), ngưỡng giữ nguyên. Quy trình: `docs/lab-setup.md` §10.
 
 ---
 
@@ -144,8 +144,8 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   `data.user_id`, `data.status`... như field riêng (không phải `full_log`). ✓
 - [x] Rule nền cho 4 loại log chạy đúng. ✓ (wazuh-logtest: 100110/100120/100130/100140)
 - [x] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host. ✓ (App VM: 500 + 22 dòng)
-- [ ] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1).
-- [ ] `locust/constraints.txt` đã sinh.
+- [x] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1). ✓ (giữ `50r/s burst=100`)
+- [x] `locust/constraints.txt` đã sinh. ✓ (`pip freeze` venv Locust trên Client VM)
 - [x] Đăng nhập + xem sản phẩm/đơn trên web. ✓ (App VM, Firefox trên Client VM)
 
 ---
@@ -178,6 +178,14 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   `DB_MAX_OVERFLOW=30` trong `.env` (bắt buộc), app **từ chối khởi động** nếu tổng < 40. Rate limit (429) vẫn
   đúng sau khi tách location. **Sau sửa**, cùng lệnh bắn: **183×200, 217×429, không còn 500/504**, chạy xong
   ngay (≈ burst 100 + 50r/s trong thời gian bắn). **Báo Thiện**: Locust trước bản sửa sẽ thấy 500/504 giả, không phải do ngưỡng.
+- **Ngưỡng rate limit đã chốt: giữ `rate=50r/s burst=100 nodelay`** (key `$binary_remote_addr` sau realip).
+  Locust trên Client VM (1 IP), `wait_time` 1–5 s, mỗi mức 5 phút, `-u 20 / 50 / 100`:
+  - Mức 100 user: 9.956 request, **0 lỗi**, **33,2 req/s** trung bình.
+  - `nginx.json` (chỉ request API, cộng dồn cả 3 mức): 16.934×200, 170×204 (= 20+50+100 logout khi dừng),
+    **0×429, 0×5xx**.
+  - Dư địa: mức nặng nhất ≈ 2/3 `rate`. KB1: ~25 request/IP ≪ `burst=100` → baseline không chặn KB1, đúng thiết kế
+    (module hành vi mới bắt).
+  - Đo sau bản sửa pool DB; trước bản sửa API tự sinh 500/504 dưới tải đồng thời.
 - **Rotation (tuần 3) — điểm cần chốt**, chi tiết `token-design.md` §9: (1) nhiều tab refresh đồng thời sẽ
   tự gây reuse → đề xuất Web Locks phía frontend, **không** grace period ở backend; (2) giá trị
   `count/window_s/threshold` của `refresh_reuse` (đề xuất 1/0/1); (3) `refresh_reuse` có phụ thuộc
