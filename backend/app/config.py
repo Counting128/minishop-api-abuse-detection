@@ -32,6 +32,10 @@ FLAG_NAMES = (
 
 PLACEHOLDER_PREFIX = "CHANGE_ME_"
 MIN_SECRET_LEN = 32
+# Số thread mặc định của AnyIO, nơi FastAPI chạy endpoint/dependency đồng bộ (cả bước đóng get_db).
+# Pool DB nhỏ hơn số này thì dưới tải các thread chờ kết nối, còn kết nối chờ thread rảnh để trả
+# về pool -> tắc, request ra 500 (QueuePool timeout) / 504 ở Nginx. Đo thật trên App VM tuần 2.
+THREADPOOL_SIZE = 40
 
 PositiveInt = Annotated[int, Field(gt=0)]
 
@@ -72,6 +76,8 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_user: str
     postgres_password: SecretStr
+    db_pool_size: PositiveInt
+    db_max_overflow: Annotated[int, Field(ge=0)]
 
     # --- 6. Redis ---
     redis_url: str
@@ -93,6 +99,15 @@ class Settings(BaseSettings):
         if len(raw) < MIN_SECRET_LEN:
             raise ValueError(f"{name} phải dài ít nhất {MIN_SECRET_LEN} ký tự")
         return value
+
+    @model_validator(mode="after")
+    def _pool_covers_threadpool(self) -> "Settings":
+        if self.db_pool_size + self.db_max_overflow < THREADPOOL_SIZE:
+            raise ValueError(
+                f"DB_POOL_SIZE + DB_MAX_OVERFLOW phải >= {THREADPOOL_SIZE} (số thread của FastAPI), "
+                "nếu không API tắc dưới tải đồng thời"
+            )
+        return self
 
     @model_validator(mode="after")
     def _warn_unusual_combinations(self) -> "Settings":
@@ -151,6 +166,8 @@ class Settings(BaseSettings):
                 "refresh_token_ttl_s": self.refresh_token_ttl_s,
                 "dpop_iat_window_s": self.dpop_iat_window_s,
                 "lock_default_s": self.lock_default_s,
+                "db_pool_size": self.db_pool_size,
+                "db_max_overflow": self.db_max_overflow,
             },
         }
 

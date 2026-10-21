@@ -21,7 +21,14 @@ class Base(DeclarativeBase):
 @lru_cache
 def get_engine() -> Engine:
     # Không bật echo: URL và câu lệnh có thể chứa dữ liệu nhạy cảm (CLAUDE.md §8).
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    settings = get_settings()
+    # Pool >= số thread của FastAPI (kiểm ở config.py), tránh tắc khi nhiều request đồng thời.
+    return create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+    )
 
 
 @lru_cache

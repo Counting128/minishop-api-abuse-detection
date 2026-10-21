@@ -159,6 +159,12 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   - Đăng xuất → dòng `auth` `action:logout, user_id:2`; request `/auth/logout` 204 (dòng `request` có
     `user_id:null` — đúng thiết kế, ai đăng xuất đọc ở dòng `auth`).
   - `nginx.json`: request API `limit_req:"PASSED"`, `/assets/*` `limit_req:""`. Không có token/cookie/mật khẩu trong log.
+- **Lỗi API tắc dưới tải đồng thời (đã sửa, chờ xác minh lại trên App VM)**: bắn 400 request / 100 luồng vào
+  `/api/products` từ Client VM → 124×200, 34×429, **125×500, 117×504**. `docker logs api`: `QueuePool limit of size
+  5 overflow 10 reached, timeout 30.00`. Nguyên nhân: pool mặc định của SQLAlchemy (15) < 40 thread FastAPI; thread
+  chờ kết nối, kết nối chờ thread rảnh để trả về pool (`get_db` kiểu `yield`) → tắc. Sửa: `DB_POOL_SIZE=20`,
+  `DB_MAX_OVERFLOW=30` trong `.env` (bắt buộc), app **từ chối khởi động** nếu tổng < 40. Rate limit (429) vẫn
+  đúng sau khi tách location. **Báo Thiện**: Locust trước bản sửa sẽ thấy 500/504 giả, không phải do ngưỡng.
 - **Rotation (tuần 3) — điểm cần chốt**, chi tiết `token-design.md` §9: (1) nhiều tab refresh đồng thời sẽ
   tự gây reuse → đề xuất Web Locks phía frontend, **không** grace period ở backend; (2) giá trị
   `count/window_s/threshold` của `refresh_reuse` (đề xuất 1/0/1); (3) `refresh_reuse` có phụ thuộc

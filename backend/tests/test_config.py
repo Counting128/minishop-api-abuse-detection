@@ -116,3 +116,15 @@ def test_dpop_without_rotation_only_warns(env, caplog):
 
     assert settings.dpop and not settings.token_rotation
     assert "DPOP=on nhưng TOKEN_ROTATION=off" in caplog.text
+
+
+def test_db_pool_smaller_than_threadpool_fails(env):
+    # Pool 5+10 (mặc định SQLAlchemy) làm API tắc dưới tải: 500 QueuePool timeout / 504 (tuần 2).
+    env(DB_POOL_SIZE="5", DB_MAX_OVERFLOW="10")
+    with pytest.raises(ValidationError, match="DB_POOL_SIZE"):
+        Settings()
+
+
+def test_db_pool_in_snapshot(env):
+    thresholds = Settings().startup_snapshot()["thresholds"]
+    assert thresholds["db_pool_size"] + thresholds["db_max_overflow"] >= 40
