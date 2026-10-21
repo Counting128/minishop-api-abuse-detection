@@ -178,6 +178,10 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   `DB_MAX_OVERFLOW=30` trong `.env` (bắt buộc), app **từ chối khởi động** nếu tổng < 40. Rate limit (429) vẫn
   đúng sau khi tách location. **Sau sửa**, cùng lệnh bắn: **183×200, 217×429, không còn 500/504**, chạy xong
   ngay (≈ burst 100 + 50r/s trong thời gian bắn). **Báo Thiện**: Locust trước bản sửa sẽ thấy 500/504 giả, không phải do ngưỡng.
+- **Rule nền đã vào indexer**: `wazuh-alerts-*` có alert `rule.id:100110` (groups `minishop, minishop_request`) từ đợt
+  Locust; `firedtimes` = 17.104 = đúng tổng request API trong `nginx.json` → Wazuh không sót dòng nào.
+  **Lưu ý tuần 3:** 15 phút Locust ≈ 17k alert request → hạ `100110`/`100140` xuống level 2 trước khi chạy tấn công
+  song song Locust, để alert KB1–KB3 không bị chìm (rule vẫn giữ để rule con bám).
 - **Ngưỡng rate limit đã chốt: giữ `rate=50r/s burst=100 nodelay`** (key `$binary_remote_addr` sau realip).
   Locust trên Client VM (1 IP), `wait_time` 1–5 s, mỗi mức 5 phút, `-u 20 / 50 / 100`:
   - Mức 100 user: 9.956 request, **0 lỗi**, **33,2 req/s** trung bình.
