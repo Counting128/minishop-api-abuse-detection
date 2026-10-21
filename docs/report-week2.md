@@ -25,14 +25,17 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
   (500 dòng) + `locust/users.csv` (22 dòng) trên host (cần `chmod 777 attacks locust` cho UID 10001 ghi).
 - [x] **Khung frontend React** (Bảo): Vite + React SPA trong `frontend/` — đăng nhập, sản phẩm, đơn của tôi;
   Nginx serve bản build cùng origin với API. Thêm `GET /api/me/orders` (pytest 117/117 xanh). Đã kiểm
-  build image + định tuyến Nginx bằng API giả trên máy dev; **chưa chạy trên App VM** với API thật.
+  build image + định tuyến Nginx bằng API giả trên máy dev. **Đã xác minh trên App VM** (2026-10-21): login,
+  xem đơn + chi tiết, F5 giữ phiên, đăng xuất; log đúng (xem §8).
+- [x] **Chuẩn bị rotation cho tuần 3** (Bảo): (a) `backend/tests/test_rotation.py` — 7 test KB3b
+  `xfail(strict=True, raises=NotImplementedError)`; (b) ghi chú luồng refresh ở `token-design.md` §9.
+  pytest: 117 passed, 7 xfailed.
 
 **Đang làm / chưa xong:**
 
 - [ ] Sửa decoder Wazuh để tách đủ trường JSON — không chỉ `srcip` (Thiện). **Việc chặn đầu tuần.**
 - [ ] Rule nền nhận diện từng loại log (Thiện).
 - [ ] Locust traffic sạch + hiệu chỉnh ngưỡng rate limit + `locust/constraints.txt` (Thiện).
-- [ ] Chuẩn bị rotation cho tuần 3 (Bảo).
 
 ---
 
@@ -107,7 +110,7 @@ dẫn `kb1_combos.txt` + `users.csv` trong container (cố tạo `/attacks`) →
 - Ghi chú trước (không làm tuần này): khi After bật DPoP, frontend phải ký proof — đánh dấu là việc
   tuần 3+ để không bất ngờ.
 - **Done:** login được, xem sản phẩm + đơn của mình trên web.
-- **Trạng thái:** code xong (xem §8); còn bước xác minh trên App VM: `up -d --build` → mở web, login, xem đơn.
+- **Trạng thái:** ✓ xong, đã xác minh trên App VM (xem §8).
 
 ### 6.3. Chuẩn bị rotation cho tuần 3
 
@@ -116,6 +119,10 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
 - (a) Viết/soát test KB3b (refresh reuse → thu hồi family), có thể để `xfail`.
 - (b) Phác luồng UI gọi `/auth/refresh`.
 - **Done:** có test KB3b khung + 1 ghi chú ngắn luồng refresh cho tuần 3.
+- **Trạng thái:** ✓ xong. Test bao: xoay cookie giữ thuộc tính, cùng family, chuỗi refresh hợp lệ không bị coi
+  là reuse, KB3b cả hai thứ tự (kẻ tấn công dùng sau / dùng trước), không ảnh hưởng family khác, log không lộ
+  token/hash. Tuần 3 cài xong → test XPASS báo đỏ → bỏ marker + xóa
+  `test_refresh_with_rotation_on_is_not_implemented_yet`.
 
 ---
 
@@ -127,7 +134,7 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
 - [x] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host. ✓ (App VM: 500 + 22 dòng)
 - [ ] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1).
 - [ ] `locust/constraints.txt` đã sinh.
-- [ ] Đăng nhập + xem sản phẩm/đơn trên web.
+- [x] Đăng nhập + xem sản phẩm/đơn trên web. ✓ (App VM, Firefox trên Client VM)
 
 ---
 
@@ -146,5 +153,15 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   - Đường dẫn lạ ngoài các prefix API giờ trả `index.html` (200) thay vì tới API (404 trong `app.json`).
 - Trang SPA có CSP `default-src 'self'` nhưng **không** đặt `Referrer-Policy`: trang nạn nhân KB3a (tuần sau)
   cần đặt policy theo cờ `TOKEN_IN_URL`, xem `report-week1.md` [KB3a].
+- **Xác minh frontend trên App VM (2026-10-21)**, client `192.168.50.20`:
+  - F5 ở `/orders` → `POST /auth/refresh` 200 → `/api/me` → `/api/me/orders`: phiên khôi phục, `token_id` mới.
+  - Mở chi tiết đơn → `/api/orders/178` 200, `route:"/api/orders/{id}"`, `object_id:178`.
+  - Đăng xuất → dòng `auth` `action:logout, user_id:2`; request `/auth/logout` 204 (dòng `request` có
+    `user_id:null` — đúng thiết kế, ai đăng xuất đọc ở dòng `auth`).
+  - `nginx.json`: request API `limit_req:"PASSED"`, `/assets/*` `limit_req:""`. Không có token/cookie/mật khẩu trong log.
+- **Rotation (tuần 3) — điểm cần chốt**, chi tiết `token-design.md` §9: (1) nhiều tab refresh đồng thời sẽ
+  tự gây reuse → đề xuất Web Locks phía frontend, **không** grace period ở backend; (2) giá trị
+  `count/window_s/threshold` của `refresh_reuse` (đề xuất 1/0/1); (3) `refresh_reuse` có phụ thuộc
+  `BEHAVIOR_MODULE` không (test khung giả định không).
 - Việc tuần 3+ của frontend: ký DPoP proof khi `DPOP=on` (TODO trong `frontend/src/api/client.ts`); refresh
   đã single-flight để không tự gây "reuse" khi bật rotation.

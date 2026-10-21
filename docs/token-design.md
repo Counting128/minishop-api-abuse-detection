@@ -57,3 +57,39 @@ Access token là JWT stateless nên để thu hồi giữa chừng, mỗi reques
 
 - Khi `TOKEN_IN_URL=on` (Before), đặt header `Referrer-Policy: unsafe-url` để token rò qua `Referer` — đánh dấu `# INTENTIONAL-VULN (Before)`. After tắt cờ, không đặt header này.
 - Trang tấn công (trang tải ảnh từ Kali): xem `docs/scenarios.md`. Lưu ý trình duyệt áp policy theo trang HTML đang mở, không theo response JSON của API — chi tiết follow-up ở `docs/report-week1.md`.
+
+## 9. Luồng refresh phía frontend (chuẩn bị rotation tuần 3)
+
+Cài đặt: `frontend/src/api/client.ts`, `frontend/src/auth/AuthContext.tsx`. Test khung KB3b: `backend/tests/test_rotation.py`
+(`xfail(strict=True)` — cài xong rotation thì bỏ marker).
+
+**Hiện tại (Before, đã chạy trên App VM):**
+
+```text
+Mở/F5 trang ──► POST /auth/refresh (cookie tự gửi) ──200──► access token (bộ nhớ) ──► GET /api/me ──► đã đăng nhập
+                                                   └─401──► ẩn danh (trang cần đăng nhập → /login)
+Gọi API ──401──► refresh 1 lần (single-flight) ──200──► gửi lại request
+                                               └─401──► ẩn danh → /login
+Đăng xuất ──► POST /auth/logout (thu hồi cả family, xóa cookie) ──► ẩn danh
+```
+
+- Access token chỉ ở bộ nhớ JS; refresh token chỉ ở cookie HttpOnly — JS không đọc/ghi được nên **rotation không
+  đòi sửa frontend**: response `/auth/refresh` có `Set-Cookie` mới thì trình duyệt tự thay.
+- Single-flight: mọi request cùng gặp 401 chờ chung một promise refresh (kể cả React StrictMode gọi effect 2 lần ở dev).
+- Làm mới kiểu phản ứng (khi 401), không hẹn giờ trước `exp`: access sống 5 phút, refresh thừa chỉ tạo log nhiễu.
+
+**Cần lưu ý khi bật `TOKEN_ROTATION=on` (tuần 3):**
+
+- **Nhiều tab = tự gây reuse.** Single-flight chỉ trong một tab. Hai tab cùng refresh gần như đồng thời gửi CÙNG cookie
+  → request sau bị coi là tái sử dụng → thu hồi cả family → người dùng thật bị đăng xuất (và sinh `refresh_reuse` giả).
+  Hướng xử lý đề xuất: khóa liên tab bằng Web Locks API (`navigator.locks.request("minishop-refresh", ...)`); vì cookie
+  dùng chung giữa các tab, tab chờ khóa sẽ gửi cookie MỚI nên không thành reuse. **Không** thêm "grace period" ở
+  backend (cho dùng lại token cũ vài giây) vì làm yếu đúng cơ chế KB3b cần chứng minh.
+- Bị phát hiện reuse → backend trả 401 như mọi lỗi khác → frontend về `/login`. Không phân biệt lý do trên UI (giữ
+  nguyên tắc 401 chung chung, §15.2).
+- Test KB3b chạy thêm thứ tự "kẻ tấn công xoay trước": nạn nhân refresh bằng token cũ → reuse → token kẻ tấn công
+  vừa nhận cũng chết theo family. Đây là điểm mấu chốt để báo cáo Before/After.
+- **Chưa chốt**, quyết định khi cài tuần 3: `count/window_s/threshold` của sự kiện `refresh_reuse` (đề xuất 1/0/1 vì
+  reuse là bằng chứng chắc chắn); sự kiện này có phụ thuộc `BEHAVIOR_MODULE` không (test khung giả định **không** —
+  phát hiện là một phần của rotation, §3).
+- DPoP (sau rotation): `/auth/login` và `/auth/refresh` cũng phải kèm proof; khóa WebCrypto non-extractable lưu IndexedDB (§4).

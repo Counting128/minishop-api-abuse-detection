@@ -118,7 +118,7 @@ mọi đường dẫn khác là frontend React tĩnh (SPA fallback `index.html`,
 | Mảng | File |
 |---|---|
 | Lab, mạng, stack, lệnh vận hành, vệ sinh repo | `docs/lab-setup.md` |
-| Token: access/refresh/rotation/DPoP/thu hồi/internal (§7, §15.1, §15.3–§15.7, §15.11) | `docs/token-design.md` |
+| Token: access/refresh/rotation/DPoP/thu hồi/internal, luồng refresh frontend (§7, §15.1, §15.3–§15.7, §15.11) | `docs/token-design.md` |
 | Định dạng log JSON — `app.json`, `nginx.json` (§8, §15.8) | `docs/log-format.md` |
 | Module phân tích hành vi: đếm, ngưỡng (§9, §15.2, §15.9) | `docs/behavior-module.md` |
 | Phản ứng Wazuh / active response (§10) | `docs/wazuh-response.md` |
