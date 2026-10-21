@@ -16,6 +16,8 @@ deploy/nginx/certs/
 # --- Dữ liệu sinh ra bởi backend/scripts/seed.py (sinh lại được, seed 2026) ---
 attacks/kb1_combos.txt
 locust/users.csv
+# Kết quả Locust --csv (sinh lại được)
+locust/results/
 
 # --- Blocklist thật (Wazuh active response ghi vào); chỉ commit .example ---
 deploy/nginx/blocklist.map
