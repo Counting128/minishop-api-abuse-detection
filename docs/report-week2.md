@@ -27,12 +27,12 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
   Nginx serve bản build cùng origin với API. Thêm `GET /api/me/orders` (pytest 117/117 xanh). Đã kiểm
   build image + định tuyến Nginx bằng API giả trên máy dev. **Đã xác minh trên App VM** (2026-10-21): login,
   xem đơn + chi tiết, F5 giữ phiên, đăng xuất; log đúng (xem §8).
-- [x] **Sửa decoder Wazuh** (Bảo làm thay Thiện): sibling decoder `minishop` (JSON_Decoder + map `srcip`),
+- [x] **Sửa decoder Wazuh** (Thiện): sibling decoder `minishop` (JSON_Decoder + map `srcip`),
   lưu ở `deploy/wazuh/minishop_decoder.xml`. `wazuh-logtest` OK cả `app.json` + `nginx.json`; Discover lọc
   được `data.log_type`, `data.user_id`, `data.status`... (xem §4).
-- [x] **Rule nền 4 loại log** (Bảo làm thay Thiện): `deploy/wazuh/minishop_rules.xml`, ID 100100 (cha, level 0) +
+- [x] **Rule nền 4 loại log** (Thiện): `deploy/wazuh/minishop_rules.xml`, ID 100100 (cha, level 0) +
   100110 request / 100120 auth / 100130 behavior / 100140 nginx (level 3). `wazuh-logtest` đúng cả 4 (xem §5.1).
-- [x] **Locust traffic sạch + chốt ngưỡng rate limit** (Bảo làm thay Thiện): `locust/locustfile.py`, đo 3 mức
+- [x] **Locust traffic sạch + chốt ngưỡng rate limit** (Thiện): `locust/locustfile.py`, đo 3 mức
   20/50/100 user trên Client VM → **0 lỗi, không 429, không 5xx**; giữ nguyên `rate=50r/s burst=100` (xem §8).
   `locust/constraints.txt` sinh từ venv Locust (locust 2.46.7, PyJWT 2.15.1, cryptography 50.0.2, httpx 0.28.1).
 - [x] **Chuẩn bị rotation cho tuần 3** (Bảo): (a) `backend/tests/test_rotation.py` — 7 test KB3b
@@ -196,3 +196,23 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   `BEHAVIOR_MODULE` không (test khung giả định không).
 - Việc tuần 3+ của frontend: ký DPoP proof khi `DPOP=on` (TODO trong `frontend/src/api/client.ts`); refresh
   đã single-flight để không tự gây "reuse" khi bật rotation.
+
+---
+
+## 9. Bằng chứng (ảnh chụp)
+
+Ảnh ở `reports/screenshots/Tuan2/` (thư mục `reports/` gitignore → gửi Thiện qua Drive/Zalo, không có trên GitHub).
+Kết quả pytest cuối tuần: **126 collected, 119 passed, 7 xfailed** (gồm 2 test pool DB thêm sau sự cố §8).
+
+| Tiêu chí / nội dung | Ảnh | Phần |
+|---|---|---|
+| Seed ghi file ra host (500 + 22 dòng) | `00_seed-500-22-dong.png` | Bảo |
+| Web: đăng nhập + đơn của tôi | `01_web-don-hang-cua-toi.png` | Bảo |
+| Log JSON không lộ token; `object_id`; file tĩnh `limit_req:""` | `02a_…`, `02b_…` | Bảo |
+| **Sự cố** API tắc dưới tải → nguyên nhân → sau sửa | `03a_…500-504` → `03b_…queuepool` → `03c_…chi-200-429` | Bảo |
+| Decoder: bản cũ chỉ `srcip` → agent đọc JSON → logtest đủ field → Discover | `04a` → `04b` → `04c` → `04d` | Thiện |
+| **Bẫy** rule Suricata 86600 → sau sửa ra 100130 | `05a_…86600` → `05c_…100130` | Thiện |
+| Rule nền request/auth (+ nginx trong `05a`); alert vào indexer | `05b_…`, `05d_…100110` | Thiện |
+| Locust 100 user 0 lỗi; nginx không 429 → chốt `50r/s burst=100` | `06a_…`, `06b_…` | Thiện |
+| `locust/constraints.txt` | `07_locust-constraints.png` | Thiện |
+| pytest (gồm 7 test KB3b xfail) | `08_pytest-119-passed-7-xfailed.png` | Bảo |
