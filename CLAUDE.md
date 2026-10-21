@@ -56,6 +56,7 @@ deploy/
   docker-compose.yml
   nginx/               # template + snippet realip on/off + proxy_api (rate limit chỉ cho API) (envsubst theo TRUST_ANY_XFF), geo map chặn IP, certs/
   keys/                # cặp khóa EC ký token (gitignore)
+  wazuh/               # bản gốc decoder/rule Wazuh (cài tay lên Wazuh VM, docs/lab-setup.md §9)
   gen-keys.sh gen-cert.sh
 attacks/               # script tấn công (kb1_combos.txt sinh ra, gitignore)
 locust/                # traffic hợp lệ (users.csv gitignore)
@@ -117,7 +118,7 @@ mọi đường dẫn khác là frontend React tĩnh (SPA fallback `index.html`,
 
 | Mảng | File |
 |---|---|
-| Lab, mạng, stack, lệnh vận hành, vệ sinh repo | `docs/lab-setup.md` |
+| Lab, mạng, stack, lệnh vận hành, Wazuh decoder, vệ sinh repo | `docs/lab-setup.md` |
 | Token: access/refresh/rotation/DPoP/thu hồi/internal, luồng refresh frontend (§7, §15.1, §15.3–§15.7, §15.11) | `docs/token-design.md` |
 | Định dạng log JSON — `app.json`, `nginx.json` (§8, §15.8) | `docs/log-format.md` |
 | Module phân tích hành vi: đếm, ngưỡng (§9, §15.2, §15.9) | `docs/behavior-module.md` |

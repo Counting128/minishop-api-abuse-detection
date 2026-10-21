@@ -27,13 +27,15 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
   Nginx serve bản build cùng origin với API. Thêm `GET /api/me/orders` (pytest 117/117 xanh). Đã kiểm
   build image + định tuyến Nginx bằng API giả trên máy dev. **Đã xác minh trên App VM** (2026-10-21): login,
   xem đơn + chi tiết, F5 giữ phiên, đăng xuất; log đúng (xem §8).
+- [x] **Sửa decoder Wazuh** (Bảo làm thay Thiện): sibling decoder `minishop` (JSON_Decoder + map `srcip`),
+  lưu ở `deploy/wazuh/minishop_decoder.xml`. `wazuh-logtest` OK cả `app.json` + `nginx.json`; Discover lọc
+  được `data.log_type`, `data.user_id`, `data.status`... (xem §4).
 - [x] **Chuẩn bị rotation cho tuần 3** (Bảo): (a) `backend/tests/test_rotation.py` — 7 test KB3b
   `xfail(strict=True, raises=NotImplementedError)`; (b) ghi chú luồng refresh ở `token-design.md` §9.
   pytest: 117 passed, 7 xfailed.
 
 **Đang làm / chưa xong:**
 
-- [ ] Sửa decoder Wazuh để tách đủ trường JSON — không chỉ `srcip` (Thiện). **Việc chặn đầu tuần.**
 - [ ] Rule nền nhận diện từng loại log (Thiện).
 - [ ] Locust traffic sạch + hiệu chỉnh ngưỡng rate limit + `locust/constraints.txt` (Thiện).
 
@@ -71,6 +73,9 @@ như bình thường.
 - Kiểm bằng `wazuh-logtest` trên mẫu của cả 2 file.
 - **Done:** trên Discover lọc được `data.log_type`, `data.user_id`, `data.status`... như field riêng (không
   phải tìm trong `full_log`).
+- **Trạng thái:** ✓ xong 2026-10-21. Nguyên nhân: `minishop-srcip` là decoder con của `json` chỉ có regex →
+  JSON_Decoder của cha không chạy. Sửa: 2 decoder trùng tên `minishop` (sibling) — một chạy JSON_Decoder, một
+  map `src_ip`→`srcip`. Cài đặt + cách kiểm: `docs/lab-setup.md` §9.
 
 ---
 
@@ -128,8 +133,8 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
 
 ## 7. Tiêu chí hoàn thành tuần 2
 
-- [ ] `wazuh-logtest` decode **cả** `app.json` + `nginx.json`; Discover lọc được `data.log_type`,
-  `data.user_id`, `data.status`... như field riêng (không phải `full_log`).
+- [x] `wazuh-logtest` decode **cả** `app.json` + `nginx.json`; Discover lọc được `data.log_type`,
+  `data.user_id`, `data.status`... như field riêng (không phải `full_log`). ✓
 - [ ] Rule nền cho 4 loại log chạy đúng.
 - [x] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host. ✓ (App VM: 500 + 22 dòng)
 - [ ] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1).
@@ -159,12 +164,13 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   - Đăng xuất → dòng `auth` `action:logout, user_id:2`; request `/auth/logout` 204 (dòng `request` có
     `user_id:null` — đúng thiết kế, ai đăng xuất đọc ở dòng `auth`).
   - `nginx.json`: request API `limit_req:"PASSED"`, `/assets/*` `limit_req:""`. Không có token/cookie/mật khẩu trong log.
-- **Lỗi API tắc dưới tải đồng thời (đã sửa, chờ xác minh lại trên App VM)**: bắn 400 request / 100 luồng vào
+- **Lỗi API tắc dưới tải đồng thời (đã sửa, ✓ xác minh trên App VM)**: bắn 400 request / 100 luồng vào
   `/api/products` từ Client VM → 124×200, 34×429, **125×500, 117×504**. `docker logs api`: `QueuePool limit of size
   5 overflow 10 reached, timeout 30.00`. Nguyên nhân: pool mặc định của SQLAlchemy (15) < 40 thread FastAPI; thread
   chờ kết nối, kết nối chờ thread rảnh để trả về pool (`get_db` kiểu `yield`) → tắc. Sửa: `DB_POOL_SIZE=20`,
   `DB_MAX_OVERFLOW=30` trong `.env` (bắt buộc), app **từ chối khởi động** nếu tổng < 40. Rate limit (429) vẫn
-  đúng sau khi tách location. **Báo Thiện**: Locust trước bản sửa sẽ thấy 500/504 giả, không phải do ngưỡng.
+  đúng sau khi tách location. **Sau sửa**, cùng lệnh bắn: **183×200, 217×429, không còn 500/504**, chạy xong
+  ngay (≈ burst 100 + 50r/s trong thời gian bắn). **Báo Thiện**: Locust trước bản sửa sẽ thấy 500/504 giả, không phải do ngưỡng.
 - **Rotation (tuần 3) — điểm cần chốt**, chi tiết `token-design.md` §9: (1) nhiều tab refresh đồng thời sẽ
   tự gây reuse → đề xuất Web Locks phía frontend, **không** grace period ở backend; (2) giá trị
   `count/window_s/threshold` của `refresh_reuse` (đề xuất 1/0/1); (3) `refresh_reuse` có phụ thuộc

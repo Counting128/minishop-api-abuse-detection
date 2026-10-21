@@ -1,0 +1,24 @@
+<!--
+  Decoder mini shop cho Wazuh manager 4.14.8 (docs/lab-setup.md §9, docs/log-format.md).
+  Cài: dán 2 khối dưới vào /var/ossec/etc/decoders/local_decoder.xml trên Wazuh VM (thay mọi decoder
+  minishop cũ), kiểm bằng wazuh-logtest rồi `systemctl restart wazuh-manager`.
+
+  Agent App VM đọc /var/log/minishop/*.json với log_format json -> log đi vào decoder gốc "json".
+
+  Hai decoder TRÙNG TÊN, cùng cha "json" = sibling decoder: Wazuh chạy cả hai và gộp field.
+  - Khối 1: JSON_Decoder tách mọi trường (data.log_type, data.user_id, data.status, ...).
+  - Khối 2: map src_ip -> srcip (trường tĩnh) cho <same_srcip/> và active response.
+  Bản tuần 1 chỉ có khối 2: decoder con chỉ có regex làm JSON_Decoder của cha không chạy -> chỉ có srcip.
+  Đã kiểm 2026-10-21 bằng wazuh-logtest (app.json + nginx.json) và trên Discover (wazuh-archives-*).
+-->
+<decoder name="minishop">
+  <parent>json</parent>
+  <prematch>"log_type":"</prematch>
+  <plugin_decoder>JSON_Decoder</plugin_decoder>
+</decoder>
+
+<decoder name="minishop">
+  <parent>json</parent>
+  <regex>"src_ip":"(\d+.\d+.\d+.\d+)"</regex>
+  <order>srcip</order>
+</decoder>

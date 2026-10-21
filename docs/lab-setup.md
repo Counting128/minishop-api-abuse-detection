@@ -192,3 +192,26 @@ trong container `api`) để Before/After tái lập được. Dockerfile cài b
 - Comment đầu `docker-compose.yml` phải khớp mục 5 ở trên.
 - Active response (Thiện) phải **ghi đè `blocklist.map` tại chỗ (cùng inode)** rồi `nginx -s reload`, không tạo file mới.
 - Không commit: `.env`, khóa (kể cả cặp khóa EC ký token), dữ liệu log, `attacks/kb1_combos.txt`, `locust/users.csv`.
+
+## 9. Wazuh decoder (Wazuh VM)
+
+Cấu hình Wazuh nằm trên VM, **không** tự đồng bộ theo git: repo giữ bản gốc ở `deploy/wazuh/`, sửa trên VM thì
+chép ngược vào repo.
+
+- Agent App VM (`/var/ossec/etc/ossec.conf`): `<localfile>` với `log_format json`, `location /var/log/minishop/*.json`
+  (đọc cả `app.json` + `nginx.json`).
+- Decoder: `deploy/wazuh/minishop_decoder.xml` → dán vào `/var/ossec/etc/decoders/local_decoder.xml` (sao lưu trước).
+- Rule nền: `deploy/wazuh/minishop_rules.xml` → dán khối `<group>` vào `/var/ossec/etc/rules/local_rules.xml`
+  (ID 100100–100199). Kiểm ở Phase 3 của `wazuh-logtest`: `id: '100110'` (request), `100120` (auth),
+  `100130` (behavior), `100140` (nginx).
+
+```bash
+sudo cp /var/ossec/etc/decoders/local_decoder.xml /var/ossec/etc/decoders/local_decoder.xml.bak-$(date +%F)
+sudo nano /var/ossec/etc/decoders/local_decoder.xml       # dán 2 khối <decoder name="minishop">
+sudo /var/ossec/bin/wazuh-logtest                          # dán 1 dòng app.json + 1 dòng nginx.json
+sudo systemctl restart wazuh-manager                       # CHỈ khi logtest Phase 2 có đủ field + srcip
+```
+
+- Đúng: Phase 2 có `srcip` **và** `log_type`, `user_id`, `status`, `route`...; trên Discover (`wazuh-archives-*`)
+  có `data.log_type`, `data.user_id`... là field riêng (nếu chưa thấy: Index patterns → Refresh field list).
+- Decoder lỗi làm manager không khởi động: chép lại file `.bak-*` rồi restart, xem `/var/ossec/logs/ossec.log`.

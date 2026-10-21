@@ -1,0 +1,59 @@
+<!--
+  Rule nền mini shop cho Wazuh manager 4.14.8 (docs/report-week2.md §5.1, docs/lab-setup.md §9).
+  Cài: dán khối <group> dưới vào /var/ossec/etc/rules/local_rules.xml trên Wazuh VM, kiểm bằng
+  wazuh-logtest (Phase 3) rồi `systemctl restart wazuh-manager`.
+
+  Cần decoder deploy/wazuh/minishop_decoder.xml (field log_type, method, path, status... đã được tách).
+  ID 100100–100199 dành cho mini shop.
+
+  Tuần 2: chỉ NHẬN DIỆN loại log, level thấp (nền) — mỗi loại một alert level 3 (mức thấp nhất vẫn ghi
+  alert), không tương quan, không active response (profile Before tắt luật tùy chỉnh + AR, CLAUDE.md §4).
+  Tuần 3 bổ sung tương quan KB1–KB3 bằng rule con if_sid các rule dưới đây.
+  Lưu ý: rule request/nginx sinh alert cho MỌI request; nếu chạy Locust làm ngập wazuh-alerts-* thì hạ
+  100110/100140 xuống level 2 (vẫn giữ rule để rule con tuần 3 bám vào).
+-->
+<group name="minishop,">
+
+  <!-- Cha: mọi dòng log JSON của mini shop. Level 0 = không tự ra alert, chỉ để rule con bám. -->
+  <rule id="100100" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="log_type" type="pcre2">^(request|auth|behavior|nginx)$</field>
+    <description>Mini shop: log JSON</description>
+  </rule>
+
+  <!-- app.json, log_type=request: mỗi request HTTP tới API (middleware log). -->
+  <rule id="100110" level="3">
+    <if_sid>100100</if_sid>
+    <field name="log_type">^request$</field>
+    <description>Mini shop request: $(method) $(path) -> $(status)</description>
+    <group>minishop_request,</group>
+  </rule>
+
+  <!-- app.json, log_type=auth: login (mọi kết quả), refresh/logout thành công.
+       Tuần 3: rule con KB1 lọc login_result=unknown_user|wrong_password; KB1 "login thành công từ IP đã gắn cờ". -->
+  <rule id="100120" level="3">
+    <if_sid>100100</if_sid>
+    <field name="log_type">^auth$</field>
+    <description>Mini shop auth: $(action) user=$(username) result=$(login_result)</description>
+    <group>minishop_auth,</group>
+  </rule>
+
+  <!-- app.json, log_type=behavior: stuffing_suspect / bola_suspect / refresh_reuse (module hành vi + rotation).
+       Tuần 3: rule con theo event_type, nâng level + active response (docs/wazuh-response.md). -->
+  <rule id="100130" level="3">
+    <if_sid>100100</if_sid>
+    <field name="log_type">^behavior$</field>
+    <description>Mini shop behavior: $(event_type) user=$(user_id) count=$(count)</description>
+    <group>minishop_behavior,</group>
+  </rule>
+
+  <!-- nginx.json: access log Nginx (limit_req="" = file tĩnh SPA, PASSED/REJECTED = request API).
+       Tuần 3: rule con limit_req=REJECTED (429) cho tín hiệu hammering. -->
+  <rule id="100140" level="3">
+    <if_sid>100100</if_sid>
+    <field name="log_type">^nginx$</field>
+    <description>Mini shop nginx: $(method) $(path) -> $(status)</description>
+    <group>minishop_nginx,</group>
+  </rule>
+
+</group>
