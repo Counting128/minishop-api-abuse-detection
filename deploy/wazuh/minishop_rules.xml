@@ -39,9 +39,12 @@
   </rule>
 
   <!-- app.json, log_type=behavior: stuffing_suspect / bola_suspect / refresh_reuse (module hành vi + rotation).
+       Log behavior có cả "timestamp" lẫn "event_type" nên rule Suricata gốc 86600 (level 0, kiểm 2 field đó)
+       bắt TRƯỚC 100100 -> phải nhận thêm cha 86600, nếu không log behavior không bao giờ ra alert.
+       Không sửa rule gốc (bị ghi đè khi nâng cấp Wazuh). Đã kiểm wazuh-logtest 2026-10-21.
        Tuần 3: rule con theo event_type, nâng level + active response (docs/wazuh-response.md). -->
   <rule id="100130" level="3">
-    <if_sid>100100</if_sid>
+    <if_sid>100100, 86600</if_sid>
     <field name="log_type">^behavior$</field>
     <description>Mini shop behavior: $(event_type) user=$(user_id) count=$(count)</description>
     <group>minishop_behavior,</group>
