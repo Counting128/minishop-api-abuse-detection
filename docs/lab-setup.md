@@ -215,3 +215,35 @@ sudo systemctl restart wazuh-manager                       # CHỈ khi logtest P
 - Đúng: Phase 2 có `srcip` **và** `log_type`, `user_id`, `status`, `route`...; trên Discover (`wazuh-archives-*`)
   có `data.log_type`, `data.user_id`... là field riêng (nếu chưa thấy: Index patterns → Refresh field list).
 - Decoder lỗi làm manager không khởi động: chép lại file `.bak-*` rồi restart, xem `/var/ossec/logs/ossec.log`.
+
+## 10. Locust — traffic sạch & hiệu chỉnh rate limit (Client VM)
+
+`locust/locustfile.py`: mỗi user ảo đăng nhập bằng một tài khoản trong `users.csv`, xem sản phẩm/hồ sơ/đơn của
+mình, mở chi tiết **đơn của chính mình**, thỉnh thoảng refresh. Không dò ID người khác, không đăng nhập sai.
+Mọi user ảo đi ra từ **một IP** (Client VM `.20`) → chung một bucket `limit_req` (`50r/s burst=100`).
+
+Chuẩn bị (một lần):
+
+```bash
+cd ~/DoAnCN && git pull                      # Client VM cần clone repo (locust/ + common/)
+scp mini-shop-vm@192.168.50.30:~/DoAnCN/locust/users.csv locust/   # users.csv do seed sinh trên App VM
+python3 -m venv ~/locust-venv && . ~/locust-venv/bin/activate
+pip install -r locust/requirements.txt
+pip freeze > locust/constraints.txt          # tiêu chí tuần 2; commit file này
+```
+
+Mỗi lần đo: đánh dấu `nginx.json` trên App VM, chạy Locust trên Client VM, rồi đếm status phát sinh sau mốc.
+
+```bash
+# App VM — trước khi chạy
+N=$(wc -l < /var/log/minishop/nginx.json)
+# Client VM
+cd ~/DoAnCN/locust && locust -f locustfile.py --host https://192.168.50.30 --headless -u 50 -r 5 -t 5m --csv results/u50
+# App VM — sau khi chạy (cùng shell để còn biến N)
+tail -n +$((N+1)) /var/log/minishop/nginx.json | grep '"limit_req":"[A-Z]' | grep -o '"status":[0-9]*' | sort | uniq -c
+```
+
+- Lệnh cuối chỉ đếm request API (`limit_req` khác rỗng). Đạt: **chỉ có 200/204**, không `429`, không `5xx`.
+- Đo 3 mức `-u 20`, `-u 50`, `-u 100`; ghi kết quả (req/s trung bình Locust in cuối + bảng status) vào report tuần.
+- Ràng buộc KB1: mỗi IP tấn công ~25 request, thấp hơn `burst=100` → không bị baseline chặn miễn là không hạ
+  `burst` dưới ~25. Chỉ đổi `rate`/`burst` (`deploy/nginx/templates/default.conf.template`) nếu mức tải thường bị 429.

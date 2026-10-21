@@ -30,13 +30,14 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
 - [x] **Sửa decoder Wazuh** (Bảo làm thay Thiện): sibling decoder `minishop` (JSON_Decoder + map `srcip`),
   lưu ở `deploy/wazuh/minishop_decoder.xml`. `wazuh-logtest` OK cả `app.json` + `nginx.json`; Discover lọc
   được `data.log_type`, `data.user_id`, `data.status`... (xem §4).
+- [x] **Rule nền 4 loại log** (Bảo làm thay Thiện): `deploy/wazuh/minishop_rules.xml`, ID 100100 (cha, level 0) +
+  100110 request / 100120 auth / 100130 behavior / 100140 nginx (level 3). `wazuh-logtest` đúng cả 4 (xem §5.1).
 - [x] **Chuẩn bị rotation cho tuần 3** (Bảo): (a) `backend/tests/test_rotation.py` — 7 test KB3b
   `xfail(strict=True, raises=NotImplementedError)`; (b) ghi chú luồng refresh ở `token-design.md` §9.
   pytest: 117 passed, 7 xfailed.
 
 **Đang làm / chưa xong:**
 
-- [ ] Rule nền nhận diện từng loại log (Thiện).
 - [ ] Locust traffic sạch + hiệu chỉnh ngưỡng rate limit + `locust/constraints.txt` (Thiện).
 
 ---
@@ -87,6 +88,9 @@ như bình thường.
   `log_type`.
 - **Done:** mỗi loại log sinh alert đúng nhóm rule, level thấp (nền), có comment "tuần 3 bổ sung tương
   quan KB1–KB3".
+- **Trạng thái:** ✓ xong 2026-10-21. **Bẫy đã gặp:** log `behavior` có cả `timestamp` + `event_type` nên rule
+  Suricata gốc `86600` (level 0) bắt trước → không ra alert. Sửa: `100130` nhận 2 cha `<if_sid>100100, 86600</if_sid>`
+  (không sửa rule gốc). Tuần 3 viết rule con cho behavior thì bám vào `100130`, đừng bám `100100`.
 
 ### 5.2. Locust traffic sạch + ngưỡng rate limit (stack đã chạy sẵn)
 
@@ -96,6 +100,9 @@ như bình thường.
 - Sinh `locust/constraints.txt` (`pip freeze` trong venv Locust — việc treo từ tuần 1).
 - **Done:** chạy Locust tải thường không thấy `429` / `limit_req` trong `nginx.json`; ghi lại con số
   ngưỡng đã chốt vào §8 bên dưới.
+- **Trạng thái:** `locust/locustfile.py` đã viết (Bảo), chạy thử OK trên máy dev (login/refresh/đơn của mình,
+  không sinh behavior). **Còn:** chạy 3 mức `-u 20/50/100` trên Client VM + sinh `constraints.txt` — quy trình
+  `docs/lab-setup.md` §10.
 
 ---
 
@@ -135,7 +142,7 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
 
 - [x] `wazuh-logtest` decode **cả** `app.json` + `nginx.json`; Discover lọc được `data.log_type`,
   `data.user_id`, `data.status`... như field riêng (không phải `full_log`). ✓
-- [ ] Rule nền cho 4 loại log chạy đúng.
+- [x] Rule nền cho 4 loại log chạy đúng. ✓ (wazuh-logtest: 100110/100120/100130/100140)
 - [x] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host. ✓ (App VM: 500 + 22 dòng)
 - [ ] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1).
 - [ ] `locust/constraints.txt` đã sinh.
