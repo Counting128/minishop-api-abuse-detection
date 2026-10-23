@@ -10,6 +10,7 @@ Tuân theo đúng các quyết định ĐÃ CHỐT; nếu thấy cần thay đ�
   - **Bùi Quang Thiện**: lab VMware, Docker Compose, Wazuh (decoder/rule/active response), module phân tích hành vi, script tấn công, Locust, KB1.
 - Sản phẩm: một **mini shop** (sản phẩm, đơn hàng, hồ sơ; vai trò User/Admin) cố ý có lỗ hổng ở **Before**, được bảo vệ ở **After**. Đánh giá theo **Before → Security Control → After** trên 3 kịch bản.
 - Hướng tiếp cận: phát hiện hành vi **theo tài khoản/token ngay trong ứng dụng** (OWASP AppSensor) + xoay vòng refresh token có phát hiện tái sử dụng (RFC 9700) + DPoP (RFC 9449), đẩy về Wazuh để tương quan và phản ứng tự động.
+- **Định vị (chống "hiện trường giả")**: lõi phòng thủ là ba control **mang tính quyết định**, không bypass được bằng cách đổi tham số phía attacker — `OBJECT_AUTHZ` (so quyền sở hữu), `TOKEN_ROTATION` (phát hiện tái sử dụng → khai tử family), `DPOP` (gắn token với khóa client). Các cờ Before/After chỉ là **bàn thử nghiệm** để trình diễn, không phải sản phẩm. Tầng **phát hiện hành vi theo ngưỡng** (behavior + Wazuh) là **defense-in-depth, evadable theo bản chất** (low-and-slow, rải IP, pacing dưới ngưỡng) — phải **thừa nhận giới hạn và tự demo bypass** trong báo cáo, không trình bày như rào chặn tuyệt đối; ngưỡng phải **hiệu chỉnh từ baseline Locust**, không bịa số cho vừa kịch bản.
 
 ## 2. Build / Test / Run
 
