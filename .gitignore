@@ -54,3 +54,6 @@ Thumbs.db
 
 # --- File báo cáo (report) ---
 reports/
+
+# Override Docker chỉ cho máy dev (mạng con), KHÔNG commit
+deploy/compose.dev.yml
