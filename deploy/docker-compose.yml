@@ -29,13 +29,16 @@ services:
       context: ../frontend
     image: minishop-nginx:dev
     restart: unless-stopped
-    # Cổng duy nhất mở ra ngoài App VM (CLAUDE.md §2).
+    # Cổng duy nhất mở ra ngoài Web Server (CLAUDE.md §2).
     ports:
       - "443:443"
     environment:
-      # Chọn snippet realip theo cờ; chỉ thay đúng biến này khi envsubst (CLAUDE.md §5).
+      # Chọn snippet realip theo TRUST_ANY_XFF và snippet Referrer-Policy (/kb3a/) theo TOKEN_IN_URL.
+      # NGINX_ENVSUBST_FILTER là regex trên TÊN biến: chỉ 2 biến này được envsubst thay trong template,
+      # mọi $biến_nginx khác ($remote_addr, $blocked, ...) giữ nguyên (CLAUDE.md §5).
       TRUST_ANY_XFF: ${TRUST_ANY_XFF}
-      NGINX_ENVSUBST_FILTER: TRUST_ANY_XFF
+      TOKEN_IN_URL: ${TOKEN_IN_URL}
+      NGINX_ENVSUBST_FILTER: TRUST_ANY_XFF|TOKEN_IN_URL
     volumes:
       - ./nginx/templates:/etc/nginx/templates:ro
       - ./nginx/snippets:/etc/nginx/snippets:ro
@@ -57,7 +60,7 @@ services:
     image: minishop-api:dev
     restart: unless-stopped
     # 8000 KHÔNG publish (chỉ Nginx trên mạng frontend gọi tới). Chỉ 8081 internal,
-    # bind trên 127.0.0.1 của App VM cho script active response (CLAUDE.md §6).
+    # bind trên 127.0.0.1 của Web Server cho script active response (CLAUDE.md §6).
     ports:
       - "127.0.0.1:8081:8081"
     # Mọi biến trong .env (cờ, ngưỡng, secret, host db/redis) vào container.

@@ -17,6 +17,7 @@ COMMON_FIELDS = ["timestamp", "log_type", "request_id", "src_ip"]
 REQUEST_FIELDS = ["user_id", "token_id", "method", "path", "route", "object_id", "status", "latency_ms", "user_agent"]
 AUTH_FIELDS = ["action", "username", "login_result", "user_id"]
 BEHAVIOR_FIELDS = ["event_type", "user_id", "token_id", "count", "window_s", "threshold"]
+AUDIT_FIELDS = ["event_type", "actor_user_id", "target_user_id", "old_role", "new_role", "route"]
 
 FORBIDDEN_KEYS = {"password", "password_hash", "cookie", "authorization", "access_token", "refresh_token", "token"}
 
@@ -99,6 +100,32 @@ def test_refresh_and_logout_have_null_login_result(log_file):
     assert [r["login_result"] for r in read_lines(log_file)] == [None, None]
 
 
+def test_register_has_null_login_result(log_file):
+    logging_json.log_auth(request_id="r", src_ip="10.0.0.1", action="register", username="newbie", user_id=9)
+
+    (record,) = read_lines(log_file)
+    assert_common(record, "auth")
+    assert (record["action"], record["login_result"], record["user_id"]) == ("register", None, 9)
+
+
+def test_audit_role_change_fields(log_file):
+    logging_json.log_audit(
+        request_id="r",
+        src_ip="10.0.0.1",
+        event_type="role_change",
+        actor_user_id=3,
+        target_user_id=3,
+        old_role="customer",
+        new_role="admin",
+        route="/api/me",
+    )
+
+    (record,) = read_lines(log_file)
+    assert_common(record, "audit")
+    assert list(record)[4:] == AUDIT_FIELDS
+    assert (record["old_role"], record["new_role"], record["route"]) == ("customer", "admin", "/api/me")
+
+
 def test_behavior_type_specific_fields(log_file):
     common = dict(request_id="r", src_ip="10.0.0.1", count=5, window_s=600, threshold=5)
     logging_json.log_behavior(event_type="stuffing_suspect", user_id=None, token_id=None, **common)
@@ -142,6 +169,10 @@ def test_request_path_strips_query_defensively(log_file):
             request_id="r", src_ip=None, action="refresh", username="u", login_result="success"
         ),
         lambda: write_bola(event_type="x"),
+        lambda: logging_json.log_audit(
+            request_id="r", src_ip=None, event_type="x", actor_user_id=1, target_user_id=1,
+            old_role="customer", new_role="admin", route="/api/me",
+        ),
         lambda: write_bola(owned_count=None),
         lambda: write_bola(family_id="fam-1"),
         lambda: write_bola(event_type="refresh_reuse", owned_count=None),

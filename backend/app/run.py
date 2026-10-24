@@ -88,7 +88,7 @@ def main() -> None:
             create_internal_app(),
             host="0.0.0.0",
             port=INTERNAL_PORT,
-            # Script active response gọi thẳng từ App VM, không qua proxy nào.
+            # Script active response gọi thẳng từ Web Server, không qua proxy nào.
             proxy_headers=False,
             server_header=False,
             access_log=False,

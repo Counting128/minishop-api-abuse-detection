@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_ROOT_USER_ACTION=ignore
 
-# User không phải root, UID cố định: thư mục log trên App VM phải chown cho UID này,
+# User không phải root, UID cố định: thư mục log trên Web Server phải chown cho UID này,
 # và file khóa trong deploy/keys/ phải đọc được bởi UID này (xem docs/lab-setup.md).
 ARG APP_UID=10001
 RUN groupadd --system --gid "${APP_UID}" app \

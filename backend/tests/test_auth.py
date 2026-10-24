@@ -49,8 +49,8 @@ def users(env):
     init_db(engine)
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
     with session_factory() as s:
-        alice = User(username="alice", password_hash=_hash(ALICE_PASSWORD), full_name="Alice", email="alice@lab")
-        bob = User(username="bob", password_hash=_hash(BOB_PASSWORD), full_name="Bob", email="bob@lab")
+        alice = User(username="alice", password_hash=_hash(ALICE_PASSWORD), full_name="Alice", email="alice@minishop.lab")
+        bob = User(username="bob", password_hash=_hash(BOB_PASSWORD), full_name="Bob", email="bob@minishop.lab")
         s.add_all([alice, bob])
         s.commit()
     yield {"alice": alice, "bob": bob, "session_factory": session_factory}
@@ -203,14 +203,6 @@ def test_refresh_rejected_when_user_locked_or_revoked(client, fake_redis, users)
 
     fake_redis.set(security.key_revoke_after(uid), int(time.time()))
     assert client.post("/auth/refresh").status_code == 401
-
-
-def test_refresh_with_rotation_on_is_not_implemented_yet(client, env):
-    login(client)
-    env(TOKEN_ROTATION="on")
-
-    with pytest.raises(NotImplementedError):
-        client.post("/auth/refresh")
 
 
 # --- Logout ---

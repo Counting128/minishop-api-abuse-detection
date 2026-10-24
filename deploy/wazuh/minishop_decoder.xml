@@ -1,9 +1,9 @@
 <!--
   Decoder mini shop cho Wazuh manager 4.14.8 (docs/lab-setup.md §9, docs/log-format.md).
-  Cài: dán 2 khối dưới vào /var/ossec/etc/decoders/local_decoder.xml trên Wazuh VM (thay mọi decoder
+  Cài: dán 2 khối dưới vào /var/ossec/etc/decoders/local_decoder.xml trên Wazuh Server (thay mọi decoder
   minishop cũ), kiểm bằng wazuh-logtest rồi `systemctl restart wazuh-manager`.
 
-  Agent App VM đọc /var/log/minishop/*.json với log_format json -> log đi vào decoder gốc "json".
+  Agent Web Server đọc /var/log/minishop/*.json với log_format json -> log đi vào decoder gốc "json".
 
   Hai decoder TRÙNG TÊN, cùng cha "json" = sibling decoder: Wazuh chạy cả hai và gộp field.
   - Khối 1: JSON_Decoder tách mọi trường (data.log_type, data.user_id, data.status, ...).

@@ -39,7 +39,7 @@ def test_user_defaults_and_no_plaintext_password_column(session):
     session.add(user)
     session.commit()
 
-    assert (user.role, user.is_weak) == ("user", False)
+    assert (user.role, user.is_weak) == ("customer", False)
     assert "password" not in User.__table__.columns
 
 
@@ -89,3 +89,28 @@ def test_username_and_email_unique(session):
     session.add_all([make_user("alice"), make_user("alice")])
     with pytest.raises(IntegrityError):
         session.commit()
+
+
+def test_product_active_by_default(session):
+    product = Product(name="Áo thun", price=Decimal("199000.00"))
+    session.add(product)
+    session.commit()
+
+    assert product.is_active is True
+
+
+@pytest.mark.parametrize("role", ["customer", "staff", "manager", "admin"])
+def test_all_four_roles_accepted(session, role):
+    session.add(make_user(f"u_{role}", role=role))
+    session.commit()
+
+
+def test_schema_literals_match_model_constants():
+    # schemas.py phải viết tay giá trị Literal; test này giữ chúng khớp hằng số trong models.py.
+    from typing import get_args
+
+    from app.models import ORDER_STATUSES, ROLES
+    from app.routers.schemas import OrderStatus, Role
+
+    assert get_args(Role) == ROLES
+    assert get_args(OrderStatus) == ORDER_STATUSES

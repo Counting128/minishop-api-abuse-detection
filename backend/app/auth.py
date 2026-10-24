@@ -1,23 +1,26 @@
 """Đăng nhập, refresh, logout và dependency get_current_user (CLAUDE.md §6, §7, §15.2–§15.4, §15.6).
 
-Profile Before: rotation và DPoP chưa cài (để khung + TODO); bật cờ thì báo lỗi rõ ràng
-thay vì âm thầm chạy như Before.
+TOKEN_ROTATION: refresh token dùng một lần, dùng lại → khai tử family (RFC 9700).
+DPOP: login/refresh/mọi API phải kèm proof; access và refresh token gắn với khóa của client (RFC 9449, app/dpop.py).
 Log: chỉ ghi token_id (jti); không bao giờ ghi mật khẩu, access/refresh token, cookie.
 Dòng auth action refresh/logout chỉ ghi khi thao tác thành công (docs/log-format.md).
 """
 
+from collections.abc import Callable
 from typing import Annotated
 
 import redis
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import logging_json, security
+from app import dpop, logging_json, security
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.models import User
+from app.models import ROLES, User
+from app.routers.schemas import EMAIL_PATTERN, MeOut
 from app.security import get_redis
 
 REFRESH_COOKIE = "refresh_token"
@@ -36,6 +39,17 @@ class LoginBody(BaseModel):
     password: str = Field(max_length=1024)
 
 
+class RegisterBody(BaseModel):
+    # Nghiêm ở CẢ HAI trạng thái cờ (§16.4): trường lạ như "role" → 422. Mass assignment chỉ để ở
+    # PATCH /api/me (KB4), không để ở đây.
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    password: str = Field(min_length=8, max_length=1024)
+    full_name: str = Field(min_length=1, max_length=128)
+    email: str = Field(max_length=255, pattern=EMAIL_PATTERN)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "Bearer"
@@ -43,12 +57,25 @@ class TokenResponse(BaseModel):
 
 
 def _unauthorized() -> HTTPException:
-    # Cùng một body/header cho mọi lý do: không lộ tài khoản có tồn tại, bị khóa hay sai mật khẩu (§15.2).
+    # Cùng một body/header cho mọi lý do: không lộ tài khoản có tồn tại, bị khóa, sai mật khẩu hay sai proof (§15.2).
+    scheme = f'DPoP algs="{dpop.PROOF_ALG}"' if get_settings().dpop else "Bearer"
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="invalid credentials",
-        headers={"WWW-Authenticate": "Bearer"},
+        headers={"WWW-Authenticate": scheme},
     )
+
+
+def _proof_jkt(request: Request, r: redis.Redis, access_token: str | None = None) -> str | None:
+    """DPOP=on: kiểm header DPoP của request, trả jkt của khóa client. DPOP=off: bỏ qua header, trả None."""
+    if not get_settings().dpop:
+        return None
+    try:
+        return dpop.verify_proof(
+            r, request.headers.get("dpop"), method=request.method, path=request.url.path, access_token=access_token
+        )
+    except dpop.InvalidProof:
+        raise _unauthorized() from None
 
 
 def _src_ip(request: Request) -> str | None:
@@ -59,12 +86,47 @@ def _request_id(request: Request) -> str:
     return request.state.request_id
 
 
-def _issue_access(request: Request, r: redis.Redis, user_id: int, family_id: str) -> TokenResponse:
-    token, jti = security.issue_access_token(user_id)
+def log_role_change(request: Request, *, actor_user_id: int, target_user_id: int, old_role: str, new_role: str) -> None:
+    """Ghi audit role_change kèm route gây ra (docs/authz.md §16.6). Dùng chung cho /api/me và trang admin."""
+    logging_json.log_audit(
+        request_id=_request_id(request),
+        src_ip=_src_ip(request),
+        event_type="role_change",
+        actor_user_id=actor_user_id,
+        target_user_id=target_user_id,
+        old_role=old_role,
+        new_role=new_role,
+        route=request.scope["route"].path,
+    )
+
+
+def _log_refresh_reuse(request: Request, record: security.RefreshRecord) -> None:
+    """Sự kiện refresh_reuse (docs/log-format.md). Ghi ở mọi trạng thái BEHAVIOR_MODULE: phát hiện là một
+    phần của rotation, không phải của module đếm. count/threshold = 1, window_s = 0: một lần dùng lại đã
+    là bằng chứng chắc chắn, không cần ngưỡng. Không ghi token hay hash của nó, chỉ family_id."""
+    request.state.user_id = record.user_id
+    logging_json.log_behavior(
+        request_id=_request_id(request),
+        src_ip=_src_ip(request),
+        event_type="refresh_reuse",
+        user_id=record.user_id,
+        token_id=None,
+        count=1,
+        window_s=0,
+        threshold=1,
+        family_id=record.family_id,
+    )
+
+
+def _issue_access(request: Request, r: redis.Redis, user_id: int, family_id: str, jkt: str | None) -> TokenResponse:
+    token, jti = security.issue_access_token(user_id, jkt)
     security.link_access_token(r, family_id, jti)
     request.state.user_id = user_id
     request.state.token_id = jti
-    return TokenResponse(access_token=token, expires_in=get_settings().access_token_ttl_s)
+    # token_type "DPoP" báo client phải gửi "Authorization: DPoP" kèm proof (RFC 9449 §5).
+    return TokenResponse(
+        access_token=token, token_type="DPoP" if jkt else "Bearer", expires_in=get_settings().access_token_ttl_s
+    )
 
 
 def _set_refresh_cookie(response: Response, raw: str) -> None:
@@ -93,6 +155,8 @@ def login(body: LoginBody, request: Request, response: Response, db: DbSession, 
         )
         return _unauthorized()
 
+    # DPoP: kiểm proof trước cả mật khẩu; refresh và access token cấp ra đều gắn với khóa này.
+    jkt = _proof_jkt(request, r)
     user = db.scalar(select(User).where(User.username == body.username))
     if user is None:
         security.verify_password(security.dummy_password_hash(), body.password)
@@ -107,8 +171,8 @@ def login(body: LoginBody, request: Request, response: Response, db: DbSession, 
         raise fail("wrong_password", user.id)
 
     family_id = security.new_family_id()
-    _set_refresh_cookie(response, security.create_refresh_token(r, user.id, family_id))
-    token = _issue_access(request, r, user.id, family_id)
+    _set_refresh_cookie(response, security.create_refresh_token(r, user.id, family_id, jkt))
+    token = _issue_access(request, r, user.id, family_id, jkt)
     logging_json.log_auth(
         request_id=_request_id(request),
         src_ip=_src_ip(request),
@@ -120,13 +184,39 @@ def login(body: LoginBody, request: Request, response: Response, db: DbSession, 
     return token
 
 
-@router.post("/refresh")
-def refresh(request: Request, db: DbSession, r: Redis, refresh_token: RefreshCookie = None) -> TokenResponse:
-    if get_settings().token_rotation:
-        # TODO(rotation): RFC 9700 §4.14.2 – cấp refresh mới, vô hiệu token cũ nhưng nhớ quan hệ;
-        # token đã vô hiệu bị dùng lại → revoke_family ngay + log_behavior(refresh_reuse). Prompt riêng.
-        raise NotImplementedError("TOKEN_ROTATION=on chưa được cài")
+@router.post("/register", status_code=status.HTTP_201_CREATED)
+def register(body: RegisterBody, request: Request, db: DbSession) -> MeOut:
+    # Server ép role customer (§16.4); staff/manager/admin chỉ từ seed hoặc admin nâng quyền.
+    user = User(
+        username=body.username,
+        password_hash=security.hash_password(body.password),
+        role="customer",
+        full_name=body.full_name,
+        email=body.email,
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        # Giới hạn đã biết (§16.7): username/email phải duy nhất nên 409 lộ "đã tồn tại". Gộp chung
+        # một thông báo cho cả hai trường để không chỉ rõ trường nào trùng.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="username hoặc email đã được dùng"
+        ) from None
 
+    request.state.user_id = user.id
+    # Chỉ ghi khi thành công (như refresh/logout); đăng ký trùng thấy qua dòng request status 409.
+    logging_json.log_auth(
+        request_id=_request_id(request), src_ip=_src_ip(request), action="register", username=user.username, user_id=user.id
+    )
+    return MeOut.model_validate(user)
+
+
+@router.post("/refresh")
+def refresh(
+    request: Request, response: Response, db: DbSession, r: Redis, refresh_token: RefreshCookie = None
+) -> TokenResponse:
     record = security.lookup_refresh_token(r, refresh_token) if refresh_token else None
     if record is None:
         raise _unauthorized()
@@ -134,9 +224,25 @@ def refresh(request: Request, db: DbSession, r: Redis, refresh_token: RefreshCoo
     if user is None or security.is_refresh_revoked(r, record):
         raise _unauthorized()
 
+    # DPoP: refresh token chỉ đổi được bởi đúng khóa đã đăng nhập. Kiểm TRƯỚC rotation: kẻ có cookie bị lộ
+    # mà không có khóa riêng thì không đụng được tới token (không đốt được nó, không kích được khai tử family).
+    jkt = _proof_jkt(request, r)
+    if jkt is not None and jkt != record.jkt:
+        raise _unauthorized()
+
+    if get_settings().token_rotation:
+        # After (RFC 9700 §4.14.2): mỗi refresh token chỉ dùng được MỘT lần, rồi đổi lấy token mới cùng family.
+        if not security.mark_refresh_used(r, record):
+            # Token đã bị xoay mà vẫn có người dùng lại: nạn nhân và kẻ cắp đang giữ cùng một token, không biết
+            # ai là ai → khai tử cả family NGAY (không chờ Wazuh), cả bên vừa nhận token mới (KB3b).
+            security.revoke_family(r, record.family_id)
+            _log_refresh_reuse(request, record)
+            raise _unauthorized()
+        _set_refresh_cookie(response, security.create_refresh_token(r, user.id, record.family_id, jkt))
     # INTENTIONAL-VULN (Before): TOKEN_ROTATION=off – không xoay vòng, refresh token dùng lại được
     # tới hết TTL và không phát hiện tái sử dụng (§15.6). Cookie giữ nguyên.
-    token = _issue_access(request, r, user.id, record.family_id)
+
+    token = _issue_access(request, r, user.id, record.family_id, jkt)
     logging_json.log_auth(
         request_id=_request_id(request), src_ip=_src_ip(request), action="refresh", username=user.username, user_id=user.id
     )
@@ -167,10 +273,12 @@ def _extract_access_token(request: Request, settings: Settings) -> str | None:
     header = request.headers.get("authorization")
     if header is not None:
         scheme, _, value = header.partition(" ")
-        if scheme.lower() != "bearer":
+        # DPOP=on chỉ nhận scheme DPoP: token gắn khóa không được dùng như Bearer (RFC 9449 §7.1).
+        if scheme.lower() != ("dpop" if settings.dpop else "bearer"):
             return None
         return value.strip() or None
-    if settings.token_in_url:
+    # DPOP=on không đọc query: token trên URL không có proof đi kèm.
+    if settings.token_in_url and not settings.dpop:
         # INTENTIONAL-VULN (Before): TOKEN_IN_URL=on – nhận access token qua ?access_token=,
         # token lộ qua Referer/lịch sử trình duyệt (KB3a). Cờ off thì không bao giờ đọc query.
         return request.query_params.get("access_token")
@@ -179,10 +287,6 @@ def _extract_access_token(request: Request, settings: Settings) -> str | None:
 
 def get_current_user(request: Request, db: DbSession, r: Redis) -> User:
     settings = get_settings()
-    if settings.dpop:
-        # TODO(DPoP): yêu cầu scheme DPoP + header DPoP, kiểm proof đủ các bước §7, khớp cnf.jkt.
-        raise NotImplementedError("DPOP=on chưa được cài")
-
     raw = _extract_access_token(request, settings)
     if not raw:
         raise _unauthorized()
@@ -199,6 +303,11 @@ def get_current_user(request: Request, db: DbSession, r: Redis) -> User:
 
     if security.is_access_revoked(r, claims):
         raise _unauthorized()
+    if settings.dpop:
+        # Token phải gắn khóa (cnf.jkt) và proof phải ký bằng đúng khóa đó, cho đúng token này (ath).
+        # Token bị lộ dùng ở máy khác rơi vào đây: log request vẫn có user_id/token_id ở trên → Wazuh thấy.
+        if claims.jkt is None or _proof_jkt(request, r, access_token=raw) != claims.jkt:
+            raise _unauthorized()
     user = db.get(User, claims.user_id)
     if user is None:
         raise _unauthorized()
@@ -206,3 +315,21 @@ def get_current_user(request: Request, db: DbSession, r: Redis) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_role(*roles: str) -> Callable[[User], User]:
+    """Dependency kiểm quyền chức năng (§16.2): gắn trên route, liệt kê TƯỜNG MINH role được phép.
+
+    Role đọc từ DB qua get_current_user (KHÔNG nằm trong JWT): hạ quyền có hiệu lực ngay request sau.
+    Sai role → 403 (endpoint tồn tại không phải bí mật); khác với quyền đối tượng trả 404.
+    """
+    unknown = set(roles) - set(ROLES)
+    if not roles or unknown:
+        raise ValueError(f"require_role cần role hợp lệ, nhận {roles!r}")
+
+    def dependency(user: CurrentUser) -> User:
+        if user.role not in roles:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="forbidden")
+        return user
+
+    return dependency

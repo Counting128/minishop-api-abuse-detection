@@ -1,19 +1,20 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { homeFor } from "../auth/RequireAuth";
 
 export function Login() {
   const { state, login } = useAuth();
-  const navigate = useNavigate();
-  const from = (useLocation().state as { from?: string } | null)?.from ?? "/orders";
-  const [username, setUsername] = useState("");
+  const navState = useLocation().state as { from?: string; registered?: string } | null;
+  const [username, setUsername] = useState(navState?.registered ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (state.status === "authenticated") return <Navigate to={from} replace />;
+  // Đăng nhập xong state đổi thành authenticated → nhánh này chuyển trang (về trang định vào, hoặc trang theo role).
+  if (state.status === "authenticated") return <Navigate to={navState?.from ?? homeFor(state.user.role)} replace />;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -21,7 +22,6 @@ export function Login() {
     setSubmitting(true);
     try {
       await login(username, password);
-      navigate(from, { replace: true });
     } catch (err) {
       // Backend trả cùng một 401 cho mọi lý do (sai mật khẩu, không tồn tại, bị khóa) — giữ nguyên.
       if (err instanceof ApiError && err.status === 401) setError("Sai tên đăng nhập hoặc mật khẩu.");
@@ -35,6 +35,7 @@ export function Login() {
   return (
     <form className="card login" onSubmit={onSubmit}>
       <h1>Đăng nhập</h1>
+      {navState?.registered && <p className="success">Đăng ký thành công, mời bạn đăng nhập.</p>}
       <label>
         Tên đăng nhập
         <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
@@ -53,6 +54,9 @@ export function Login() {
       <button type="submit" disabled={submitting}>
         {submitting ? "Đang đăng nhập…" : "Đăng nhập"}
       </button>
+      <p className="muted">
+        Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
+      </p>
     </form>
   );
 }

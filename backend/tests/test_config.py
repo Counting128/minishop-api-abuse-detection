@@ -16,6 +16,7 @@ def test_env_example_is_before_profile(env):
 
     assert settings.startup_snapshot()["flags"] == {
         "OBJECT_AUTHZ": "off",
+        "PROPERTY_AUTHZ": "off",
         "TOKEN_ROTATION": "off",
         "DPOP": "off",
         "BEHAVIOR_MODULE": "off",
@@ -128,3 +129,17 @@ def test_db_pool_smaller_than_threadpool_fails(env):
 def test_db_pool_in_snapshot(env):
     thresholds = Settings().startup_snapshot()["thresholds"]
     assert thresholds["db_pool_size"] + thresholds["db_max_overflow"] >= 40
+
+
+@pytest.mark.parametrize("value", ["http://192.168.50.30", "https://192.168.50.30/shop", "https://x?a=1", "192.168.50.30"])
+def test_public_base_url_rejects_non_origin(env, value):
+    env(PUBLIC_BASE_URL=value)
+
+    with pytest.raises(ValidationError, match="PUBLIC_BASE_URL"):
+        Settings()
+
+
+def test_public_base_url_trailing_slash_normalized(env):
+    env(PUBLIC_BASE_URL="https://192.168.50.30:8443/")
+
+    assert Settings().public_base_url == "https://192.168.50.30:8443"

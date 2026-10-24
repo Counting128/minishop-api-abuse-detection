@@ -1,4 +1,4 @@
-# Chạy trên Client VM (Ubuntu 24.04), tách khỏi backend.
+# Chạy trên Client (Ubuntu 24.04), tách khỏi backend.
 locust==2.46.7
 httpx==0.28.1
 # make_dpop_proof(): PHẢI cùng phiên bản với backend/requirements.txt để proof ký ở

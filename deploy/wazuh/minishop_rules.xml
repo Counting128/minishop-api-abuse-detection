@@ -1,6 +1,6 @@
 <!--
   Rule nền mini shop cho Wazuh manager 4.14.8 (docs/report-week2.md §5.1, docs/lab-setup.md §9).
-  Cài: dán khối <group> dưới vào /var/ossec/etc/rules/local_rules.xml trên Wazuh VM, kiểm bằng
+  Cài: dán khối <group> dưới vào /var/ossec/etc/rules/local_rules.xml trên Wazuh Server, kiểm bằng
   wazuh-logtest (Phase 3) rồi `systemctl restart wazuh-manager`.
 
   Cần decoder deploy/wazuh/minishop_decoder.xml (field log_type, method, path, status... đã được tách).

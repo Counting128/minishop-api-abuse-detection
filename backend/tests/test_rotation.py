@@ -1,8 +1,5 @@
 """Khung test rotation + phát hiện tái sử dụng refresh token — KB3b (docs/token-design.md §3, RFC 9700 §4.14.2).
 
-Tuần 2 chỉ chuẩn bị: TOKEN_ROTATION=on hiện còn NotImplementedError nên mọi test ở đây là xfail(strict=True).
-Tuần 3 cài xong rotation thì các test này chuyển XPASS -> pytest báo lỗi -> nhớ bỏ marker `xfail` (và xóa
-test_refresh_with_rotation_on_is_not_implemented_yet trong test_auth.py).
 
 Kịch bản KB3b: refresh token bị lộ (giả định qua log/bản sao lưu), chạy với TOKEN_ROTATION=on, DPOP=off.
 Kẻ tấn công và nạn nhân giữ CÙNG một refresh token; ai dùng sau thì token đó đã bị xoay -> tái sử dụng ->
@@ -18,11 +15,6 @@ from fastapi.testclient import TestClient
 from app import security
 from app.auth import REFRESH_COOKIE
 from conftest import bearer, login
-
-pytestmark = pytest.mark.xfail(
-    raises=NotImplementedError, strict=True, reason="tuần 3: TOKEN_ROTATION=on chưa cài (auth.refresh)"
-)
-
 
 def read_lines(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
@@ -41,7 +33,10 @@ def rotation_on(env):
 def steal_refresh(victim: TestClient) -> TestClient:
     """Client của kẻ tấn công mang bản sao refresh cookie hiện tại của nạn nhân."""
     attacker = TestClient(victim.app, base_url="https://testserver")
-    attacker.cookies.set(REFRESH_COOKIE, victim.cookies.get(REFRESH_COOKIE), domain="testserver", path="/auth")
+    # Chép nguyên domain của cookie gốc: cookiejar lưu host "testserver" thành "testserver.local", đặt
+    # domain="testserver" thì cookie không bao giờ được gửi → 401 vì THIẾU cookie, không phải vì phát hiện reuse.
+    (cookie,) = [c for c in victim.cookies.jar if c.name == REFRESH_COOKIE]
+    attacker.cookies.set(REFRESH_COOKIE, cookie.value, domain=cookie.domain, path=cookie.path)
     return attacker
 
 

@@ -1,4 +1,4 @@
-"""Traffic hợp lệ cho mini shop (Locust, chạy trên Client VM) — hiệu chỉnh ngưỡng rate limit + module hành vi.
+"""Traffic hợp lệ cho mini shop (Locust, chạy trên Client) — hiệu chỉnh ngưỡng rate limit + module hành vi.
 
 Mỗi user ảo đăng nhập bằng một tài khoản trong users.csv (seed.py sinh, gitignore) rồi cư xử như người mua
 thật: xem sản phẩm, hồ sơ, danh sách đơn, mở chi tiết đơn CỦA CHÍNH MÌNH, thỉnh thoảng refresh.
@@ -8,7 +8,7 @@ sự kiện behavior / 429 xuất hiện khi chạy Locust đều là dương t�
 Chạy (từ thư mục locust/, users.csv nằm cạnh file này):
     locust -f locustfile.py --host https://192.168.50.30 --headless -u 50 -r 5 -t 5m --csv results/u50
 
-Mọi user Locust đi ra từ CÙNG một IP (Client VM) nên chung một bucket limit_req của Nginx
+Mọi user Locust đi ra từ CÙNG một IP (Client) nên chung một bucket limit_req của Nginx
 (rate=50r/s burst=100). wait_time 1–5 s ≈ 0,33 req/s mỗi user → ~150 user mới chạm 50 r/s.
 
 TODO(tuần 3, DPOP=on): ký proof bằng common.dpop.make_dpop_proof cho mọi request (kể cả login/refresh)
@@ -32,7 +32,7 @@ USERS_CSV = Path(__file__).with_name("users.csv")
 
 def _load_accounts() -> list[tuple[str, str]]:
     if not USERS_CSV.exists():
-        raise SystemExit(f"Không thấy {USERS_CSV}: chạy seed.py trên App VM rồi chép users.csv sang (docs/lab-setup.md)")
+        raise SystemExit(f"Không thấy {USERS_CSV}: chạy seed.py trên Web Server rồi chép users.csv sang (docs/lab-setup.md)")
     lines = [line for line in USERS_CSV.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
     return [(row["username"], row["password"]) for row in csv.DictReader(lines)]
 

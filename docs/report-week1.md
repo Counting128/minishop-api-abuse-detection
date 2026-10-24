@@ -15,9 +15,9 @@
   114 unit test xanh, đã push GitHub.
 - Hạ tầng deploy: compose, Nginx (log sạch `nginx.json`, rate limit baseline, realip, geo blocklist),
   khóa ES256, cert TLS, `backend/constraints.txt`.
-- **Lab đầy đủ (Thiện):** 4 VM App/Client/Kali/Wazuh trên Proxmox, 2 mạng, đồng bộ giờ Chrony, snapshot
-  sạch cả 4 máy; Wazuh Manager + agent App VM active.
-- **Chạy thử end-to-end trên App VM:** stack Docker 4 service healthy, Kali gọi qua Nginx OK, cổng đúng
+- **Lab đầy đủ (Thiện):** 4 máy Kali, Client, Web Server, Wazuh Server trên Proxmox, 2 mạng, đồng bộ giờ Chrony, snapshot
+  sạch cả 4 máy; Wazuh Manager + agent Web Server active.
+- **Chạy thử end-to-end trên Web Server:** stack Docker 4 service healthy, Kali gọi qua Nginx OK, cổng đúng
   (chỉ 443 + `127.0.0.1:8081`), log JSON ra `/var/log/minishop/` và tới được Wazuh (index
   `wazuh-archives-*`). Đây là mốc "xong tuần 1" theo CLAUDE.md §14 — **đã đạt.**
 
@@ -26,7 +26,7 @@
 - [ ] **Wazuh chưa tách trường JSON** (chỉ `data.srcip` ra field; xem §3.1) — phải sửa trước khi viết luật.
 - [ ] **seed.py ghi file lỗi quyền** — DB OK nhưng 2 file mẫu phải workaround thủ công (xem §3.1).
 - [ ] Rule nền/tương quan Wazuh, module hành vi `behavior.py`, script tấn công KB1–KB3, Locust (chưa bắt đầu).
-- [ ] `locust/constraints.txt` (chờ dựng Locust trên Client VM).
+- [ ] `locust/constraints.txt` (chờ dựng Locust trên Client).
 - [ ] Hiệu chỉnh ngưỡng rate limit Nginx bằng Locust.
 
 ---
@@ -69,7 +69,7 @@ rồi chép ra (kết quả 500 + 22 dòng). **Cần sửa trong `seed.py` để
 
 ### 3.2. Việc tiếp theo của Thiện (lab đã dựng xong, còn phần phân tích/phản ứng)
 
-- [x] Dựng App VM + Wazuh OVA, cài agent; decode log đưa được lên Discover (có `data.srcip`).
+- [x] Dựng Web Server + Wazuh OVA, cài agent; decode log đưa được lên Discover (có `data.srcip`).
 - [ ] **Sửa decoder** để tách đủ trường JSON (xem §3.1a), map `src_ip`→`srcip`, đọc cả `app.json` + `nginx.json`.
 - [ ] Rule tương quan KB1/KB2/KB3 + active response (chặn IP qua `blocklist.map`; gọi `/internal/revoke`, `/internal/lock`).
 - [ ] `backend/app/behavior.py`: module đếm hành vi (cờ `BEHAVIOR_MODULE`), dùng Redis cửa sổ trượt, gọi `logging_json.log_behavior`; ngưỡng theo §9/§15.9 (stuffing_suspect, bola_suspect).
@@ -80,7 +80,7 @@ rồi chép ra (kết quả 500 + 22 dòng). **Cần sửa trong `seed.py` để
 ### 3.3. Việc còn treo
 
 - [x] **Sinh `backend/constraints.txt`**: `pip freeze` trong container `api` (31 gói). Dockerfile đã cài kèm `-c constraints.txt`.
-- [ ] **`locust/constraints.txt`**: chạy `pip freeze` trong venv Locust trên Client VM sau khi dựng Locust.
+- [ ] **`locust/constraints.txt`**: chạy `pip freeze` trong venv Locust trên Client sau khi dựng Locust.
 - [x] **Cập nhật CLAUDE.md**: thêm `LOCK_DEFAULT_S=900` (§6), ghi chú `constraints.txt` (§3), ghi chú `/docs` app chính (§6).
 
 ### 3.4. Cần hiệu chỉnh bằng Locust
@@ -88,7 +88,7 @@ rồi chép ra (kết quả 500 + 22 dòng). **Cần sửa trong `seed.py` để
 - [ ] **Ngưỡng rate limit Nginx** (`deploy/nginx/templates/default.conf.template`): hiện `rate=50r/s`,
   `burst=100 nodelay`, key `$binary_remote_addr`. Đây là baseline chống hammering thô, CÓ ở cả Before
   và After. Phải đủ lỏng để (a) mỗi IP tấn công KB1 (~25 lần) không bị chặn, và (b) traffic hợp lệ của
-  Locust từ Client VM (một IP) không bị 429. Chạy Locust rồi chỉnh lại nếu thấy 429 trong traffic sạch.
+  Locust từ Client (một IP) không bị 429. Chạy Locust rồi chỉnh lại nếu thấy 429 trong traffic sạch.
 
 ---
 

@@ -24,6 +24,7 @@ JWT_ALG = "ES256"
 # --- Redis ---------------------------------------------------------------------------
 # Toàn bộ tên key nằm ở đây. internal router (prompt sau) ghi revoke_after / locked.
 #   rt:{sha256}              hash   user_id, family_id, iat         TTL refresh
+#   rt_used:{sha256}         string "1": token đã bị xoay (rotation) TTL refresh
 #   family:{fid}             set    sha256 các refresh token        TTL refresh
 #   family:{fid}:jti         set    jti các access token đã cấp     TTL refresh
 #   jti_family:{jti}         string family_id (§15.4)               TTL access
@@ -34,6 +35,10 @@ JWT_ALG = "ES256"
 
 def key_refresh(token_hash: str) -> str:
     return f"rt:{token_hash}"
+
+
+def key_refresh_used(token_hash: str) -> str:
+    return f"rt_used:{token_hash}"
 
 
 def key_family(family_id: str) -> str:
@@ -102,16 +107,19 @@ class AccessClaims:
     jti: str
     iat: int
     exp: int
+    # Thumbprint khóa DPoP mà token gắn với (claim cnf.jkt); None = token Bearer thường.
+    jkt: str | None = None
 
 
-def issue_access_token(user_id: int) -> tuple[str, str]:
-    """Trả (token, jti). Claims: sub, jti, iat, exp (CLAUDE.md §7)."""
+def issue_access_token(user_id: int, jkt: str | None = None) -> tuple[str, str]:
+    """Trả (token, jti). Claims: sub, jti, iat, exp; thêm cnf.jkt khi gắn với khóa DPoP (RFC 9449 §6)."""
     settings = get_settings()
     iat = int(time.time())
     jti = str(uuid.uuid4())
     # PyJWT kiểm sub phải là chuỗi.
-    claims = {"sub": str(user_id), "jti": jti, "iat": iat, "exp": iat + settings.access_token_ttl_s}
-    # TODO(DPoP): khi DPOP=on thêm claim cnf.jkt = thumbprint khóa DPoP của client (§7).
+    claims: dict[str, object] = {"sub": str(user_id), "jti": jti, "iat": iat, "exp": iat + settings.access_token_ttl_s}
+    if jkt is not None:
+        claims["cnf"] = {"jkt": jkt}
     return jwt.encode(claims, settings.jwt_private_key, algorithm=JWT_ALG), jti
 
 
@@ -123,7 +131,14 @@ def verify_access_token(raw: str) -> AccessClaims:
             algorithms=[JWT_ALG],
             options={"require": ["sub", "jti", "iat", "exp"]},
         )
-        return AccessClaims(user_id=int(claims["sub"]), jti=str(claims["jti"]), iat=int(claims["iat"]), exp=int(claims["exp"]))
+        cnf = claims.get("cnf")
+        return AccessClaims(
+            user_id=int(claims["sub"]),
+            jti=str(claims["jti"]),
+            iat=int(claims["iat"]),
+            exp=int(claims["exp"]),
+            jkt=str(cnf["jkt"]) if isinstance(cnf, dict) and "jkt" in cnf else None,
+        )
     except (jwt.PyJWTError, ValueError, TypeError) as exc:
         raise InvalidToken from exc
 
@@ -137,6 +152,8 @@ class RefreshRecord:
     user_id: int
     family_id: str
     iat: int
+    # Thumbprint khóa DPoP mà refresh token gắn với; None = cấp khi DPOP=off.
+    jkt: str | None = None
 
 
 def _sha256(raw: str) -> str:
@@ -147,13 +164,19 @@ def new_family_id() -> str:
     return str(uuid.uuid4())
 
 
-def create_refresh_token(r: redis.Redis, user_id: int, family_id: str) -> str:
-    """Sinh refresh token (chuỗi ngẫu nhiên, không phải JWT), chỉ lưu hash. Trả chuỗi thô để đặt cookie."""
+def create_refresh_token(r: redis.Redis, user_id: int, family_id: str, jkt: str | None = None) -> str:
+    """Sinh refresh token (chuỗi ngẫu nhiên, không phải JWT), chỉ lưu hash. Trả chuỗi thô để đặt cookie.
+
+    jkt: gắn token với khóa DPoP của client (§4); refresh sau đó phải kèm proof ký bằng đúng khóa này.
+    """
     ttl = get_settings().refresh_token_ttl_s
     raw = secrets.token_urlsafe(32)
     token_hash = _sha256(raw)
+    mapping: dict[str, str | int] = {"user_id": user_id, "family_id": family_id, "iat": int(time.time())}
+    if jkt is not None:
+        mapping["jkt"] = jkt
     with r.pipeline(transaction=True) as pipe:
-        pipe.hset(key_refresh(token_hash), mapping={"user_id": user_id, "family_id": family_id, "iat": int(time.time())})
+        pipe.hset(key_refresh(token_hash), mapping=mapping)
         pipe.expire(key_refresh(token_hash), ttl)
         pipe.sadd(key_family(family_id), token_hash)
         pipe.expire(key_family(family_id), ttl)
@@ -167,8 +190,24 @@ def lookup_refresh_token(r: redis.Redis, raw: str) -> RefreshRecord | None:
     if not data:
         return None
     return RefreshRecord(
-        token_hash=token_hash, user_id=int(data["user_id"]), family_id=data["family_id"], iat=int(data["iat"])
+        token_hash=token_hash,
+        user_id=int(data["user_id"]),
+        family_id=data["family_id"],
+        iat=int(data["iat"]),
+        jkt=data.get("jkt"),
     )
+
+
+def mark_refresh_used(r: redis.Redis, record: RefreshRecord) -> bool:
+    """Đánh dấu refresh token đã bị xoay. True = lần dùng đầu; False = đã dùng rồi → TÁI SỬ DỤNG.
+
+    SET NX nguyên tử: hai request refresh song song với cùng token thì đúng một request thắng, request
+    còn lại bị coi là tái sử dụng. Token cũ (rt:{sha256}) KHÔNG bị xóa ở đây: phải giữ để lần dùng lại
+    sau này còn tra được family mà thu hồi (RFC 9700 §4.14.2). Key riêng thay vì thêm field vào rt:{...}
+    để không bao giờ tạo hash mồ côi nếu token vừa bị thu hồi giữa chừng.
+    """
+    ttl = get_settings().refresh_token_ttl_s
+    return bool(r.set(key_refresh_used(record.token_hash), "1", nx=True, ex=ttl))
 
 
 def link_access_token(r: redis.Redis, family_id: str, jti: str) -> None:

@@ -16,6 +16,7 @@ deploy/nginx/certs/
 # --- Dữ liệu sinh ra bởi backend/scripts/seed.py (sinh lại được, seed 2026) ---
 attacks/kb1_combos.txt
 locust/users.csv
+locust/staff_users.csv
 # Kết quả Locust --csv (sinh lại được)
 locust/results/
 
@@ -50,3 +51,6 @@ dist/
 .DS_Store
 Thumbs.db
 .claude
+
+# --- File báo cáo (report) ---
+reports/

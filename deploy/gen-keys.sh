@@ -5,7 +5,7 @@
 # Compose mount deploy/keys vào /run/keys (read-only); app chạy bằng UID 10001.
 #
 # Cách dùng:
-#   sudo deploy/gen-keys.sh        App VM: private 0400, chủ sở hữu UID 10001 (khuyến nghị)
+#   sudo deploy/gen-keys.sh        Web Server: private 0400, chủ sở hữu UID 10001 (khuyến nghị)
 #   deploy/gen-keys.sh             Máy dev (Docker Desktop): private 0644, có cảnh báo
 #   deploy/gen-keys.sh --force     Ghi đè khóa cũ không hỏi
 set -euo pipefail
@@ -87,5 +87,5 @@ deploy/keys/ đã nằm trong .gitignore – KHÔNG commit khóa.
 EOF
 
 if [[ "$(id -u)" -ne 0 ]]; then
-  echo "CẢNH BÁO: trên App VM hãy chạy 'sudo deploy/gen-keys.sh' để private key là 0400, chủ UID $APP_UID." >&2
+  echo "CẢNH BÁO: trên Web Server hãy chạy 'sudo deploy/gen-keys.sh' để private key là 0400, chủ UID $APP_UID." >&2
 fi

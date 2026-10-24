@@ -3,7 +3,7 @@
 - File: <LOG_DIR>/app.json, mỗi sự kiện MỘT dòng JSON. Wazuh agent đọc bằng log_format json.
 - Trường chung, luôn đứng đầu: timestamp (UTC, ISO 8601), log_type, request_id, src_ip.
 - KHÔNG BAO GIỜ ghi mật khẩu, token đầy đủ, cookie, hash refresh token. Chỉ ghi token_id (jti).
-  Vì vậy 3 hàm log_* chỉ nhận keyword cố định, không có **kwargs: không có đường nào để
+  Vì vậy các hàm log_* chỉ nhận keyword cố định, không có **kwargs: không có đường nào để
   truyền nhầm một giá trị bí mật vào log.
 
 Ghi thread-safe và không xen dòng: mỗi dòng ghi bằng một lần os.write trên fd mở O_APPEND
@@ -20,9 +20,10 @@ from typing import Any
 
 LOG_FILENAME = "app.json"
 
-AUTH_ACTIONS = frozenset({"login", "refresh", "logout"})
+AUTH_ACTIONS = frozenset({"login", "refresh", "logout", "register"})
 LOGIN_RESULTS = frozenset({"success", "wrong_password", "unknown_user", "locked"})
 BEHAVIOR_EVENTS = frozenset({"stuffing_suspect", "bola_suspect", "refresh_reuse"})
+AUDIT_EVENTS = frozenset({"role_change"})
 
 # Cắt các trường do client điều khiển: chặn làm ngập log và giữ mỗi dòng < 4096 byte.
 MAX_USER_AGENT_LEN = 512
@@ -114,7 +115,7 @@ def log_auth(
     login_result: str | None = None,
     user_id: int | None = None,
 ) -> None:
-    """login_result chỉ dùng cho action=login (bắt buộc); refresh/logout để None."""
+    """login_result chỉ dùng cho action=login (bắt buộc); refresh/logout/register để None."""
     if action not in AUTH_ACTIONS:
         raise ValueError(f"action không hợp lệ: {action!r}")
     if action == "login":
@@ -169,3 +170,35 @@ def log_behavior(
     if family_id is not None:
         fields["family_id"] = family_id
     _write("behavior", request_id, src_ip, fields)
+
+
+def log_audit(
+    *,
+    request_id: str,
+    src_ip: str | None,
+    event_type: str,
+    actor_user_id: int,
+    target_user_id: int,
+    old_role: str,
+    new_role: str,
+    route: str,
+) -> None:
+    """Sự kiện thay đổi quyền (docs/authz.md §16.6). Ghi ở MỌI trạng thái cờ, không phụ thuộc BEHAVIOR_MODULE.
+
+    route là mẫu route gây ra thay đổi: khác "/api/admin/users/{id}/role" nghĩa là leo quyền (KB4).
+    """
+    if event_type not in AUDIT_EVENTS:
+        raise ValueError(f"event_type không hợp lệ: {event_type!r}")
+    _write(
+        "audit",
+        request_id,
+        src_ip,
+        {
+            "event_type": event_type,
+            "actor_user_id": actor_user_id,
+            "target_user_id": target_user_id,
+            "old_role": old_role,
+            "new_role": new_role,
+            "route": route,
+        },
+    )

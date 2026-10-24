@@ -2,7 +2,7 @@
 # Mỗi dòng: "<IP> 1;"  (1 = chặn, trả 403).
 #
 # Wazuh active response (KB1) ghi IP vào ĐÂY rồi chạy `nginx -s reload`; hết 15 phút thì gỡ dòng.
-# File thật là blocklist.map (đã gitignore vì active response sửa liên tục). Trên App VM:
+# File thật là blocklist.map (đã gitignore vì active response sửa liên tục). Trên Web Server:
 #     cp deploy/nginx/blocklist.map.example deploy/nginx/blocklist.map
 # (xem docs/lab-setup.md). File rỗng/chỉ-comment là hợp lệ: khi đó geo chỉ có default 0.
 #

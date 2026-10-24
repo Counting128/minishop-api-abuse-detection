@@ -1,6 +1,6 @@
 # Template cho Nginx (CLAUDE.md §5, §8, §10). Image chính thức chạy envsubst trên
 # /etc/nginx/templates/*.template -> /etc/nginx/conf.d/default.conf lúc khởi động.
-# CHỈ biến ${TRUST_ANY_XFF} được thay (đặt NGINX_ENVSUBST_FILTER=TRUST_ANY_XFF ở compose);
+# CHỈ hai biến ${TRUST_ANY_XFF} và ${TOKEN_IN_URL} được thay (NGINX_ENVSUBST_FILTER ở compose);
 # mọi $biến_nginx khác ($remote_addr, $host, $blocked, ...) phải giữ nguyên.
 # File này nằm trong http{} (nginx.conf include conf.d/*.conf), nên geo/limit_req_zone hợp lệ ở đây.
 
@@ -73,6 +73,16 @@ server {
     # /docs, /redoc, /openapi.json vẫn bật như trước (CLAUDE.md §5).
     location ~ ^/(docs|redoc|openapi\.json)(/|$) {
         include /etc/nginx/snippets/proxy_api.conf;
+    }
+
+    # --- Trang nạn nhân KB3a (frontend/public/kb3a/index.html, docs/token-design.md §8) ---
+    # Referrer-Policy đặt theo cờ TOKEN_IN_URL: on (Before) = unsafe-url (rò token qua Referer);
+    # off (After) = mặc định của trình duyệt (không rò). Exact match, phục vụ đúng một file tĩnh.
+    # KHÔNG đặt Content-Security-Policy ở đây: trang cố ý tải ảnh từ máy tấn công (origin khác).
+    location = /kb3a/ {
+        include /etc/nginx/snippets/referrer_${TOKEN_IN_URL}.conf;
+        add_header X-Content-Type-Options nosniff always;
+        try_files /kb3a/index.html =404;
     }
 
     # --- Frontend React (SPA, build tĩnh trong image, xem frontend/Dockerfile) ---

@@ -12,7 +12,7 @@ Hoàn thiện giai đoạn dựng lab + Wazuh + khung mini shop theo đề cươ
 tồn của tuần 1 (Wazuh chưa tách trường JSON; seed.py ghi file lỗi quyền). Đây là nền để tuần 3 viết luật
 tương quan KB1–KB3 và bắt đầu xoay vòng refresh token.
 
-**Trạng thái xuất phát (đã xong ở tuần 1 — xem `report-week1.md` §1):** lab 4 VM + Wazuh đã dựng xong,
+**Trạng thái xuất phát (đã xong ở tuần 1 — xem `report-week1.md` §1):** lab 4 máy (Kali, Client, Web Server, Wazuh Server) đã dựng xong,
 stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archives-*`, có `data.srcip`).
 → **Không cần smoke test lại từ đầu**; tuần 2 đi thẳng vào xử lý 2 vấn đề tồn + phần phân tích.
 
@@ -21,11 +21,11 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
 **Đã làm được:**
 
 - [x] **Sửa seed.py ghi file ra host** (Bảo): `SEED_OUT_DIR` + bind mount `../attacks`,`../locust` vào
-  `/srv`; test_seed 12/12 xanh. **Đã xác minh trên App VM:** một lệnh seed ra `attacks/kb1_combos.txt`
+  `/srv`; test_seed 12/12 xanh. **Đã xác minh trên Web Server:** một lệnh seed ra `attacks/kb1_combos.txt`
   (500 dòng) + `locust/users.csv` (22 dòng) trên host (cần `chmod 777 attacks locust` cho UID 10001 ghi).
 - [x] **Khung frontend React** (Bảo): Vite + React SPA trong `frontend/` — đăng nhập, sản phẩm, đơn của tôi;
   Nginx serve bản build cùng origin với API. Thêm `GET /api/me/orders` (pytest 117/117 xanh). Đã kiểm
-  build image + định tuyến Nginx bằng API giả trên máy dev. **Đã xác minh trên App VM** (2026-10-21): login,
+  build image + định tuyến Nginx bằng API giả trên máy dev. **Đã xác minh trên Web Server** (2026-10-21): login,
   xem đơn + chi tiết, F5 giữ phiên, đăng xuất; log đúng (xem §8).
 - [x] **Sửa decoder Wazuh** (Thiện): sibling decoder `minishop` (JSON_Decoder + map `srcip`),
   lưu ở `deploy/wazuh/minishop_decoder.xml`. `wazuh-logtest` OK cả `app.json` + `nginx.json`; Discover lọc
@@ -33,7 +33,7 @@ stack Docker chạy end-to-end OK, log JSON đã tới Wazuh (index `wazuh-archi
 - [x] **Rule nền 4 loại log** (Thiện): `deploy/wazuh/minishop_rules.xml`, ID 100100 (cha, level 0) +
   100110 request / 100120 auth / 100130 behavior / 100140 nginx (level 3). `wazuh-logtest` đúng cả 4 (xem §5.1).
 - [x] **Locust traffic sạch + chốt ngưỡng rate limit** (Thiện): `locust/locustfile.py`, đo 3 mức
-  20/50/100 user trên Client VM → **0 lỗi, không 429, không 5xx**; giữ nguyên `rate=50r/s burst=100` (xem §8).
+  20/50/100 user trên Client → **0 lỗi, không 429, không 5xx**; giữ nguyên `rate=50r/s burst=100` (xem §8).
   `locust/constraints.txt` sinh từ venv Locust (locust 2.46.7, PyJWT 2.15.1, cryptography 50.0.2, httpx 0.28.1).
 - [x] **Chuẩn bị rotation cho tuần 3** (Bảo): (a) `backend/tests/test_rotation.py` — 7 test KB3b
   `xfail(strict=True, raises=NotImplementedError)`; (b) ghi chú luồng refresh ở `token-design.md` §9.
@@ -96,7 +96,7 @@ như bình thường.
 
 ### 5.2. Locust traffic sạch + ngưỡng rate limit (stack đã chạy sẵn)
 
-- Dựng Locust trên Client VM, dùng `locust/users.csv`.
+- Dựng Locust trên Client, dùng `locust/users.csv`.
 - **Ràng buộc kép** khi chỉnh `rate=50r/s burst=100`: (a) traffic sạch không 429 **và** (b) mỗi IP KB1
   ~25 req không bị baseline chặn — đừng chỉ chỉnh theo (a).
 - Sinh `locust/constraints.txt` (`pip freeze` trong venv Locust — việc treo từ tuần 1).
@@ -122,7 +122,7 @@ dẫn `kb1_combos.txt` + `users.csv` trong container (cố tạo `/attacks`) →
 - Ghi chú trước (không làm tuần này): khi After bật DPoP, frontend phải ký proof — đánh dấu là việc
   tuần 3+ để không bất ngờ.
 - **Done:** login được, xem sản phẩm + đơn của mình trên web.
-- **Trạng thái:** ✓ xong, đã xác minh trên App VM (xem §8).
+- **Trạng thái:** ✓ xong, đã xác minh trên Web Server (xem §8).
 
 ### 6.3. Chuẩn bị rotation cho tuần 3
 
@@ -143,10 +143,10 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
 - [x] `wazuh-logtest` decode **cả** `app.json` + `nginx.json`; Discover lọc được `data.log_type`,
   `data.user_id`, `data.status`... như field riêng (không phải `full_log`). ✓
 - [x] Rule nền cho 4 loại log chạy đúng. ✓ (wazuh-logtest: 100110/100120/100130/100140)
-- [x] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host. ✓ (App VM: 500 + 22 dòng)
+- [x] Một lệnh `seed` ra đủ dữ liệu + 2 file mẫu trên host. ✓ (Web Server: 500 + 22 dòng)
 - [x] Locust tải thường **không** 429; ngưỡng rate limit đã chốt (thỏa cả KB1). ✓ (giữ `50r/s burst=100`)
-- [x] `locust/constraints.txt` đã sinh. ✓ (`pip freeze` venv Locust trên Client VM)
-- [x] Đăng nhập + xem sản phẩm/đơn trên web. ✓ (App VM, Firefox trên Client VM)
+- [x] `locust/constraints.txt` đã sinh. ✓ (`pip freeze` venv Locust trên Client)
+- [x] Đăng nhập + xem sản phẩm/đơn trên web. ✓ (Web Server, Firefox trên Client)
 
 ---
 
@@ -165,14 +165,14 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   - Đường dẫn lạ ngoài các prefix API giờ trả `index.html` (200) thay vì tới API (404 trong `app.json`).
 - Trang SPA có CSP `default-src 'self'` nhưng **không** đặt `Referrer-Policy`: trang nạn nhân KB3a (tuần sau)
   cần đặt policy theo cờ `TOKEN_IN_URL`, xem `report-week1.md` [KB3a].
-- **Xác minh frontend trên App VM (2026-10-21)**, client `192.168.50.20`:
+- **Xác minh frontend trên Web Server (2026-10-21)**, client `192.168.50.20`:
   - F5 ở `/orders` → `POST /auth/refresh` 200 → `/api/me` → `/api/me/orders`: phiên khôi phục, `token_id` mới.
   - Mở chi tiết đơn → `/api/orders/178` 200, `route:"/api/orders/{id}"`, `object_id:178`.
   - Đăng xuất → dòng `auth` `action:logout, user_id:2`; request `/auth/logout` 204 (dòng `request` có
     `user_id:null` — đúng thiết kế, ai đăng xuất đọc ở dòng `auth`).
   - `nginx.json`: request API `limit_req:"PASSED"`, `/assets/*` `limit_req:""`. Không có token/cookie/mật khẩu trong log.
-- **Lỗi API tắc dưới tải đồng thời (đã sửa, ✓ xác minh trên App VM)**: bắn 400 request / 100 luồng vào
-  `/api/products` từ Client VM → 124×200, 34×429, **125×500, 117×504**. `docker logs api`: `QueuePool limit of size
+- **Lỗi API tắc dưới tải đồng thời (đã sửa, ✓ xác minh trên Web Server)**: bắn 400 request / 100 luồng vào
+  `/api/products` từ Client → 124×200, 34×429, **125×500, 117×504**. `docker logs api`: `QueuePool limit of size
   5 overflow 10 reached, timeout 30.00`. Nguyên nhân: pool mặc định của SQLAlchemy (15) < 40 thread FastAPI; thread
   chờ kết nối, kết nối chờ thread rảnh để trả về pool (`get_db` kiểu `yield`) → tắc. Sửa: `DB_POOL_SIZE=20`,
   `DB_MAX_OVERFLOW=30` trong `.env` (bắt buộc), app **từ chối khởi động** nếu tổng < 40. Rate limit (429) vẫn
@@ -183,7 +183,7 @@ Cơ chế `security.py` đã có; tuần 2 chỉ cần chuẩn bị, **không** 
   **Lưu ý tuần 3:** 15 phút Locust ≈ 17k alert request → hạ `100110`/`100140` xuống level 2 trước khi chạy tấn công
   song song Locust, để alert KB1–KB3 không bị chìm (rule vẫn giữ để rule con bám).
 - **Ngưỡng rate limit đã chốt: giữ `rate=50r/s burst=100 nodelay`** (key `$binary_remote_addr` sau realip).
-  Locust trên Client VM (1 IP), `wait_time` 1–5 s, mỗi mức 5 phút, `-u 20 / 50 / 100`:
+  Locust trên Client (1 IP), `wait_time` 1–5 s, mỗi mức 5 phút, `-u 20 / 50 / 100`:
   - Mức 100 user: 9.956 request, **0 lỗi**, **33,2 req/s** trung bình.
   - `nginx.json` (chỉ request API, cộng dồn cả 3 mức): 16.934×200, 170×204 (= 20+50+100 logout khi dừng),
     **0×429, 0×5xx**.

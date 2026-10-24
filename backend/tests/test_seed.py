@@ -40,10 +40,14 @@ def seeded(session, dataset):
 
 def test_user_counts(dataset):
     users = dataset.users
-    assert len(users) == 26
+    assert len(users) == 29
     assert sum(1 for u in users if u.is_weak) == 5
     assert sum(1 for u in users if u.role == "admin") == 1
-    assert sum(1 for u in users if u.role == "user" and not u.is_weak) == 20
+    assert sum(1 for u in users if u.role == "customer" and not u.is_weak) == 20
+    # docs/seed-data.md (§16): 2 staff + 1 manager, không ai trong số này mật khẩu yếu
+    assert sum(1 for u in users if u.role == "staff") == 2
+    assert sum(1 for u in users if u.role == "manager") == 1
+    assert all(u.role == "customer" for u in users if u.is_weak)
 
 
 def test_products_count(seeded):
@@ -54,8 +58,8 @@ def test_products_count(seeded):
 
 
 def test_username_and_email_unique(dataset):
-    assert len({u.username for u in dataset.users}) == 26
-    assert len({u.email for u in dataset.users}) == 26
+    assert len({u.username for u in dataset.users}) == 29
+    assert len({u.email for u in dataset.users}) == 29
 
 
 def test_password_hashed_not_plaintext(seeded, dataset):
@@ -71,7 +75,9 @@ def test_password_hashed_not_plaintext(seeded, dataset):
 
 def test_orders_per_user_in_range(seeded):
     counts = Counter(uid for (uid,) in seeded.execute(select(Order.user_id)).all())
-    assert len(counts) == 26  # mọi user đều có đơn
+    assert len(counts) == 25  # mọi customer đều có đơn, staff/manager/admin thì không
+    customer_ids = set(seeded.scalars(select(User.id).where(User.role == "customer")).all())
+    assert set(counts) == customer_ids
     assert all(3 <= n <= 15 for n in counts.values())
     assert 78 <= sum(counts.values()) <= 390
 
@@ -99,12 +105,13 @@ def test_order_total_matches_items(seeded):
 def files(dataset, tmp_path: Path):
     combos = tmp_path / "attacks" / "kb1_combos.txt"
     users_csv = tmp_path / "locust" / "users.csv"
-    seed.write_files(dataset, combos, users_csv)
-    return combos, users_csv
+    staff_csv = tmp_path / "locust" / "staff_users.csv"
+    seed.write_files(dataset, combos, users_csv, staff_csv)
+    return combos, users_csv, staff_csv
 
 
 def test_kb1_combos_composition(dataset, files):
-    combos, _ = files
+    combos, _, _ = files
     lines = combos.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 500
 
@@ -125,7 +132,7 @@ def test_kb1_combos_composition(dataset, files):
 
 
 def test_kb1_correct_lines_map_to_weak_users(dataset, files, session):
-    combos, _ = files
+    combos, _, _ = files
     seed.persist(session, dataset)
     weak_usernames = {u.username for u in dataset.users if u.is_weak}
 
@@ -143,7 +150,7 @@ def test_kb1_correct_lines_map_to_weak_users(dataset, files, session):
 
 
 def test_users_csv(dataset, files, session):
-    _, users_csv = files
+    _, users_csv, _ = files
     seed.persist(session, dataset)
     lines = [ln for ln in users_csv.read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#")]
     assert lines[0] == "username,password"
@@ -154,8 +161,38 @@ def test_users_csv(dataset, files, session):
     for username, password in rows:
         assert username not in weak_or_admin
         user = session.scalar(select(User).where(User.username == username))
-        assert user.role == "user" and not user.is_weak
+        assert user.role == "customer" and not user.is_weak
         assert verify_password(user.password_hash, password)
+
+
+def test_staff_users_csv(dataset, files, session):
+    _, _, staff_csv = files
+    seed.persist(session, dataset)
+    lines = [ln for ln in staff_csv.read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#")]
+    assert lines[0] == "username,password,role"
+    rows = [ln.split(",") for ln in lines[1:]]
+
+    assert sorted(role for _, _, role in rows) == ["admin", "manager", "staff", "staff"]
+    for username, password, role in rows:
+        user = session.scalar(select(User).where(User.username == username))
+        assert user.role == role
+        assert verify_password(user.password_hash, password)
+
+
+# --- --reset ---
+
+
+def test_reset_schema_recreates_tables(session, dataset):
+    seed.persist(session, dataset)
+    engine = session.get_bind()
+    session.close()
+
+    seed.reset_schema(engine)
+
+    with Session(engine) as fresh:
+        assert fresh.scalar(select(User.id).limit(1)) is None
+        seed.persist(fresh, dataset)
+        assert fresh.scalar(select(User.id).order_by(User.id).limit(1)) == 1  # ID về 1
 
 
 # --- Tái lập ---

@@ -13,16 +13,27 @@ from app.db import Base
 
 Money = Numeric(10, 2)
 
+# 4 role phẳng, không kế thừa ngầm (docs/authz.md §16.1).
+ROLES = ("customer", "staff", "manager", "admin")
+# Role được xem/xử lý đơn của mọi người (docs/authz.md §16.3).
+ORDER_STAFF_ROLES = ("staff", "manager", "admin")
+# Role được thêm/sửa/xóa sản phẩm.
+PRODUCT_ADMIN_ROLES = ("manager", "admin")
+
+ORDER_STATUSES = ("pending", "paid", "shipped", "cancelled")
+
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),)
+    __table_args__ = (
+        CheckConstraint(f"role IN ({', '.join(repr(r) for r in ROLES)})", name="ck_users_role"),
+    )
 
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     # Chuỗi Argon2 (argon2-cffi) đã gồm salt và tham số. KHÔNG bao giờ lưu mật khẩu rõ.
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(16), default="user", server_default="user")
+    role: Mapped[str] = mapped_column(String(16), default="customer", server_default="customer")
     # Chỉ đánh dấu dữ liệu lab KB1 (5 user mật khẩu yếu, CLAUDE.md §12); logic app không dựa vào cờ này.
     is_weak: Mapped[bool] = mapped_column(default=False, server_default="false")
     full_name: Mapped[str] = mapped_column(String(128))
@@ -37,12 +48,14 @@ class Product(Base):
     id: Mapped[int] = mapped_column(Identity(), primary_key=True)
     name: Mapped[str] = mapped_column(String(128))
     price: Mapped[Decimal] = mapped_column(Money)
+    # Soft delete: order_items tham chiếu products, xóa thật làm gãy FK và hỏng hóa đơn cũ (§16.5).
+    is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
 
 
 class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
-        CheckConstraint("status IN ('pending', 'paid', 'shipped', 'cancelled')", name="ck_orders_status"),
+        CheckConstraint(f"status IN ({', '.join(repr(s) for s in ORDER_STATUSES)})", name="ck_orders_status"),
     )
 
     # ID số nguyên tăng dần, KHÔNG dùng UUID: KB2 (BOLA) cần dò được ID (CLAUDE.md §12).

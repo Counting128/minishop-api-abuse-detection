@@ -2,7 +2,7 @@
 
 Quy ước (CLAUDE.md §5, §13):
 - Mọi giá trị đều BẮT BUỘC, không có mặc định trong code: .env.example là nguồn
-  giá trị duy nhất. Thiếu biến nào (nhất là 6 cờ Before/After) thì app không khởi động.
+  giá trị duy nhất. Thiếu biến nào (nhất là 7 cờ Before/After) thì app không khởi động.
 - Ngưỡng, thời gian sống token, khóa bí mật không hard-code.
 - Lỗi cấu hình phải làm app dừng ngay lúc khởi động, không để lộ ra lúc đang đo.
 """
@@ -11,7 +11,7 @@ import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -20,9 +20,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
 
-# 6 cờ Before/After (CLAUDE.md §5). Giá trị trong .env: on | off.
+# 7 cờ Before/After (CLAUDE.md §4). Giá trị trong .env: on | off.
 FLAG_NAMES = (
     "OBJECT_AUTHZ",
+    "PROPERTY_AUTHZ",
     "TOKEN_ROTATION",
     "DPOP",
     "BEHAVIOR_MODULE",
@@ -34,7 +35,7 @@ PLACEHOLDER_PREFIX = "CHANGE_ME_"
 MIN_SECRET_LEN = 32
 # Số thread mặc định của AnyIO, nơi FastAPI chạy endpoint/dependency đồng bộ (cả bước đóng get_db).
 # Pool DB nhỏ hơn số này thì dưới tải các thread chờ kết nối, còn kết nối chờ thread rảnh để trả
-# về pool -> tắc, request ra 500 (QueuePool timeout) / 504 ở Nginx. Đo thật trên App VM tuần 2.
+# về pool -> tắc, request ra 500 (QueuePool timeout) / 504 ở Nginx. Đo thật trên Web Server tuần 2.
 THREADPOOL_SIZE = 40
 
 PositiveInt = Annotated[int, Field(gt=0)]
@@ -45,6 +46,7 @@ class Settings(BaseSettings):
 
     # --- 1. Cờ Before/After (bool của pydantic nhận on/off) ---
     object_authz: bool
+    property_authz: bool
     token_rotation: bool
     dpop: bool
     behavior_module: bool
@@ -65,6 +67,9 @@ class Settings(BaseSettings):
     access_token_ttl_s: PositiveInt
     refresh_token_ttl_s: PositiveInt
     dpop_iat_window_s: PositiveInt
+    # Địa chỉ người dùng gõ vào trình duyệt (https://host[:port], không path). htu của DPoP proof phải
+    # bắt đầu bằng giá trị này (§15.1); không lấy từ Host của request vì client tự đặt được.
+    public_base_url: str
 
     # --- 4. Endpoint internal (CLAUDE.md §6) ---
     internal_api_key: SecretStr
@@ -99,6 +104,15 @@ class Settings(BaseSettings):
         if len(raw) < MIN_SECRET_LEN:
             raise ValueError(f"{name} phải dài ít nhất {MIN_SECRET_LEN} ký tự")
         return value
+
+    @field_validator("public_base_url")
+    @classmethod
+    def _check_public_base_url(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if parts.scheme != "https" or not parts.netloc or parts.path not in ("", "/") or parts.query or parts.fragment:
+            raise ValueError("PUBLIC_BASE_URL phải dạng https://host[:port], không có path/query (ví dụ https://192.168.50.30)")
+        # Bỏ "/" cuối để ghép thẳng với path của request.
+        return f"https://{parts.netloc}"
 
     @model_validator(mode="after")
     def _pool_covers_threadpool(self) -> "Settings":
@@ -177,7 +191,7 @@ def _read_pem(path: Path, kind: str) -> bytes:
         return path.read_bytes()
     except PermissionError as exc:
         raise ValueError(
-            f"Không có quyền đọc {kind} JWT tại {path}: trên App VM chạy "
+            f"Không có quyền đọc {kind} JWT tại {path}: trên Web Server chạy "
             f"'sudo deploy/gen-keys.sh --force' để chown cho UID 10001 (xem docs/lab-setup.md)"
         ) from exc
     except OSError as exc:

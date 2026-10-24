@@ -107,8 +107,8 @@ def test_me_returns_own_profile_without_password_hash(api_client, seeded):
         "id": seeded.users["alice"].id,
         "username": "alice",
         "full_name": "Alice",
-        "email": "alice@lab",
-        "role": "user",
+        "email": "alice@minishop.lab",
+        "role": "customer",
     }
     assert_no_password_hash(response.json())
 

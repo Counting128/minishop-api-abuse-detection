@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sinh cert TLS tự ký (EC P-256) cho Nginx:
 #   deploy/nginx/certs/server.crt, deploy/nginx/certs/server.key
-# SAN mặc định: DNS:minishop.lab, DNS:localhost, IP:192.168.50.30 (App VM), IP:127.0.0.1
+# SAN mặc định: DNS:minishop.lab, DNS:localhost, IP:192.168.50.30 (Web Server), IP:127.0.0.1
 #
 # Cách dùng:
 #   deploy/gen-cert.sh                                  SAN mặc định
@@ -80,6 +80,6 @@ cat <<EOF
 
 Tiếp theo:
   - docker-compose.yml mount deploy/nginx/certs vào Nginx (bước 7)
-  - Client tự ký: curl -k, httpx verify=False, hoặc tin cert này trên Client/Kali VM
+  - Client tự ký: curl -k, httpx verify=False, hoặc tin cert này trên Client/Kali
 deploy/nginx/certs/ đã nằm trong .gitignore – KHÔNG commit cert/khóa.
 EOF

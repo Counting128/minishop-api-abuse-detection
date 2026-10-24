@@ -1,7 +1,7 @@
-# Dựng lab trên App VM
+# Dựng lab trên Web Server
 
-App VM: Ubuntu Server 24.04, External `192.168.50.30`, SOC `10.10.30.11` (CLAUDE.md §2).
-Các lệnh dưới đây chạy từ gốc repo trên App VM.
+Web Server: Ubuntu Server 24.04, External `192.168.50.30`, SOC `10.10.30.11` (CLAUDE.md §2).
+Các lệnh dưới đây chạy từ gốc repo trên Web Server.
 
 ## 1. File cấu hình `.env`
 
@@ -13,17 +13,23 @@ python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # chạy 2 lần
 Dán 2 giá trị vừa sinh vào `INTERNAL_API_KEY` và `POSTGRES_PASSWORD`. App từ chối khởi động
 nếu còn giá trị `CHANGE_ME_...` hoặc ngắn hơn 32 ký tự. `.env` mặc định là profile Before.
 
+`PUBLIC_BASE_URL` phải đúng địa chỉ người dùng mở web (lab: `https://192.168.50.30`; chạy thử trên máy dev:
+`https://localhost`), nếu không thì khi `DPOP=on` mọi proof đều sai `htu` và bị 401.
+
+`.env` tạo từ bản `.env.example` cũ sẽ thiếu biến mới: so khóa hai file rồi chép phần thiếu sang (app báo
+`Field required` kèm tên biến khi thiếu).
+
 ## 2. Khóa ký access token (ES256)
 
 ```bash
 sudo deploy/gen-keys.sh
 ```
 
-**Phải chạy bằng `sudo` trên App VM.** Lý do:
+**Phải chạy bằng `sudo` trên Web Server.** Lý do:
 
 - Compose mount `deploy/keys/` vào `/run/keys` của container ở chế độ read-only.
 - App trong container chạy bằng **UID 10001** (không phải root, xem `backend/Dockerfile`).
-  Bind mount giữ nguyên chủ sở hữu và mode của file trên App VM, nên UID 10001 phải đọc được file.
+  Bind mount giữ nguyên chủ sở hữu và mode của file trên Web Server, nên UID 10001 phải đọc được file.
 - Có `sudo`, script đặt quyền như sau:
 
 | Đường dẫn | Mode | Chủ sở hữu | Ai đọc được |
@@ -32,7 +38,7 @@ sudo deploy/gen-keys.sh
 | `deploy/keys/jwt_private.pem` | `0400` | `10001:10001` | chỉ app trong container (và root) |
 | `deploy/keys/jwt_public.pem` | `0644` | root | mọi user |
 
-Sau khi chạy, user thường trên App VM không đọc được `jwt_private.pem` nữa. Đây là chủ ý.
+Sau khi chạy, user thường trên Web Server không đọc được `jwt_private.pem` nữa. Đây là chủ ý.
 
 Không có `sudo` thì script không `chown` được sang UID 10001, nên đặt private key là `0644` để
 container vẫn đọc được và in cảnh báo. Cách này chỉ dùng trên máy dev. Docker Desktop
@@ -58,7 +64,7 @@ deploy/gen-cert.sh --force IP:10.10.30.11   # thêm SAN nếu cần
 
 Sinh `deploy/nginx/certs/server.crt` (`0644`) và `server.key` (`0600`). Không cần `sudo`, vì Nginx master
 trong container chạy bằng root nên đọc được key `0600`. Cert tự ký: Locust/script dùng `verify=False`
-(httpx) hoặc `curl -k`, hoặc cài cert vào trust store của Client VM và Kali.
+(httpx) hoặc `curl -k`, hoặc cài cert vào trust store của Client và Kali.
 
 ## 3b. Blocklist cho Nginx (chặn IP của KB1)
 
@@ -81,10 +87,10 @@ sudo chown 10001:10001 /var/log/minishop
 sudo chmod 0755 /var/log/minishop
 ```
 
-App (UID 10001) ghi log JSON vào đây; Wazuh agent trên App VM (chạy root) đọc được.
+App (UID 10001) ghi log JSON vào đây; Wazuh agent trên Web Server (chạy root) đọc được.
 Đổi đường dẫn bằng `LOG_HOST_DIR` trong `.env`.
 
-Tương tự, `seed.py` trong container ghi `attacks/kb1_combos.txt` và `locust/users.csv` ra host qua bind
+Tương tự, `seed.py` trong container ghi `attacks/kb1_combos.txt`, `locust/users.csv` và `locust/staff_users.csv` ra host qua bind
 mount (`SEED_OUT_DIR=/srv` → `../attacks`, `../locust`). Hai thư mục này phải cho UID 10001 ghi được:
 
 ```bash
@@ -95,7 +101,7 @@ sudo chmod 777 attacks locust     # cho UID 10001 (container) ghi; giữ nguyên
 Dùng `chmod 777` chứ **không** `chown 10001` như thư mục log: `attacks/` và `locust/` có file được git
 theo dõi, nếu đổi chủ sang UID 10001 thì `git pull` chạy bằng user thường sẽ không ghi được vào đó.
 `chmod 777` giữ chủ sở hữu là user host (git chạy tốt) mà vẫn cho container ghi. Trên lab chấp nhận được.
-(Docker Desktop/Windows thường ghi được sẵn; bước này là cho App VM Linux.)
+(Docker Desktop/Windows thường ghi được sẵn; bước này là cho Web Server Linux.)
 
 ## 5. Chạy Docker Compose
 
@@ -129,7 +135,7 @@ docker compose --env-file .env -f deploy/docker-compose.yml down        # thêm 
 Chắc chắn chỉ 443 lộ ra ngoài; 8000 không publish; 8081 chỉ trên loopback (CLAUDE.md §2, §6):
 
 ```bash
-# Trên App VM: chỉ thấy :443 (mọi IP) và 127.0.0.1:8081
+# Trên Web Server: chỉ thấy :443 (mọi IP) và 127.0.0.1:8081
 sudo ss -tlnp | grep -E ':443|:8081|:8000'
 
 # 8000 không được ánh xạ ra host -> lệnh này báo "no port"
@@ -148,7 +154,7 @@ curl    http://192.168.50.30:8081/internal/revoke  # phải KHÔNG kết nối �
 ### 6b. Frontend React
 
 Service `nginx` build từ `frontend/Dockerfile`: stage Node build SPA (Vite), stage cuối là `nginx:1.29-alpine`
-chứa sẵn `dist/`. App VM **không cần cài Node**; `up -d --build` là build luôn frontend. Cấu hình Nginx vẫn mount
+chứa sẵn `dist/`. Web Server **không cần cài Node**; `up -d --build` là build luôn frontend. Cấu hình Nginx vẫn mount
 từ `deploy/nginx/` nên sửa config không phải build lại image (chỉ `restart nginx`).
 
 - Mở `https://192.168.50.30/` (cert tự ký) → trang sản phẩm; đăng nhập bằng user trong `locust/users.csv`.
@@ -162,19 +168,19 @@ Tất cả khóa, cert, `.env`, log đều đã gitignore. Không commit chúng.
 
 ## 7. Topology, mạng và stack (tham chiếu, CLAUDE.md §2–§3)
 
-| VM | Hệ điều hành | IP | Ghi chú |
+| Máy | Hệ điều hành | IP | Ghi chú |
 |---|---|---|---|
 | Kali | Kali Linux (rolling) | External .10, IP ảo .101–.120 | Tấn công |
 | Client | Ubuntu Server 24.04 LTS | External .20 | Locust (traffic hợp lệ) |
-| App VM | Ubuntu Server 24.04 LTS | External .30, SOC .11 | Docker Compose, Wazuh agent 4.14.8 |
-| Wazuh | OVA chính thức (Wazuh 4.14.8) | SOC .10 | Manager, indexer, dashboard |
+| Web Server | Ubuntu Server 24.04 LTS | External .30, SOC .11 | Docker Compose, Wazuh agent 4.14.8 |
+| Wazuh Server | OVA chính thức (Wazuh 4.14.8) | SOC .10 | Manager, indexer, dashboard |
 
 - External: `192.168.50.0/24`; SOC: `10.10.30.0/24`.
-- Trong App VM, Docker có 2 mạng:
+- Trong Web Server, Docker có 2 mạng:
   - `frontend` `172.20.0.0/24`: Nginx ↔ API.
   - `backend` `172.21.0.0/24`, `internal: true`: API ↔ PostgreSQL, Redis.
-- App VM chỉ mở 443 ra ngoài. API, DB, Redis **không publish cổng** ra ngoài.
-- Tất cả VM đồng bộ giờ bằng chrony. Thời gian trong log dùng **UTC, ISO 8601**.
+- Web Server chỉ mở 443 ra ngoài. API, DB, Redis **không publish cổng** ra ngoài.
+- Tất cả các máy đồng bộ giờ bằng chrony. Thời gian trong log dùng **UTC, ISO 8601**.
 - `src_ip` lấy từ IP mà Nginx thấy. After: Nginx ghi đè `X-Forwarded-For` bằng `$remote_addr`;
   uvicorn chạy `--proxy-headers --forwarded-allow-ips 172.20.0.0/24`.
 
@@ -193,12 +199,12 @@ trong container `api`) để Before/After tái lập được. Dockerfile cài b
 - Active response (Thiện) phải **ghi đè `blocklist.map` tại chỗ (cùng inode)** rồi `nginx -s reload`, không tạo file mới.
 - Không commit: `.env`, khóa (kể cả cặp khóa EC ký token), dữ liệu log, `attacks/kb1_combos.txt`, `locust/users.csv`.
 
-## 9. Wazuh decoder (Wazuh VM)
+## 9. Wazuh decoder (Wazuh Server)
 
 Cấu hình Wazuh nằm trên VM, **không** tự đồng bộ theo git: repo giữ bản gốc ở `deploy/wazuh/`, sửa trên VM thì
 chép ngược vào repo.
 
-- Agent App VM (`/var/ossec/etc/ossec.conf`): `<localfile>` với `log_format json`, `location /var/log/minishop/*.json`
+- Agent Web Server (`/var/ossec/etc/ossec.conf`): `<localfile>` với `log_format json`, `location /var/log/minishop/*.json`
   (đọc cả `app.json` + `nginx.json`).
 - Decoder: `deploy/wazuh/minishop_decoder.xml` → dán vào `/var/ossec/etc/decoders/local_decoder.xml` (sao lưu trước).
 - Rule nền: `deploy/wazuh/minishop_rules.xml` → dán khối `<group>` vào `/var/ossec/etc/rules/local_rules.xml`
@@ -216,30 +222,30 @@ sudo systemctl restart wazuh-manager                       # CHỈ khi logtest P
   có `data.log_type`, `data.user_id`... là field riêng (nếu chưa thấy: Index patterns → Refresh field list).
 - Decoder lỗi làm manager không khởi động: chép lại file `.bak-*` rồi restart, xem `/var/ossec/logs/ossec.log`.
 
-## 10. Locust — traffic sạch & hiệu chỉnh rate limit (Client VM)
+## 10. Locust — traffic sạch & hiệu chỉnh rate limit (Client)
 
 `locust/locustfile.py`: mỗi user ảo đăng nhập bằng một tài khoản trong `users.csv`, xem sản phẩm/hồ sơ/đơn của
 mình, mở chi tiết **đơn của chính mình**, thỉnh thoảng refresh. Không dò ID người khác, không đăng nhập sai.
-Mọi user ảo đi ra từ **một IP** (Client VM `.20`) → chung một bucket `limit_req` (`50r/s burst=100`).
+Mọi user ảo đi ra từ **một IP** (Client `.20`) → chung một bucket `limit_req` (`50r/s burst=100`).
 
 Chuẩn bị (một lần):
 
 ```bash
-cd ~/DoAnCN && git pull                      # Client VM cần clone repo (locust/ + common/)
-scp mini-shop-vm@192.168.50.30:~/DoAnCN/locust/users.csv locust/   # users.csv do seed sinh trên App VM
+cd ~/DoAnCN && git pull                      # Client cần clone repo (locust/ + common/)
+scp mini-shop-vm@192.168.50.30:~/DoAnCN/locust/users.csv locust/   # users.csv do seed sinh trên Web Server
 python3 -m venv ~/locust-venv && . ~/locust-venv/bin/activate
 pip install -r locust/requirements.txt
 pip freeze > locust/constraints.txt          # tiêu chí tuần 2; commit file này
 ```
 
-Mỗi lần đo: đánh dấu `nginx.json` trên App VM, chạy Locust trên Client VM, rồi đếm status phát sinh sau mốc.
+Mỗi lần đo: đánh dấu `nginx.json` trên Web Server, chạy Locust trên Client, rồi đếm status phát sinh sau mốc.
 
 ```bash
-# App VM — trước khi chạy
+# Web Server — trước khi chạy
 N=$(wc -l < /var/log/minishop/nginx.json)
-# Client VM
+# Client
 cd ~/DoAnCN/locust && locust -f locustfile.py --host https://192.168.50.30 --headless -u 50 -r 5 -t 5m --csv results/u50
-# App VM — sau khi chạy (cùng shell để còn biến N)
+# Web Server — sau khi chạy (cùng shell để còn biến N)
 tail -n +$((N+1)) /var/log/minishop/nginx.json | grep '"limit_req":"[A-Z]' | grep -o '"status":[0-9]*' | sort | uniq -c
 ```
 

@@ -5,7 +5,7 @@ Thời gian lấy theo UTC, định dạng ISO 8601. Wazuh agent đọc cả hai
 
 | File | Ai ghi | `log_type` |
 |---|---|---|
-| `/var/log/minishop/app.json` | API (`backend/app/logging_json.py`) | `request`, `auth`, `behavior` |
+| `/var/log/minishop/app.json` | API (`backend/app/logging_json.py`) | `request`, `auth`, `behavior`, `audit` |
 | `/var/log/minishop/nginx.json` | Nginx (access log) | `nginx` |
 
 **Không file nào chứa** mật khẩu, access token hay refresh token đầy đủ, cookie, hash của refresh token,
@@ -32,13 +32,15 @@ Server internal 8081 không ghi dòng request (§15.5).
 
 | Trường | Ghi chú |
 |---|---|
-| `action` | `login`, `refresh`, `logout` |
+| `action` | `login`, `refresh`, `logout`, `register` (§16.4) |
 | `username` | Tên đăng nhập đã thử (cắt tối đa 128 ký tự) |
-| `login_result` | Chỉ có với `login`: `success`, `wrong_password`, `unknown_user`, `locked`. Với `refresh`/`logout` luôn là `null` |
+| `login_result` | Chỉ có với `login`: `success`, `wrong_password`, `unknown_user`, `locked`. Với `refresh`/`logout`/`register` luôn là `null` |
 | `user_id` | `null` khi `unknown_user` |
 
-**Quy ước (dùng khi viết rule Wazuh):** có dòng `auth` với `action` là `refresh` hoặc `logout` nghĩa là thao tác **đã thành công**.
-Refresh/logout thất bại không sinh dòng `auth`. Refresh thất bại thấy qua dòng `request` có `route: "/auth/refresh"` và `status: 401`.
+**Quy ước (dùng khi viết rule Wazuh):** có dòng `auth` với `action` là `refresh`, `logout` hoặc `register` nghĩa là thao tác **đã thành công**.
+Refresh/logout/register thất bại không sinh dòng `auth`. Refresh thất bại thấy qua dòng `request` có `route: "/auth/refresh"` và `status: 401`.
+Đăng ký trùng username/email thấy qua dòng `request` có `route: "/auth/register"` và `status: 409` — một `src_ip` sinh nhiều
+dòng này là dấu hiệu dò tài khoản (§16.7).
 Logout luôn trả 204, kể cả khi không có cookie hợp lệ; trường hợp đó chỉ có dòng `request`, không có dòng `auth`.
 
 Với `login`, mọi kết quả lỗi đều trả về cùng một response 401, còn log thì phân biệt chính xác (§15.2).
@@ -50,7 +52,24 @@ Các trường: `event_type`, `user_id`, `token_id`, `count`, `window_s`, `thres
 
 - `stuffing_suspect`: khóa theo `src_ip`.
 - `bola_suspect`: khóa theo `token_id`, thêm `owned_count`.
-- `refresh_reuse`: thêm `family_id`.
+- `refresh_reuse`: thêm `family_id`. Ghi bởi rotation (không phụ thuộc `BEHAVIOR_MODULE`), cố định `count=1`,
+  `window_s=0`, `threshold=1`, `token_id=null`; mỗi vụ tái sử dụng đúng một dòng (docs/token-design.md §3).
+
+### `log_type: "audit"` (§16.6)
+
+Thay đổi quyền. Ghi ở **mọi trạng thái cờ**, không phụ thuộc `BEHAVIOR_MODULE`. Hiện chỉ có `event_type: "role_change"`,
+ghi khi role của một user **thực sự đổi** (đặt lại đúng role cũ thì không ghi).
+
+| Trường | Ghi chú |
+|---|---|
+| `event_type` | `role_change` |
+| `actor_user_id` | Người thực hiện |
+| `target_user_id` | Người bị đổi role (bằng `actor_user_id` khi tự đổi qua `PATCH /api/me`) |
+| `old_role`, `new_role` | `customer`, `staff`, `manager`, `admin` |
+| `route` | Mẫu route gây ra thay đổi |
+
+**Quy tắc cho Wazuh (KB4):** `route` khác `"/api/admin/users/{id}/role"` = **leo quyền chắc chắn** (mass assignment) → rule mức cao.
+Không dựa vào ngưỡng nên không lách được bằng pacing.
 
 ## 2. `nginx.json`
 

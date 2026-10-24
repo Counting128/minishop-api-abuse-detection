@@ -9,6 +9,8 @@ interface AuthValue {
   state: AuthState;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Tải lại hồ sơ (sau khi sửa hồ sơ; role đọc từ server, không đoán ở client). */
+  reloadUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -39,7 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: "anonymous" });
   }, []);
 
-  const value = useMemo(() => ({ state, login, logout }), [state, login, logout]);
+  const reloadUser = useCallback(async () => {
+    setState({ status: "authenticated", user: await getMe() });
+  }, []);
+
+  const value = useMemo(() => ({ state, login, logout, reloadUser }), [state, login, logout, reloadUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

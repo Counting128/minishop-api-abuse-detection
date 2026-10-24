@@ -30,8 +30,15 @@ PASSWORDS = {
     "admin": "Admin-Str0ng-Pw!",
     "alice": "Alice-Str0ng-Passw0rd!",
     "bob": "Bob-Str0ng-Passw0rd!",
+    "sam": "Sam-Str0ng-Passw0rd!",
+    "mia": "Mia-Str0ng-Passw0rd!",
 }
-INTERNAL_KEY = "k" * 40  # khớp INTERNAL_API_KEY mà fixture env đặt
+# Role của user trong fixture seeded (docs/authz.md §16.1); alice, bob là customer mặc định.
+ROLE_OF = {"admin": "admin", "alice": "customer", "bob": "customer", "sam": "staff", "mia": "manager"}
+# Chỉ 3 user này có đơn (giữ nguyên thứ tự ID như trước §16).
+USERS_WITH_ORDERS = ("admin", "alice", "bob")
+INTERNAL_KEY = "k" * 40
+PUBLIC_BASE_URL = "https://testserver"  # khớp INTERNAL_API_KEY mà fixture env đặt
 
 
 @lru_cache
@@ -93,6 +100,8 @@ def env(monkeypatch: pytest.MonkeyPatch, keys):
         JWT_PUBLIC_KEY_PATH=str(public_path),
         INTERNAL_API_KEY="k" * 40,
         POSTGRES_PASSWORD=TRICKY_PASSWORD,
+        # Khớp base_url của TestClient: htu trong DPoP proof phải bắt đầu bằng giá trị này.
+        PUBLIC_BASE_URL=PUBLIC_BASE_URL,
     )
 
     def set_env(**override: str | None) -> None:
@@ -122,9 +131,9 @@ def fake_redis():
 
 @pytest.fixture
 def seeded(env):
-    """SQLite in-memory + admin/alice/bob, mỗi người 2 đơn có order_item. Trả namespace tiện tra cứu.
+    """SQLite in-memory + admin/alice/bob (mỗi người 2 đơn có order_item) + sam (staff), mia (manager).
 
-    seeded.users[name] -> User; seeded.orders[name] -> list[Order]; seeded.session_factory.
+    seeded.users[name] -> User; seeded.orders[name] -> list[Order]; seeded.products; seeded.session_factory.
     """
     engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
     init_db(engine)
@@ -139,15 +148,23 @@ def seeded(env):
         users = {
             "admin": User(
                 username="admin", password_hash=cached_hash(PASSWORDS["admin"]), role="admin",
-                full_name="Quản trị", email="admin@lab",
+                full_name="Quản trị", email="admin@minishop.lab",
             ),
             "alice": User(
                 username="alice", password_hash=cached_hash(PASSWORDS["alice"]),
-                full_name="Alice", email="alice@lab",
+                full_name="Alice", email="alice@minishop.lab",
             ),
             "bob": User(
                 username="bob", password_hash=cached_hash(PASSWORDS["bob"]),
-                full_name="Bob", email="bob@lab",
+                full_name="Bob", email="bob@minishop.lab",
+            ),
+            "sam": User(
+                username="sam", password_hash=cached_hash(PASSWORDS["sam"]), role="staff",
+                full_name="Sam", email="sam@minishop.lab",
+            ),
+            "mia": User(
+                username="mia", password_hash=cached_hash(PASSWORDS["mia"]), role="manager",
+                full_name="Mia", email="mia@minishop.lab",
             ),
         }
         s.add_all(users.values())
@@ -156,7 +173,8 @@ def seeded(env):
         orders: dict[str, list[Order]] = {name: [] for name in users}
         # Đan xen đơn giữa các user để ID không gom theo user (CLAUDE.md §12).
         for round_ in range(2):
-            for name, user in users.items():
+            for name in USERS_WITH_ORDERS:
+                user = users[name]
                 order = Order(
                     user_id=user.id, status="paid", total=Decimal("0.00"), shipping_address=f"{name}-{round_}"
                 )
@@ -169,7 +187,7 @@ def seeded(env):
                 orders[name].append(order)
         s.commit()
 
-    yield SimpleNamespace(session_factory=session_factory, users=users, orders=orders)
+    yield SimpleNamespace(session_factory=session_factory, users=users, orders=orders, products=products)
     engine.dispose()
 
 
