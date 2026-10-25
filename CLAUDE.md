@@ -32,6 +32,11 @@ docker compose --env-file .env -f deploy/docker-compose.yml exec api python -m s
 
 # Test backend
 cd backend && pytest
+
+# E2E toàn stack qua Nginx (stack đang chạy, sau seed; đọc cờ .env để tự tính kết quả mong đợi)
+python backend/tests/e2e/run_e2e.py [--base https://<IP> --log-dir /var/log/minishop]
+# UI bằng trình duyệt thật (pip install -r backend/tests/e2e/requirements-ui.txt)
+python backend/tests/e2e/run_ui.py && python backend/tests/e2e/run_ui_refresh_race.py
 ```
 
 Đổi Before/After: sửa cờ trong `.env` rồi `up -d` lại. `TRUST_ANY_XFF` và `TOKEN_IN_URL` ảnh hưởng cả Nginx lẫn API
@@ -152,6 +157,7 @@ mọi đường dẫn khác là frontend React tĩnh (SPA fallback `index.html`,
 | Dữ liệu mẫu seed (§12, §15.10) | `docs/seed-data.md` |
 | Báo cáo tuần 1: đã/chưa làm, bàn giao & việc treo (§14) | `docs/report-week1.md` |
 | Báo cáo tuần 2: kế hoạch, trạng thái & số liệu chốt | `docs/report-week2.md` |
+| Báo cáo tuần 3: phần web xong + E2E Before→After | `docs/report-week3.md` |
 
 > Các mục §15 (quyết định bổ sung chốt 2026-10-13) đã được **gộp vào đúng doc chủ đề** ở trên; khi mâu thuẫn,
 > quyết định trong doc chủ đề (có đánh số §15.x gốc) là bản sau cùng, thắng mô tả cũ.

@@ -1,0 +1,6 @@
+# Chỉ cho run_ui.py / run_ui_refresh_race.py (test UI bằng trình duyệt thật). Tách khỏi requirements-dev
+# để pytest/CI backend không phải cài Playwright.
+-r ../../requirements-dev.txt
+playwright==1.64.1
+# Mặc định dùng Chrome cài sẵn trên máy (--browser chrome). Máy không có Chrome (Web Server Ubuntu):
+#   python -m playwright install --with-deps chromium   rồi chạy với --browser chromium
