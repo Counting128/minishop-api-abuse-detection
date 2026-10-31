@@ -158,6 +158,7 @@ mọi đường dẫn khác là frontend React tĩnh (SPA fallback `index.html`,
 | Báo cáo tuần 1: đã/chưa làm, bàn giao & việc treo (§14) | `docs/report-week1.md` |
 | Báo cáo tuần 2: kế hoạch, trạng thái & số liệu chốt | `docs/report-week2.md` |
 | Báo cáo tuần 3: phần web xong + E2E Before→After | `docs/report-week3.md` |
+| Báo cáo tuần 4: 10 điểm tồn từ tuần 3, trạng thái lab khi dừng (bắt đầu 2026-11-02) | `docs/report-week4.md` |
 
 > Các mục §15 (quyết định bổ sung chốt 2026-10-13) đã được **gộp vào đúng doc chủ đề** ở trên; khi mâu thuẫn,
 > quyết định trong doc chủ đề (có đánh số §15.x gốc) là bản sau cùng, thắng mô tả cũ.
