@@ -57,3 +57,6 @@ reports/
 
 # Override Docker chỉ cho máy dev (mạng con), KHÔNG commit
 deploy/compose.dev.yml
+
+# Knowledge graph graphify (sinh lại được bằng /graphify, CLAUDE.md §8)
+graphify-out/

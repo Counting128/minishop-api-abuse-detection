@@ -162,3 +162,20 @@ mọi đường dẫn khác là frontend React tĩnh (SPA fallback `index.html`,
 > Các mục §15 (quyết định bổ sung chốt 2026-10-13) đã được **gộp vào đúng doc chủ đề** ở trên; khi mâu thuẫn,
 > quyết định trong doc chủ đề (có đánh số §15.x gốc) là bản sau cùng, thắng mô tả cũ.
 > Các mục §16 (mở rộng role + CRUD sau feedback GVHD, chốt 2026-10-24) nằm trong `docs/authz.md`.
+
+## 8. Knowledge graph (graphify) — xem graph TRƯỚC khi đọc lại cả repo
+
+`graphify-out/` (chỉ có trên máy đã build, không commit) chứa knowledge graph của toàn repo: code (AST) + docs
+(semantic), 73 community đã đặt tên. Khi cần hiểu flow / tìm code liên quan, **dùng graph trước**, chỉ mở file
+nguồn ở đúng vị trí graph chỉ ra thay vì đọc lần lượt cả repo:
+
+1. Đọc `graphify-out/GRAPH_REPORT.md` (community, god node, cầu nối) để định hướng.
+2. Hỏi graph — mỗi node có `src=<file> loc=L<dòng>`:
+   - `graphify query "<câu hỏi>" [--budget 2000]` — BFS ngữ cảnh rộng (thêm `--dfs` để lần một đường)
+   - `graphify path "<A>" "<B>"` — đường ngắn nhất giữa hai khái niệm (vd `"refresh()" "revoke_family()"`)
+   - `graphify explain "<node>"` — một node và các láng giềng
+3. Graph có thể cũ: khi kết quả lệch với code thì **code thắng**. Sau khi sửa code/docs đáng kể, chạy
+   `/graphify . --update` (chỉ trích xuất lại file đổi). `graph.html` để xem trực quan trên trình duyệt.
+
+Trên Windows, đặt `PYTHONIOENCODING=utf-8` trước lệnh `graphify` (tên file/nhãn tiếng Việt). Trang
+`frontend/public/kb3a/index.html` hiện chưa có node semantic (lần trích xuất đầu bị dừng); `--update` sẽ thử lại.
