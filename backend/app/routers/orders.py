@@ -10,10 +10,12 @@ trạng thái kiểm quyền đúng ở CẢ HAI trạng thái cờ để kịch
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+import redis
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import behavior
 from app.auth import CurrentUser, require_role
 from app.config import get_settings
 from app.db import get_db
@@ -27,10 +29,12 @@ from app.routers.schemas import (
     OrderStatusUpdate,
     StaffOrderSummaryOut,
 )
+from app.security import get_redis
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 DbSession = Annotated[Session, Depends(get_db)]
+Redis = Annotated[redis.Redis, Depends(get_redis)]
 Customer = Annotated[User, Depends(require_role("customer"))]
 OrderStaff = Depends(require_role(*ORDER_STAFF_ROLES))
 
@@ -47,6 +51,23 @@ def _get_order_or_404(db: Session, order_id: int) -> Order:
 
 def _conflict(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
+def _track_bola(r: redis.Redis, request: Request, db: Session, user: User, order_id: int) -> None:
+    """Ghi nhận truy cập đơn hàng lạ vào behavior module (KB2). Tách hàm riêng để get_order và
+    get_invoice dùng chung, tránh lặp code."""
+    if not get_settings().behavior_module:
+        return
+    owned_count = db.scalar(select(func.count()).where(Order.user_id == user.id)) or 0
+    behavior.record_foreign_order_access(
+        r,
+        src_ip=request.client.host if request.client else None,
+        user_id=user.id,
+        token_id=getattr(request.state, "token_id", None),
+        order_id=order_id,
+        request_id=request.state.request_id,
+        owned_count=owned_count,
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -89,25 +110,36 @@ def list_orders(
 
 
 @router.get("/{id}")
-def get_order(id: int, user: CurrentUser, db: DbSession) -> OrderOut:
+def get_order(id: int, user: CurrentUser, db: DbSession, r: Redis, request: Request) -> OrderOut:
     order = _get_order_or_404(db, id)
+
+    is_foreign = order.user_id != user.id and user.role not in ORDER_STAFF_ROLES
 
     # After (OBJECT_AUTHZ=on): chỉ chủ đơn hoặc staff/manager/admin được xem; người khác nhận 404 để
     # không lộ đơn có tồn tại. Role xử lý đơn bỏ qua kiểm sở hữu (§15.9, §16.3).
-    if get_settings().object_authz and user.role not in ORDER_STAFF_ROLES and order.user_id != user.id:
+    if get_settings().object_authz and is_foreign:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found")
     # INTENTIONAL-VULN (Before): OBJECT_AUTHZ=off → user đã đăng nhập đọc được đơn của người khác
     # chỉ bằng cách đổi {id} (BOLA, KB2). Module hành vi phát hiện, không phải code này.
+
+    # KB2: đếm truy cập đơn hàng lạ (Before profile, OBJECT_AUTHZ=off)
+    if is_foreign:
+        _track_bola(r, request, db, user, id)
 
     return OrderOut.model_validate(order)
 
 
 @router.get("/{id}/invoice")
-def get_invoice(id: int, user: CurrentUser, db: DbSession) -> InvoiceOut:
+def get_invoice(id: int, user: CurrentUser, db: DbSession, r: Redis, request: Request) -> InvoiceOut:
     # INTENTIONAL-VULN (KB2 variant): CỐ Ý không kiểm quyền sở hữu ở CẢ HAI trạng thái cờ (kể cả
     # OBJECT_AUTHZ=on) — mô phỏng lập trình viên quên kiểm quyền ở một endpoint. Module hành vi
     # vẫn phát hiện truy cập BOLA dựa trên hành vi của token, không dựa vào việc endpoint có kiểm quyền.
     order = _get_order_or_404(db, id)
+
+    # KB2: đếm truy cập đơn hàng lạ (CẢ HAI trạng thái cờ — invoice luôn mở)
+    if order.user_id != user.id and user.role not in ORDER_STAFF_ROLES:
+        _track_bola(r, request, db, user, id)
+
     return InvoiceOut(
         order_id=order.id,
         status=order.status,
