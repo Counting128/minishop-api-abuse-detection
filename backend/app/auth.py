@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import dpop, logging_json, security
+from app import behavior, dpop, logging_json, security
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.models import ROLES, User
@@ -153,6 +153,14 @@ def login(body: LoginBody, request: Request, response: Response, db: DbSession, 
             login_result=result,
             user_id=user_id,
         )
+        # KB1: đếm login sai cho behavior module (chỉ wrong_password/unknown_user,
+        # KHÔNG đếm locked — user bị khóa không phải lỗi đoán mật khẩu).
+        if result in ("wrong_password", "unknown_user") and get_settings().behavior_module:
+            src = _src_ip(request)
+            if src is not None:
+                behavior.record_login_failure(
+                    r, src_ip=src, username=body.username, request_id=_request_id(request),
+                )
         return _unauthorized()
 
     # DPoP: kiểm proof trước cả mật khẩu; refresh và access token cấp ra đều gắn với khóa này.
