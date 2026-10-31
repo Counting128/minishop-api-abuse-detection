@@ -56,7 +56,7 @@ backend/
     auth.py            # login/register/refresh/logout, get_current_user, require_role
     security.py        # JWT ES256, refresh/family, rotation, thu hồi/khóa (Redis)
     dpop.py            # kiểm DPoP proof phía server (RFC 9449)
-    behavior.py        # module phân tích hành vi (CHƯA làm — việc của Thiện)
+    behavior.py        # module phân tích hành vi (Thiện, tuần 3): đếm Redis sorted set → log behavior
     logging_json.py    # ghi log JSON
     routers/           # products, orders, me, admin, internal, schemas
   scripts/seed.py      # dữ liệu mẫu + danh sách KB1

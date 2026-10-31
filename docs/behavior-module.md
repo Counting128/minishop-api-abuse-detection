@@ -1,7 +1,10 @@
 # Module phân tích hành vi
 
 Nguồn quyết định: CLAUDE.md §9, §15.2, §15.9. Cờ `BEHAVIOR_MODULE`.
-Cài đặt: `backend/app/behavior.py` (**chưa làm — việc của Thiện**); sự kiện ghi qua `logging_json.log_behavior`.
+Cài đặt: `backend/app/behavior.py` (Thiện, tuần 3); sự kiện ghi qua `logging_json.log_behavior`. Test: `backend/tests/test_behavior.py`.
+
+> **Chưa thống nhất (code đang lệch spec, chờ nhóm chốt):** KB2 hiện khóa theo `user_id` (spec §4 ghi `token_id`);
+> tín hiệu phụ "tổng login sai" hiện đếm **theo IP** và dùng chung `event_type: stuffing_suspect` (spec §2 ghi toàn hệ thống).
 
 ## 1. Nguyên tắc (§9)
 
