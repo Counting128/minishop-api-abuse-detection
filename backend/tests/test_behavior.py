@@ -109,6 +109,19 @@ def test_kb1_total_failures_from_one_ip(api_client, env, log_file):
     assert event["threshold"] == 3
 
 
+def test_both_kb1_signals_emit_separately(api_client, env, log_file):
+    # Hai tín hiệu KB1 (distinct username, tổng login sai) dùng chung cơ chế chống lặp nhưng khóa riêng
+    # → cùng vượt ngưỡng thì ra 2 dòng, không đè nhau.
+    env(BEHAVIOR_MODULE="on", GLOBAL_LOGIN_FAIL_THRESHOLD="5")
+
+    for i in range(5):
+        assert login_fail(api_client, f"khong-ton-tai-{i}") == 401
+
+    events = behavior_lines(log_file, "stuffing_suspect")
+    assert {e["window_s"] for e in events} == {600, 60}  # distinct (600s) + tổng (60s)
+    assert len(events) == 2
+
+
 def test_emits_again_after_window_expires(fake_redis, env, log_file):
     env(BEHAVIOR_MODULE="on")
     for i in range(6):

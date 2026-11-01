@@ -36,24 +36,47 @@ Thiện đã có 3 script tấn công trên Kali (`~/attacks`) và luật Wazuh 
   control quyết định nào vẫn chặn.
 - [ ] **7. After còn thiếu:** KB2 (`OBJECT_AUTHZ=on` → 404, **không phải 403**) — đã chạy, cần chụp hình;
   KB3b với `DPOP=on`; chụp cảnh báo luật 100230 (`refresh_reuse`); KB3a, KB4 trên lab cả hai trạng thái.
+  - [x] Script KB3b hỗ trợ `--dpop` (nạn nhân ký proof bằng `common/dpop.py`; kẻ tấn công không khóa → 401,
+    family **không** bị khai tử, nạn nhân không mất phiên). Test: `backend/tests/test_kb3b_script_dpop.py`
+    (4 test, 270 pass). Chạy lab: `DPOP=on` → `python3 kb3b_refresh_reuse.py --target https://192.168.50.30
+    --insecure --dpop` (Kali cần `pip install pyjwt cryptography`). Chưa chạy trên lab / chưa chụp.
 - [ ] **8. Active response (Thiện):** `stuffing_suspect`/hammering → chặn IP (blocklist Nginx);
   `bola_suspect`/`refresh_reuse` → `/internal/revoke`. Ước tính từ lab: KB1 cảnh báo ngay sau 5 lần sai đầu,
   trước cả 5 lần chiếm tài khoản (lượt 6, 96, 102, 164, 441); trễ ~1,5 s ở 7,9 req/s → chặn quanh lượt 20,
   **cứu 4/5 tài khoản**. Chạy lại để xác nhận bằng số thật.
 - [ ] **9. Số liệu định lượng:** lặp mỗi kịch bản × trạng thái; tỉ lệ thành công, tỉ lệ phát hiện, báo động
   nhầm, thời gian phát hiện/phản ứng, độ trễ thêm. Điểm đo đầu tiên: KB2 log → cảnh báo Wazuh ≈ 1,5 s.
-- [ ] **10. (Làm đầu tiên) Đưa vào repo:** `kb1_stuffing.py`, `kb2_bola.py`, `kb3b_refresh_reuse.py` →
+- [x] **10. (Làm đầu tiên) Đưa vào repo:** `kb1_stuffing.py`, `kb2_bola.py`, `kb3b_refresh_reuse.py` →
   `attacks/`; luật 100200–100251 → `deploy/wazuh/minishop_rules.xml`. Sửa dòng in "TTL 7 ngày" trong
   `kb3b_refresh_reuse.py` (thực tế `REFRESH_TOKEN_TTL_S=86400` = 1 ngày).
   - [x] Luật: đã gộp vào `deploy/wazuh/minishop_rules.xml` (2026-11-01, nguyên văn từ server, 11 luật tuần 3:
     100200–100203, 100210, 100220, 100230, 100240–100241, 100250–100251). Báo cáo tuần 3 mô tả sai ID/level
     (ghi 100211, 100250=hammering…) — đã sửa mục IV.1 trong bản Word.
-  - [ ] Script: chờ scp từ Kali sang Web Server rồi commit.
+  - [x] Script: đã commit `817c950` (2026-11-01). Kali đã clone repo (2026-11-01): chạy script trong `~/DoAnCN/attacks/`, cập nhật bằng `git pull`.
   - Lưu ý luật: comment của 100203 ghi "khóa sau global_login_fail_threshold" — sai, app **không tự khóa**;
     tài khoản chỉ bị khóa qua `/internal/lock` (active response). Mô tả 100210 luôn ghi "username khác nhau"
     kể cả tín hiệu tổng (điểm 3).
 
-**Thứ tự đề xuất:** 10 → 3 → 8 → 7 → 4 + 5 + 6 → 9.
+## 2.1. Bổ sung 2026-11-01: KB4 (thêm sau đề cương sửa)
+
+Đề cương sửa (`reports/DeCuong_DaSua.pdf`) chỉ có 3 dạng tấn công (KB1, KB2, KB3); KB4 mass assignment là
+phần thêm theo góp ý GVHD (§16, `docs/authz.md` §16.6). Báo cáo cuối phải nói rõ KB4 được bổ sung, tránh lệch đề cương.
+
+- [ ] **11. KB4 script + chạy lab.**
+  - [x] Script `attacks/kb4_mass_assignment.py` (customer `PATCH /api/me` kèm `role:admin`, rồi chuỗi demo đọc
+    đơn người khác bằng quyền admin). Chỉ dùng thư viện chuẩn. Test: `backend/tests/test_kb4_script.py`
+    (4 test, chạy chính code script qua TestClient; 274 pass). Hợp đồng server đã có ở `test_authz.py` §16.6.
+  - [ ] Chạy lab: Before (`PROPERTY_AUTHZ=off` → 200, lên admin) và After (`PROPERTY_AUTHZ=on` → 422). Chạy
+    với `DPOP=off` (control KB4 là PROPERTY_AUTHZ, độc lập DPoP). Chụp hình.
+  - [ ] KB3a đã có `attacks/kb3a_collector.py` nhưng cũng chưa chạy trên lab.
+- [ ] **12. Wazuh không thấy được KB4.** Luật cha 100100 chỉ nhận `log_type` `request|auth|behavior|nginx`,
+  **thiếu `audit`**, nên log `role_change` (KB4) bị bỏ qua hoàn toàn; 11 luật tuần 3 cũng không có luật nào cho
+  `role_change`. Cần: thêm `audit` vào regex của 100100 + luật mức cao cho `role_change` đi qua route khác
+  `PATCH /api/admin/users/{id}/role` (`docs/authz.md` §16.6, line "rule Wazuh mức cao"). Phát hiện này không
+  dựa vào ngưỡng nên không lách được bằng pacing — điểm mạnh nên trình bày. Kiểm bằng `wazuh-logtest` với một
+  dòng audit thật trước khi restart manager; sửa cả `deploy/wazuh/minishop_rules.xml`.
+
+**Thứ tự đề xuất:** 10 → 3 → 8 → 7 + 11 + 12 → 4 + 5 + 6 → 9.
 
 ## 3. Trạng thái lab khi dừng (2026-10-31)
 

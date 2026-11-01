@@ -6,8 +6,9 @@ Tuân theo đúng các quyết định ĐÃ CHỐT; nếu thấy cần thay đ�
 ## 1. Tổng quan
 
 - Đồ án chuyên ngành (10 tuần), nhóm 2 người:
-  - **Trần Gia Bảo**: backend FastAPI, cơ chế token (rotation, DPoP), phân quyền đối tượng, log JSON, endpoint internal, frontend React, KB2 + KB3.
-  - **Bùi Quang Thiện**: lab VMware, Docker Compose, Wazuh (decoder/rule/active response), module phân tích hành vi, script tấn công, Locust, KB1.
+  - **Trần Gia Bảo**: backend FastAPI, cơ chế token (rotation, DPoP), phân quyền đối tượng, log JSON, endpoint internal, frontend React.
+  - **Bùi Quang Thiện**: lab VMware, Docker Compose, Wazuh (decoder/rule/active response), module phân tích hành vi, script tấn công, Locust.
+  - **Kịch bản KB1–KB4** (viết script, chạy trên lab, chụp kết quả): **không chia theo người, ai làm cũng được** (chốt 2026-11-01).
 - Sản phẩm: một **mini shop** (đăng ký/đăng nhập; xem/thêm/sửa/xóa sản phẩm và đơn hàng; hồ sơ) với 4 role
   `customer` / `staff` / `manager` / `admin` (`docs/authz.md`), cố ý có lỗ hổng ở **Before**, được bảo vệ ở
   **After**. Đánh giá theo **Before → Security Control → After** trên 4 kịch bản (KB1–KB4).

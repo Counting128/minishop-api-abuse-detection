@@ -17,8 +17,18 @@ After  (TOKEN_ROTATION=on):  refresh token dùng một lần:
                               - Server khai tử TOÀN BỘ family → cả nạn nhân lẫn kẻ tấn công
                                 đều mất quyền, log refresh_reuse
                               - Wazuh rule cảnh báo
+DPoP   (--dpop, khi DPOP=on): access + refresh token gắn với KHÓA của client (cnf.jkt, RFC 9449).
+                              Nạn nhân giữ khóa riêng; mọi login/refresh phải kèm proof ký bằng khóa đó.
+                              Kẻ tấn công cắp được COOKIE nhưng KHÔNG có khóa:
+                              - Phát lại cookie mà không có proof → server từ chối ở bước kiểm proof,
+                                TRƯỚC cả bước khai tử family → kẻ tấn công bị chặn
+                              - Nạn nhân KHÔNG bị ảnh hưởng (khác rotation-only: family không bị khai tử)
+                              → Cookie bị lộ trở nên vô dụng nếu không kèm khóa.
 
+    # Before / rotation-only (DPOP=off): không cần --dpop
     python3 kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+    # After có DPoP (DPOP=on): bắt buộc --dpop, cần PyJWT + cryptography trên Kali
+    python3 kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
     python3 kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --user bao --pass iloveyou
 """
 
@@ -30,6 +40,7 @@ import time
 import urllib.error
 import urllib.request
 from http.cookiejar import CookieJar
+from pathlib import Path
 
 RED = "\033[91m"
 GREEN = "\033[92m"
@@ -39,10 +50,34 @@ BOLD = "\033[1m"
 RESET = "\033[0m"
 
 
-def do_login(target: str, username: str, password: str, ctx: ssl.SSLContext | None) -> tuple[str, str]:
-    """POST /auth/login → (access_token, refresh_cookie)."""
+def load_dpop_key():
+    """Sinh một khóa DPoP (EC P-256) cho nạn nhân. Import common/dpop.py ở gốc repo.
+
+    Chỉ gọi khi --dpop. Cần PyJWT + cryptography (common/dpop.py dùng), không phải stdlib."""
+    repo_root = Path(__file__).resolve().parent.parent
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    try:
+        from common.dpop import DPoPKey
+    except ImportError as exc:
+        print(f"{RED}--dpop cần PyJWT + cryptography (common/dpop.py):{RESET}")
+        print(f"{RED}  pip install pyjwt cryptography     ({exc}){RESET}")
+        sys.exit(1)
+    return DPoPKey.generate()
+
+
+def _dpop_header(key, method: str, url: str, access_token: str | None = None) -> dict[str, str]:
+    """Header DPoP cho một request (rỗng nếu không có khóa = không bật DPoP)."""
+    if key is None:
+        return {}
+    return {"DPoP": key.make_proof(method, url, access_token=access_token)}
+
+
+def do_login(target: str, username: str, password: str, ctx: ssl.SSLContext | None, key=None) -> tuple[str, str]:
+    """POST /auth/login → (access_token, refresh_cookie). key != None: kèm DPoP proof."""
     body = json.dumps({"username": username, "password": password}).encode()
-    req = urllib.request.Request(f"{target}/auth/login", data=body, headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json", **_dpop_header(key, "POST", f"{target}/auth/login")}
+    req = urllib.request.Request(f"{target}/auth/login", data=body, headers=headers)
     cj = CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj), urllib.request.HTTPSHandler(context=ctx))
     with opener.open(req, timeout=10) as resp:
@@ -58,9 +93,12 @@ def do_login(target: str, username: str, password: str, ctx: ssl.SSLContext | No
     return access_token, refresh_cookie
 
 
-def do_refresh(target: str, refresh_cookie: str, ctx: ssl.SSLContext | None, label: str) -> tuple[int, str | None, str | None]:
+def do_refresh(
+    target: str, refresh_cookie: str, ctx: ssl.SSLContext | None, label: str, key=None
+) -> tuple[int, str | None, str | None]:
     """POST /auth/refresh với cookie → (status_code, new_access_token, new_refresh_cookie).
 
+    key != None: kèm DPoP proof ký bằng khóa đó. key None khi DPOP=on = không có proof → server từ chối.
     Trả (status, None, None) nếu thất bại (401).
     """
     req = urllib.request.Request(
@@ -69,6 +107,7 @@ def do_refresh(target: str, refresh_cookie: str, ctx: ssl.SSLContext | None, lab
         headers={
             "Content-Type": "application/json",
             "Cookie": f"refresh_token={refresh_cookie}",
+            **_dpop_header(key, "POST", f"{target}/auth/refresh"),
         },
         method="POST",
     )
@@ -92,9 +131,12 @@ def do_refresh(target: str, refresh_cookie: str, ctx: ssl.SSLContext | None, lab
         return exc.code, None, None
 
 
-def do_me(target: str, access_token: str, ctx: ssl.SSLContext | None) -> tuple[int, dict | None]:
-    """GET /api/me → (status, user_data)."""
-    req = urllib.request.Request(f"{target}/api/me", headers={"Authorization": f"Bearer {access_token}"})
+def do_me(target: str, access_token: str, ctx: ssl.SSLContext | None, key=None) -> tuple[int, dict | None]:
+    """GET /api/me → (status, user_data). key != None: scheme DPoP + proof gắn access token (ath)."""
+    url = f"{target}/api/me"
+    scheme = "DPoP" if key is not None else "Bearer"
+    headers = {"Authorization": f"{scheme} {access_token}", **_dpop_header(key, "GET", url, access_token)}
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, context=ctx, timeout=10) as resp:
             return resp.status, json.loads(resp.read())
@@ -102,12 +144,45 @@ def do_me(target: str, access_token: str, ctx: ssl.SSLContext | None) -> tuple[i
         return exc.code, None
 
 
-def attack(target: str, username: str, password: str, insecure: bool) -> None:
+def attacker_without_key(
+    target: str, stolen_refresh: str, victim_refresh: str | None, ctx: ssl.SSLContext | None, victim_key
+) -> int:
+    """Nhánh DPoP: kẻ tấn công có cookie nhưng KHÔNG có khóa. Trả status3 của lần phát lại."""
+    print(f"\n{CYAN}[Bước 3] Kẻ tấn công phát lại refresh cookie CŨ — nhưng KHÔNG có khóa DPoP...{RESET}")
+    print(f"  {YELLOW}Dùng cookie: {stolen_refresh[:30]}… (không kèm proof vì không có khóa riêng){RESET}")
+
+    # key=None: không gửi header DPoP. Server bật DPOP sẽ từ chối ở bước kiểm proof.
+    status3, _, _ = do_refresh(target, stolen_refresh, ctx, "attacker", key=None)
+
+    if status3 == 401:
+        print(f"  {GREEN}{BOLD}401 Unauthorized — BỊ CHẶN!{RESET}")
+        print(f"  {GREEN}  Server từ chối ở bước kiểm DPoP proof: cookie không gắn khóa của kẻ tấn công.{RESET}")
+        print(f"  {GREEN}  Việc này xảy ra TRƯỚC bước khai tử family → nạn nhân không bị ảnh hưởng.{RESET}")
+
+        if victim_refresh:
+            print(f"\n{CYAN}[Bước 4] Kiểm chứng: nạn nhân (có khóa) vẫn dùng được bình thường...{RESET}")
+            status4, _, _ = do_refresh(target, victim_refresh, ctx, "nạn nhân", key=victim_key)
+            if status4 == 200:
+                print(f"  {GREEN}200 OK — Nạn nhân refresh bình thường. Family KHÔNG bị khai tử.{RESET}")
+                print(f"  {GREEN}  → Khác rotation-only: DPoP chặn kẻ tấn công mà không làm nạn nhân mất phiên.{RESET}")
+            else:
+                print(f"  {YELLOW}{status4} — Nạn nhân cũng bị chặn (kiểm lại TOKEN_ROTATION/khóa).{RESET}")
+    elif status3 == 200:
+        print(f"  {RED}{BOLD}200 OK — KHÔNG mong đợi khi DPOP=on!{RESET}")
+        print(f"  {RED}  Cookie bị lộ vẫn dùng được mà không cần khóa → kiểm lại cờ DPOP trên server.{RESET}")
+    else:
+        print(f"  {YELLOW}{status3} — Trạng thái không mong đợi.{RESET}")
+    return status3
+
+
+def attack(target: str, username: str, password: str, insecure: bool, dpop: bool = False) -> None:
     ctx = ssl._create_unverified_context() if insecure else None
+    victim_key = load_dpop_key() if dpop else None
 
     print(f"{CYAN}{BOLD}[*] KB3b — Refresh Token Reuse Attack{RESET}")
     print(f"    Target : {target}")
     print(f"    User   : {username}")
+    print(f"    DPoP   : {'on (nạn nhân giữ khóa riêng)' if dpop else 'off'}")
     print()
 
     # ──────────────────────────────────────────────
@@ -115,7 +190,7 @@ def attack(target: str, username: str, password: str, insecure: bool) -> None:
     # ──────────────────────────────────────────────
     print(f"{CYAN}[Bước 1] Nạn nhân đăng nhập...{RESET}")
     try:
-        victim_access, original_refresh = do_login(target, username, password, ctx)
+        victim_access, original_refresh = do_login(target, username, password, ctx, key=victim_key)
     except Exception as exc:
         print(f"  {RED}Đăng nhập thất bại: {exc}{RESET}")
         sys.exit(1)
@@ -134,7 +209,7 @@ def attack(target: str, username: str, password: str, insecure: bool) -> None:
     # Bước 2: Nạn nhân refresh (đổi token mới)
     # ──────────────────────────────────────────────
     print(f"\n{CYAN}[Bước 2] Nạn nhân sử dụng refresh (bình thường)...{RESET}")
-    status2, victim_new_access, victim_new_refresh = do_refresh(target, original_refresh, ctx, "nạn nhân")
+    status2, victim_new_access, victim_new_refresh = do_refresh(target, original_refresh, ctx, "nạn nhân", key=victim_key)
 
     if status2 == 200:
         print(f"  {GREEN}200 OK — Nhận access token mới: {victim_new_access[:30]}…{RESET}")
@@ -147,6 +222,21 @@ def attack(target: str, username: str, password: str, insecure: bool) -> None:
         print(f"  {RED}{status2} — Refresh thất bại{RESET}")
 
     time.sleep(1)
+
+    # DPoP: kẻ tấn công không có khóa → chặn ở bước kiểm proof, nạn nhân không bị ảnh hưởng.
+    if dpop:
+        status3 = attacker_without_key(target, stolen_refresh, victim_new_refresh or original_refresh, ctx, victim_key)
+        print(f"\n{'═' * 60}")
+        if status3 == 401:
+            print(f"{GREEN}{BOLD}KẾT QUẢ: SAU (After + DPoP) — Tấn công BỊ CHẶN{RESET}")
+            print(f"  • DPOP=on → token gắn với khóa client (cnf.jkt), cookie bị lộ là chưa đủ")
+            print(f"  • Kẻ tấn công không có khóa → proof không hợp lệ → 401 ở bước kiểm proof")
+            print(f"  • Family KHÔNG bị khai tử → nạn nhân vẫn dùng bình thường (không thiệt hại kèm)")
+        else:
+            print(f"{RED}{BOLD}KẾT QUẢ: KHÔNG như mong đợi (status={status3}) — kiểm lại cờ DPOP{RESET}")
+        print(f"{'═' * 60}")
+        print(f"  → Kiểm tra Wazuh: GET/POST từ kẻ tấn công nhận 401; nạn nhân không có refresh_reuse")
+        return
 
     # ──────────────────────────────────────────────
     # Bước 3: Kẻ tấn công phát lại token CŨ (đã bị đánh cắp)
@@ -224,10 +314,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--user", default="trang", help="username (mặc định: trang)")
     parser.add_argument("--pass", dest="password", default="123456", help="password (mặc định: 123456)")
     parser.add_argument("--insecure", action="store_true", help="bỏ qua cert tự ký")
+    parser.add_argument("--dpop", action="store_true", help="server đang bật DPOP=on: nạn nhân ký proof, kẻ tấn công không có khóa")
     args = parser.parse_args(argv)
 
     target = args.target.rstrip("/")
-    attack(target, args.user, args.password, args.insecure)
+    attack(target, args.user, args.password, args.insecure, dpop=args.dpop)
     return 0
 
 
