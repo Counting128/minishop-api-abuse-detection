@@ -4,11 +4,12 @@
   wazuh-logtest (Phase 3) rồi `systemctl restart wazuh-manager`.
 
   Cần decoder deploy/wazuh/minishop_decoder.xml (field log_type, method, path, status... đã được tách).
-  ID 100100–100199 dành cho mini shop.
+  ID 100100–100299 dành cho mini shop: 100100–100199 rule nền (tuần 2), 100200–100299 rule tương quan (tuần 3).
 
   Tuần 2: chỉ NHẬN DIỆN loại log, level thấp (nền) — mỗi loại một alert level 3 (mức thấp nhất vẫn ghi
   alert), không tương quan, không active response (profile Before tắt luật tùy chỉnh + AR, CLAUDE.md §4).
-  Tuần 3 bổ sung tương quan KB1–KB3 bằng rule con if_sid các rule dưới đây.
+  Tuần 3 (Thiện): rule tương quan KB1–KB3 + Nginx/request, bám if_sid các rule nền. Bản này lấy nguyên văn
+  từ local_rules.xml trên Wazuh Server ngày 2026-11-01 (bỏ rule mẫu 100001 sshd có sẵn của Wazuh).
   Lưu ý: rule request/nginx sinh alert cho MỌI request; nếu chạy Locust làm ngập wazuh-alerts-* thì hạ
   100110/100140 xuống level 2 (vẫn giữ rule để rule con tuần 3 bám vào).
 -->
@@ -57,6 +58,137 @@
     <field name="log_type">^nginx$</field>
     <description>Mini shop nginx: $(method) $(path) -> $(status)</description>
     <group>minishop_nginx,</group>
+  </rule>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════
+       TUẦN 3: RULES NÂNG CAO — Phát hiện tấn công KB1 / KB2 / KB3
+       Rule ID: 100200–100299
+       ═══════════════════════════════════════════════════════════════════════ -->
+
+  <!-- ─── AUTH: Login thất bại / thành công (nền tảng cho KB1) ─── -->
+
+  <!-- Login thất bại: sai mật khẩu hoặc user không tồn tại.
+       Không cần check action=login vì login_result chỉ xuất hiện ở login event. -->
+  <rule id="100200" level="5">
+    <if_sid>100120</if_sid>
+    <field name="login_result" type="pcre2">^(wrong_password|unknown_user)$</field>
+    <description>Mini shop: login thất bại ($(login_result)) user=$(username) từ $(srcip)</description>
+    <group>minishop_auth,authentication_failed,</group>
+  </rule>
+
+  <!-- Login thành công -->
+  <rule id="100201" level="3">
+    <if_sid>100120</if_sid>
+    <field name="login_result">^success$</field>
+    <description>Mini shop: login thành công user=$(username) từ $(srcip)</description>
+    <group>minishop_auth,authentication_success,</group>
+  </rule>
+
+  <!-- Brute force cơ bản: 10+ login thất bại từ 1 IP trong 2 phút (Wazuh tự đếm,
+       không cần behavior module). Dùng cho cả Before lẫn After. -->
+  <rule id="100202" level="8" frequency="10" timeframe="120">
+    <if_matched_sid>100200</if_matched_sid>
+    <same_source_ip />
+    <description>Mini shop: brute force — 10+ login thất bại trong 2 phút từ $(srcip)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>minishop_auth,brute_force,</group>
+  </rule>
+
+  <!-- Tài khoản bị khóa (sau global_login_fail_threshold) -->
+  <rule id="100203" level="10">
+    <if_sid>100120</if_sid>
+    <field name="login_result">^locked$</field>
+    <description>Mini shop: tài khoản bị khóa user=$(username) — quá nhiều lần login sai</description>
+    <group>minishop_auth,account_locked,</group>
+  </rule>
+
+  <!-- ─── KB1: Credential Stuffing (behavior module) ─── -->
+
+  <!-- behavior.py phát hiện credential stuffing: ≥ threshold distinct username từ 1 IP
+       trong window_s giây. Level 10: cảnh báo cao, có thể trigger active response. -->
+  <rule id="100210" level="10">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^stuffing_suspect$</field>
+    <description>KB1 CẢNH BÁO: Credential stuffing — $(count) username khác nhau trong $(window_s)s từ $(srcip) (ngưỡng=$(threshold))</description>
+    <mitre>
+      <id>T1110.004</id>
+    </mitre>
+    <group>minishop_behavior,credential_stuffing,attack,</group>
+  </rule>
+
+  <!-- ─── KB2: BOLA — Broken Object Level Authorization ─── -->
+
+  <!-- behavior.py phát hiện BOLA: user truy cập ≥ threshold đơn hàng của người khác
+       trong window_s giây. owned_count cho biết user chỉ có ít đơn → quét đơn lạ là bất thường. -->
+  <rule id="100220" level="10">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^bola_suspect$</field>
+    <description>KB2 CẢNH BÁO: BOLA — user=$(user_id) truy cập $(count) đơn hàng lạ trong $(window_s)s (ngưỡng=$(threshold), sở hữu=$(owned_count))</description>
+    <mitre>
+      <id>T1530</id>
+    </mitre>
+    <group>minishop_behavior,bola,attack,</group>
+  </rule>
+
+  <!-- ─── KB3: Token Theft — Refresh Token Reuse ─── -->
+
+  <!-- security.py phát hiện refresh token reuse: token đã xoay mà vẫn có người dùng lại
+       → chắc chắn bị đánh cắp. Level 12: nghiêm trọng nhất — bằng chứng xác thực token theft,
+       family đã bị khai tử ngay lập tức. -->
+  <rule id="100230" level="12">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^refresh_reuse$</field>
+    <description>KB3 CẢNH BÁO: Refresh token reuse — family=$(family_id) user=$(user_id), token bị đánh cắp và phát lại</description>
+    <mitre>
+      <id>T1528</id>
+    </mitre>
+    <group>minishop_behavior,token_theft,attack,</group>
+  </rule>
+
+  <!-- ─── NGINX: Rate limiting ─── -->
+
+  <!-- Nginx rate limit rejected (429): request bị chặn bởi limit_req. Tín hiệu hammering —
+       kẻ tấn công gửi request nhanh hơn rate limit cho phép.
+       "status" là static field trong Wazuh → dùng regex match trên raw log. -->
+  <rule id="100240" level="7">
+    <if_sid>100140</if_sid>
+    <regex>"status":\s*429</regex>
+    <description>Mini shop nginx: rate limit — $(method) $(path) bị chặn 429 từ $(srcip)</description>
+    <group>minishop_nginx,rate_limit,</group>
+  </rule>
+
+  <!-- Nhiều request bị rate limit từ 1 IP → tấn công DoS / hammering -->
+  <rule id="100241" level="10" frequency="5" timeframe="60">
+    <if_matched_sid>100240</if_matched_sid>
+    <same_source_ip />
+    <description>Mini shop nginx: hammering — 5+ request bị rate limit trong 1 phút từ $(srcip)</description>
+    <mitre>
+      <id>T1498</id>
+    </mitre>
+    <group>minishop_nginx,rate_limit,hammering,attack,</group>
+  </rule>
+
+  <!-- ─── REQUEST: HTTP errors bất thường ─── -->
+
+  <!-- Nhiều request 404 từ 1 IP → quét endpoint (reconnaissance).
+       "status" là static field → dùng regex match trên raw log. -->
+  <rule id="100250" level="3">
+    <if_sid>100110</if_sid>
+    <regex>"status":\s*404</regex>
+    <description>Mini shop request: 404 $(method) $(path) từ $(srcip)</description>
+    <group>minishop_request,not_found,</group>
+  </rule>
+
+  <rule id="100251" level="8" frequency="20" timeframe="120">
+    <if_matched_sid>100250</if_matched_sid>
+    <same_source_ip />
+    <description>Mini shop: endpoint scanning — 20+ request 404 trong 2 phút từ $(srcip)</description>
+    <mitre>
+      <id>T1595</id>
+    </mitre>
+    <group>minishop_request,scanning,attack,</group>
   </rule>
 
 </group>

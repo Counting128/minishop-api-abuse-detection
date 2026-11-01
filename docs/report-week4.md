@@ -45,6 +45,13 @@ Thiện đã có 3 script tấn công trên Kali (`~/attacks`) và luật Wazuh 
 - [ ] **10. (Làm đầu tiên) Đưa vào repo:** `kb1_stuffing.py`, `kb2_bola.py`, `kb3b_refresh_reuse.py` →
   `attacks/`; luật 100200–100251 → `deploy/wazuh/minishop_rules.xml`. Sửa dòng in "TTL 7 ngày" trong
   `kb3b_refresh_reuse.py` (thực tế `REFRESH_TOKEN_TTL_S=86400` = 1 ngày).
+  - [x] Luật: đã gộp vào `deploy/wazuh/minishop_rules.xml` (2026-11-01, nguyên văn từ server, 11 luật tuần 3:
+    100200–100203, 100210, 100220, 100230, 100240–100241, 100250–100251). Báo cáo tuần 3 mô tả sai ID/level
+    (ghi 100211, 100250=hammering…) — đã sửa mục IV.1 trong bản Word.
+  - [ ] Script: chờ scp từ Kali sang Web Server rồi commit.
+  - Lưu ý luật: comment của 100203 ghi "khóa sau global_login_fail_threshold" — sai, app **không tự khóa**;
+    tài khoản chỉ bị khóa qua `/internal/lock` (active response). Mô tả 100210 luôn ghi "username khác nhau"
+    kể cả tín hiệu tổng (điểm 3).
 
 **Thứ tự đề xuất:** 10 → 3 → 8 → 7 → 4 + 5 + 6 → 9.
 
