@@ -207,8 +207,10 @@ chép ngược vào repo.
 - Agent Web Server (`/var/ossec/etc/ossec.conf`): `<localfile>` với `log_format json`, `location /var/log/minishop/*.json`
   (đọc cả `app.json` + `nginx.json`).
 - Decoder: `deploy/wazuh/minishop_decoder.xml` → dán vào `/var/ossec/etc/decoders/local_decoder.xml` (sao lưu trước).
-- Rule nền: `deploy/wazuh/minishop_rules.xml` → dán khối `<group>` vào `/var/ossec/etc/rules/local_rules.xml`
-  (ID 100100–100199). Kiểm ở Phase 3 của `wazuh-logtest`: `id: '100110'` (request), `100120` (auth),
+- Rule: `deploy/wazuh/minishop_rules.xml` → **file riêng** `/var/ossec/etc/rules/minishop_rules.xml` (từ 2026-11-03;
+  Wazuh tự đọc mọi `.xml` trong `etc/rules/`). Trước đó khối `<group name="minishop,">` được dán vào
+  `local_rules.xml` — lần chuyển đầu phải xóa khối đó khỏi `local_rules.xml`, nếu không sẽ trùng ID. Cập nhật về sau
+  chỉ cần chép đè file (lệnh dưới). Rule nền ID 100100–100199. Kiểm ở Phase 3 của `wazuh-logtest`: `id: '100110'` (request), `100120` (auth),
   `100130` (behavior), `100140` (nginx), `100150` (audit, thêm tuần 4). Rule tương quan tuần 3–4 (100200–100299)
   nằm cùng file; KB4: `100260` (đổi role qua admin, level 5) và `100261` (leo quyền qua route khác, level 12).
 
@@ -217,6 +219,16 @@ sudo cp /var/ossec/etc/decoders/local_decoder.xml /var/ossec/etc/decoders/local_
 sudo nano /var/ossec/etc/decoders/local_decoder.xml       # dán 2 khối <decoder name="minishop">
 sudo /var/ossec/bin/wazuh-logtest                          # dán 1 dòng app.json + 1 dòng nginx.json
 sudo systemctl restart wazuh-manager                       # CHỈ khi logtest Phase 2 có đủ field + srcip
+```
+
+```bash
+# Cập nhật rule (Web Server: git pull rồi scp deploy/wazuh/minishop_rules.xml sang /tmp/ của Wazuh Server)
+cd /var/ossec/etc/rules
+sudo cp minishop_rules.xml minishop_rules.xml.bak-$(date +%F)
+sudo cp /tmp/minishop_rules.xml minishop_rules.xml
+sudo chown wazuh:wazuh minishop_rules.xml && sudo chmod 660 minishop_rules.xml
+sudo /var/ossec/bin/wazuh-logtest     # mở PHIÊN MỚI: mỗi phiên chỉ nạp rule lúc khởi động
+sudo systemctl restart wazuh-manager
 ```
 
 - Đúng: Phase 2 có `srcip` **và** `log_type`, `user_id`, `status`, `route`...; trên Discover (`wazuh-archives-*`)

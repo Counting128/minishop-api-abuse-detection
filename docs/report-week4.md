@@ -74,7 +74,7 @@ phần thêm theo góp ý GVHD (§16, `docs/authz.md` §16.6). Báo cáo cuối 
   - [ ] Chạy lab: Before (`PROPERTY_AUTHZ=off` → 200, lên admin) và After (`PROPERTY_AUTHZ=on` → 422). Chạy
     với `DPOP=off` (control KB4 là PROPERTY_AUTHZ, độc lập DPoP). Chụp hình.
   - [ ] KB3a đã có `attacks/kb3a_collector.py` nhưng cũng chưa chạy trên lab.
-- [ ] **12. Wazuh không thấy được KB4.** Luật cha 100100 chỉ nhận `log_type` `request|auth|behavior|nginx`,
+- [x] **12. Wazuh không thấy được KB4.** Luật cha 100100 chỉ nhận `log_type` `request|auth|behavior|nginx`,
   **thiếu `audit`**, nên log `role_change` (KB4) bị bỏ qua hoàn toàn; 11 luật tuần 3 cũng không có luật nào cho
   `role_change`. Cần: thêm `audit` vào regex của 100100 + luật mức cao cho `role_change` đi qua route khác
   `PATCH /api/admin/users/{id}/role` (`docs/authz.md` §16.6, line "rule Wazuh mức cao"). Phát hiện này không
@@ -86,14 +86,18 @@ phần thêm theo góp ý GVHD (§16, `docs/authz.md` §16.6). Báo cáo cuối 
     **`100261`** (level 12, MITRE T1098) `role_change` qua route khác = leo quyền, không ngưỡng. Sửa luôn comment
     100203 (app không tự khóa). `route` là **mẫu** route (`{id}` nguyên văn) nên regex escape `\{id\}`.
     Test offline `backend/tests/test_wazuh_rules.py` (4 test: regex khớp route thật lấy từ OpenAPI của app).
-  - [ ] Thiện cài lên Wazuh Server: dán lại khối `<group>` vào `local_rules.xml`, kiểm `wazuh-logtest` với 2
-    dòng dưới (Phase 3 phải ra `100261` rồi `100260`), sau đó `systemctl restart wazuh-manager`. Chưa kiểm được
-    `negate="yes"` trên `<field>` ở 4.14.8 bằng logtest thật; nếu báo lỗi thì thay bằng cặp rule (100260 bắt route
-    admin ở level 5, 100261 bắt mọi `role_change` ở level 12, đặt 100260 làm con của 100261).
-    ```
+  - [x] Cài lên Wazuh Server (2026-11-03, Bảo): luật chuyển thành file riêng `/var/ossec/etc/rules/minishop_rules.xml`,
+    đã xóa khối minishop cũ khỏi `local_rules.xml` (`docs/lab-setup.md` §9). `wazuh-logtest` (server báo **v4.14.9**)
+    với 2 dòng dưới + 1 dòng `login_fail_global`: ra đúng **100261** (level 12, T1098), **100260** (level 5),
+    **100211** (level 8) → `negate="yes"` trên `<field>` chạy được. Đã `systemctl restart wazuh-manager`.
+
+    ```json
     {"timestamp":"2026-11-03T08:00:00.000000Z","log_type":"audit","request_id":"t1","src_ip":"192.168.50.20","event_type":"role_change","actor_user_id":7,"target_user_id":7,"old_role":"customer","new_role":"admin","route":"/api/me"}
     {"timestamp":"2026-11-03T08:00:01.000000Z","log_type":"audit","request_id":"t2","src_ip":"192.168.50.20","event_type":"role_change","actor_user_id":1,"target_user_id":7,"old_role":"customer","new_role":"staff","route":"/api/admin/users/{id}/role"}
     ```
+
+  - [ ] Còn treo: chạy KB4 thật từ Kali (Before → cảnh báo 100261; admin hạ role `trang` → 100260; After → 422,
+    không có 100261), chụp hình (gộp điểm 11); KB1 thật kiểm 100210 chỉ còn tín hiệu distinct username.
   - [ ] Active response cho 100261 (thu hồi phiên của `target_user_id` qua `/internal/revoke`/`lock`): chưa làm,
     gộp vào điểm 8 cùng Thiện. Khi chạy KB4 Before trên lab, chụp cảnh báo 100261.
 
