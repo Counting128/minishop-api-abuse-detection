@@ -1,14 +1,16 @@
 """Module phân tích hành vi — phát hiện bất thường theo cửa sổ trượt (CLAUDE.md §9).
 
-Hai loại sự kiện, chỉ ghi khi BEHAVIOR_MODULE=on (caller kiểm tra cờ):
+Ba loại sự kiện, chỉ ghi khi BEHAVIOR_MODULE=on (caller kiểm tra cờ):
 
 KB1  credential stuffing  — stuffing_suspect
     Cùng IP gửi login sai với NHIỀU username khác nhau trong cửa sổ.
     Redis sorted set member = username, score = epoch  →  ZCARD = distinct count.
     Ngưỡng: kb1_failed_usernames_threshold / kb1_window_s.
 
-    Thêm global_login_fail: cùng IP gửi login sai TỔNG quá nhiều (đếm mọi lần, không
-    distinct).  Cũng ghi stuffing_suspect nhưng dùng cặp ngưỡng riêng.
+KB1  tín hiệu phụ  — login_fail_global (chốt điểm 3, tuần 4)
+    TỔNG số login sai TOÀN HỆ THỐNG (mọi IP, mọi username) trong cửa sổ — bắt kiểu rải IP mà
+    bộ đếm theo IP ở trên bỏ sót. Chỉ để cảnh báo: không có IP cụ thể nên không dùng chặn IP.
+    Ngưỡng: global_login_fail_threshold / global_login_fail_window_s.
 
 KB2  BOLA scanning  — bola_suspect
     Cùng user truy cập nhiều đơn hàng KHÔNG phải của mình trong cửa sổ (§15.9: gộp /{id} và
@@ -53,13 +55,16 @@ def _key_kb1(src_ip: str) -> str:
     return f"behavior:kb1:{src_ip}"
 
 
-def _key_global_login(src_ip: str) -> str:
-    """Sorted set {request_id: epoch}. Đếm tổng login sai từ IP."""
-    return f"behavior:global_login:{src_ip}"
+# Sorted set {request_id: epoch}. Đếm tổng login sai toàn hệ thống (một khóa duy nhất, không theo IP).
+_KEY_GLOBAL_LOGIN = "behavior:global_login"
 
 
 def _key_kb2(user_id: int) -> str:
-    """Sorted set {order_id: epoch}. Đếm đơn hàng lạ user truy cập."""
+    """Sorted set {order_id: epoch}. Đếm đơn hàng lạ user truy cập.
+
+    Khóa theo user_id, không theo token_id (chốt điểm 3, tuần 4): với TOKEN_ROTATION mỗi lần refresh/login
+    sinh jti mới, khóa theo token thì kẻ dò chỉ cần refresh là bộ đếm về 0. Log vẫn ghi token_id.
+    """
     return f"behavior:kb2:{user_id}"
 
 
@@ -103,10 +108,9 @@ def record_login_failure(
 ) -> None:
     """Ghi nhận một lần login sai. Kiểm tra CẢ HAI ngưỡng KB1:
 
-    1) Distinct username threshold  (credential stuffing chính thống: bot thử
-       nhiều tài khoản khác nhau từ cùng IP).
-    2) Global login fail threshold  (cùng IP fail quá nhiều dù chỉ vài username;
-       phòng trường hợp bot dùng 1-2 username nhưng thử rất nhiều mật khẩu).
+    1) stuffing_suspect: ≥ ngưỡng username khác nhau login sai từ cùng IP.
+    2) login_fail_global: ≥ ngưỡng lần login sai trên toàn hệ thống (mọi IP cộng lại) — vẫn thấy
+       khi kẻ tấn công rải IP để mỗi IP ở dưới ngưỡng (1).
 
     Gọi SAU khi đã xác nhận login sai (wrong_password hoặc unknown_user).
     KHÔNG gọi cho login_result = "locked" (user bị khóa không phải lỗi đoán mật khẩu).
@@ -139,17 +143,18 @@ def _record_login_failure(r: redis.Redis, *, src_ip: str, username: str, request
             threshold=settings.kb1_failed_usernames_threshold,
         )
 
-    # --- 2. Tổng login fail từ cùng IP ---
-    key_g = _key_global_login(src_ip)
+    # --- 2. Tổng login fail toàn hệ thống ---
+    key_g = _KEY_GLOBAL_LOGIN
     window_g = settings.global_login_fail_window_s
     # member = request_id (uuid4, unique per request): mỗi lần fail đếm 1
     total_count = _count(r, key_g, request_id, now, window_g)
 
     if total_count >= settings.global_login_fail_threshold and _first_in_window(r, key_g, window_g):
+        # src_ip = IP của lần login sai làm vượt ngưỡng, KHÔNG phải khóa đếm (đừng chặn IP theo nó).
         logging_json.log_behavior(
             request_id=request_id,
             src_ip=src_ip,
-            event_type="stuffing_suspect",
+            event_type="login_fail_global",
             user_id=None,
             token_id=None,
             count=total_count,

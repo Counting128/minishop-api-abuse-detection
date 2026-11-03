@@ -96,30 +96,46 @@ def test_kb1_distinct_usernames_emits_once_per_window(api_client, env, log_file)
     assert event["user_id"] is None and event["token_id"] is None
 
 
-def test_kb1_total_failures_from_one_ip(api_client, env, log_file):
+def test_global_signal_is_separate_event(api_client, env, log_file):
     env(BEHAVIOR_MODULE="on", GLOBAL_LOGIN_FAIL_THRESHOLD="3")
 
     # Một username, nhiều mật khẩu: không vượt ngưỡng distinct, chỉ vượt ngưỡng tổng.
     for _ in range(6):
         assert login_fail(api_client, "alice") == 401
 
-    [event] = behavior_lines(log_file, "stuffing_suspect")
+    assert behavior_lines(log_file, "stuffing_suspect") == []
+    [event] = behavior_lines(log_file, "login_fail_global")
     assert event["count"] == 3
     assert event["window_s"] == 60
     assert event["threshold"] == 3
+    assert event["user_id"] is None and event["token_id"] is None
+
+
+def test_global_signal_counts_across_ips(fake_redis, env, log_file):
+    # Rải IP: mỗi IP chỉ 2 username (dưới ngưỡng distinct 5) nhưng tổng toàn hệ thống vượt ngưỡng.
+    env(BEHAVIOR_MODULE="on", GLOBAL_LOGIN_FAIL_THRESHOLD="6")
+    for ip in range(4):
+        for u in range(2):
+            behavior.record_login_failure(
+                fake_redis, src_ip=f"10.0.1.{ip}", username=f"u{ip}-{u}", request_id=f"r{ip}-{u}"
+            )
+
+    assert behavior_lines(log_file, "stuffing_suspect") == []
+    [event] = behavior_lines(log_file, "login_fail_global")
+    assert event["count"] == 6
 
 
 def test_both_kb1_signals_emit_separately(api_client, env, log_file):
-    # Hai tín hiệu KB1 (distinct username, tổng login sai) dùng chung cơ chế chống lặp nhưng khóa riêng
-    # → cùng vượt ngưỡng thì ra 2 dòng, không đè nhau.
+    # Hai tín hiệu KB1 dùng chung cơ chế chống lặp nhưng khóa và event_type riêng → cùng vượt ngưỡng
+    # thì mỗi loại ra 1 dòng, không đè nhau.
     env(BEHAVIOR_MODULE="on", GLOBAL_LOGIN_FAIL_THRESHOLD="5")
 
     for i in range(5):
         assert login_fail(api_client, f"khong-ton-tai-{i}") == 401
 
-    events = behavior_lines(log_file, "stuffing_suspect")
-    assert {e["window_s"] for e in events} == {600, 60}  # distinct (600s) + tổng (60s)
-    assert len(events) == 2
+    [stuffing] = behavior_lines(log_file, "stuffing_suspect")
+    [global_] = behavior_lines(log_file, "login_fail_global")
+    assert (stuffing["window_s"], global_["window_s"]) == (600, 60)
 
 
 def test_emits_again_after_window_expires(fake_redis, env, log_file):
@@ -148,6 +164,7 @@ def test_flag_off_counts_nothing(api_client, seeded, fake_redis, log_file):
 
     assert behavior_lines(log_file, "bola_suspect") == []
     assert behavior_lines(log_file, "stuffing_suspect") == []
+    assert behavior_lines(log_file, "login_fail_global") == []
     assert list(fake_redis.scan_iter("behavior:*")) == []
 
 

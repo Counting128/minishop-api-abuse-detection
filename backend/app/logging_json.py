@@ -22,7 +22,7 @@ LOG_FILENAME = "app.json"
 
 AUTH_ACTIONS = frozenset({"login", "refresh", "logout", "register"})
 LOGIN_RESULTS = frozenset({"success", "wrong_password", "unknown_user", "locked"})
-BEHAVIOR_EVENTS = frozenset({"stuffing_suspect", "bola_suspect", "refresh_reuse"})
+BEHAVIOR_EVENTS = frozenset({"stuffing_suspect", "login_fail_global", "bola_suspect", "refresh_reuse"})
 AUDIT_EVENTS = frozenset({"role_change"})
 
 # Cắt các trường do client điều khiển: chặn làm ngập log và giữ mỗi dòng < 4096 byte.

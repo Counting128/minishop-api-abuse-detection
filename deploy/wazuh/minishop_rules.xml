@@ -10,6 +10,7 @@
   alert), không tương quan, không active response (profile Before tắt luật tùy chỉnh + AR, CLAUDE.md §4).
   Tuần 3 (Thiện): rule tương quan KB1–KB3 + Nginx/request, bám if_sid các rule nền. Bản này lấy nguyên văn
   từ local_rules.xml trên Wazuh Server ngày 2026-11-01 (bỏ rule mẫu 100001 sshd có sẵn của Wazuh).
+  Tuần 4 (điểm 12): 100100 nhận thêm log_type=audit; rule nền 100150 (audit) + KB4 100260/100261 (role_change).
   Lưu ý: rule request/nginx sinh alert cho MỌI request; nếu chạy Locust làm ngập wazuh-alerts-* thì hạ
   100110/100140 xuống level 2 (vẫn giữ rule để rule con tuần 3 bám vào).
 -->
@@ -18,7 +19,7 @@
   <!-- Cha: mọi dòng log JSON của mini shop. Level 0 = không tự ra alert, chỉ để rule con bám. -->
   <rule id="100100" level="0">
     <decoded_as>json</decoded_as>
-    <field name="log_type" type="pcre2">^(request|auth|behavior|nginx)$</field>
+    <field name="log_type" type="pcre2">^(request|auth|behavior|audit|nginx)$</field>
     <description>Mini shop: log JSON</description>
   </rule>
 
@@ -39,7 +40,7 @@
     <group>minishop_auth,</group>
   </rule>
 
-  <!-- app.json, log_type=behavior: stuffing_suspect / bola_suspect / refresh_reuse (module hành vi + rotation).
+  <!-- app.json, log_type=behavior: stuffing_suspect / login_fail_global / bola_suspect / refresh_reuse (module hành vi + rotation).
        Log behavior có cả "timestamp" lẫn "event_type" nên rule Suricata gốc 86600 (level 0, kiểm 2 field đó)
        bắt TRƯỚC 100100 -> phải nhận thêm cha 86600, nếu không log behavior không bao giờ ra alert.
        Không sửa rule gốc (bị ghi đè khi nâng cấp Wazuh). Đã kiểm wazuh-logtest 2026-10-21.
@@ -58,6 +59,17 @@
     <field name="log_type">^nginx$</field>
     <description>Mini shop nginx: $(method) $(path) -> $(status)</description>
     <group>minishop_nginx,</group>
+  </rule>
+
+  <!-- app.json, log_type=audit: thay đổi quyền (hiện chỉ event_type=role_change, docs/log-format.md §16.6).
+       Ghi ở MỌI trạng thái cờ. Giống log behavior, dòng audit có cả "timestamp" lẫn "event_type" nên rule
+       Suricata gốc 86600 bắt trước 100100 -> nhận thêm cha 86600 (xem 100130).
+       Thêm tuần 4 (điểm 12): trước đó 100100 thiếu "audit" nên log role_change bị bỏ qua hoàn toàn. -->
+  <rule id="100150" level="3">
+    <if_sid>100100, 86600</if_sid>
+    <field name="log_type">^audit$</field>
+    <description>Mini shop audit: $(event_type) actor=$(actor_user_id) target=$(target_user_id) $(old_role)->$(new_role)</description>
+    <group>minishop_audit,</group>
   </rule>
 
   <!-- ═══════════════════════════════════════════════════════════════════════
@@ -96,7 +108,8 @@
     <group>minishop_auth,brute_force,</group>
   </rule>
 
-  <!-- Tài khoản bị khóa (sau global_login_fail_threshold) -->
+  <!-- Tài khoản bị khóa. App KHÔNG tự khóa theo số lần sai: tài khoản chỉ bị khóa qua /internal/lock
+       (active response); login vào tài khoản đã khóa ghi login_result=locked. -->
   <rule id="100203" level="10">
     <if_sid>100120</if_sid>
     <field name="login_result">^locked$</field>
@@ -107,7 +120,8 @@
   <!-- ─── KB1: Credential Stuffing (behavior module) ─── -->
 
   <!-- behavior.py phát hiện credential stuffing: ≥ threshold distinct username từ 1 IP
-       trong window_s giây. Level 10: cảnh báo cao, có thể trigger active response. -->
+       trong window_s giây. Level 10: cảnh báo cao, có thể trigger active response (chặn IP).
+       Từ tuần 4 event này CHỈ còn tín hiệu distinct username; tín hiệu tổng tách ra 100211. -->
   <rule id="100210" level="10">
     <if_sid>100130</if_sid>
     <field name="event_type">^stuffing_suspect$</field>
@@ -116,6 +130,18 @@
       <id>T1110.004</id>
     </mitre>
     <group>minishop_behavior,credential_stuffing,attack,</group>
+  </rule>
+
+  <!-- Tín hiệu phụ KB1 (tuần 4, điểm 3): tổng login sai TOÀN HỆ THỐNG vượt ngưỡng — bắt kiểu rải IP.
+       KHÔNG gắn active response: không có IP cụ thể; srcip chỉ là IP của lần login làm vượt ngưỡng. -->
+  <rule id="100211" level="8">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^login_fail_global$</field>
+    <description>KB1 CẢNH BÁO: $(count) lần login sai trên toàn hệ thống trong $(window_s)s (ngưỡng=$(threshold)) — nghi rải IP</description>
+    <mitre>
+      <id>T1110.004</id>
+    </mitre>
+    <group>minishop_behavior,credential_stuffing,login_fail_global,</group>
   </rule>
 
   <!-- ─── KB2: BOLA — Broken Object Level Authorization ─── -->
@@ -189,6 +215,32 @@
       <id>T1595</id>
     </mitre>
     <group>minishop_request,scanning,attack,</group>
+  </rule>
+
+  <!-- ─── KB4: Mass assignment → leo quyền (audit role_change, thêm tuần 4) ─── -->
+
+  <!-- Đổi role qua đường hợp lệ DUY NHẤT (admin, PATCH /api/admin/users/{id}/role): ghi vết, level thấp.
+       route là MẪU route của FastAPI (chứa "{id}" nguyên văn), không phải path thật. -->
+  <rule id="100260" level="5">
+    <if_sid>100150</if_sid>
+    <field name="event_type">^role_change$</field>
+    <field name="route" type="pcre2">^/api/admin/users/\{id\}/role$</field>
+    <description>Mini shop: admin=$(actor_user_id) đổi role user=$(target_user_id) $(old_role)->$(new_role)</description>
+    <group>minishop_audit,role_change,</group>
+  </rule>
+
+  <!-- role_change qua BẤT KỲ route nào khác = leo quyền chắc chắn (mass assignment PATCH /api/me khi
+       PROPERTY_AUTHZ=off). Không đếm, không ngưỡng: 1 sự kiện là đủ -> không lách được bằng pacing/rải IP
+       (khác KB1/KB2). Ở After (PROPERTY_AUTHZ=on) request bị 422, role không đổi nên không có dòng audit. -->
+  <rule id="100261" level="12">
+    <if_sid>100150</if_sid>
+    <field name="event_type">^role_change$</field>
+    <field name="route" type="pcre2" negate="yes">^/api/admin/users/\{id\}/role$</field>
+    <description>KB4 CẢNH BÁO: Leo quyền — user=$(target_user_id) tự đổi role $(old_role)->$(new_role) qua $(route) từ $(srcip)</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+    <group>minishop_audit,privilege_escalation,mass_assignment,attack,</group>
   </rule>
 
 </group>

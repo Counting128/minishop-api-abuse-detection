@@ -50,8 +50,10 @@ Với `login`, mọi kết quả lỗi đều trả về cùng một response 40
 
 Các trường: `event_type`, `user_id`, `token_id`, `count`, `window_s`, `threshold`, cộng thêm trường riêng theo loại:
 
-- `stuffing_suspect`: khóa theo `src_ip`.
-- `bola_suspect`: khóa theo `token_id`, thêm `owned_count`.
+- `stuffing_suspect`: khóa theo `src_ip` (số username khác nhau login sai).
+- `login_fail_global`: tổng login sai **toàn hệ thống**, không khóa theo IP; `user_id`/`token_id` = `null`, `src_ip` là IP
+  của lần login làm vượt ngưỡng (không dùng để chặn IP). Chốt 2026-11-03.
+- `bola_suspect`: khóa theo `user_id` (vẫn ghi `token_id` của request), thêm `owned_count`.
 - `refresh_reuse`: thêm `family_id`. Ghi bởi rotation (không phụ thuộc `BEHAVIOR_MODULE`), cố định `count=1`,
   `window_s=0`, `threshold=1`, `token_id=null`; mỗi vụ tái sử dụng đúng một dòng (docs/token-design.md §3).
 

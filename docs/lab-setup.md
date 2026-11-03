@@ -209,7 +209,8 @@ chép ngược vào repo.
 - Decoder: `deploy/wazuh/minishop_decoder.xml` → dán vào `/var/ossec/etc/decoders/local_decoder.xml` (sao lưu trước).
 - Rule nền: `deploy/wazuh/minishop_rules.xml` → dán khối `<group>` vào `/var/ossec/etc/rules/local_rules.xml`
   (ID 100100–100199). Kiểm ở Phase 3 của `wazuh-logtest`: `id: '100110'` (request), `100120` (auth),
-  `100130` (behavior), `100140` (nginx).
+  `100130` (behavior), `100140` (nginx), `100150` (audit, thêm tuần 4). Rule tương quan tuần 3–4 (100200–100299)
+  nằm cùng file; KB4: `100260` (đổi role qua admin, level 5) và `100261` (leo quyền qua route khác, level 12).
 
 ```bash
 sudo cp /var/ossec/etc/decoders/local_decoder.xml /var/ossec/etc/decoders/local_decoder.xml.bak-$(date +%F)

@@ -24,10 +24,15 @@ Thiện đã có 3 script tấn công trên Kali (`~/attacks`) và luật Wazuh 
   `bola_suspect` (`count:5`), luật 100220 `firedtimes:1`.
 - [x] **2. Log behavior lặp** (935 cảnh báo/1 lần KB1) — phát tối đa 1 lần mỗi cửa sổ cho mỗi khóa. Lab:
   KB1 ra đúng 2 dòng (`600s/5` và `60s/50`), KB2 ra 1 dòng.
-- [ ] **3. Chốt với Thiện (chưa tự đổi):** (a) tách tín hiệu phụ "tổng login sai" khỏi `stuffing_suspect`
+- [x] **3. Chốt với Thiện:** (a) tách tín hiệu phụ "tổng login sai" khỏi `stuffing_suspect`
   thành event riêng (sửa cả `log-format.md` + luật 100210, mô tả luật đang ghi nhầm "461 username");
   (b) KB2 khóa theo `user_id` (code) hay `token_id` (spec) — đề xuất giữ `user_id`, sửa docs.
   Ghi chú lệch spec đang nằm ở đầu `docs/behavior-module.md`.
+  - [x] **Chốt 2026-11-03:** (a) event mới `login_fail_global`, đếm **toàn hệ thống** (đúng spec, bắt kiểu rải IP
+    phục vụ điểm 6), chỉ cảnh báo — luật **`100211`** level 8, không active response; `stuffing_suspect`/100210 nay
+    chỉ còn tín hiệu distinct username. (b) KB2 giữ `user_id` (khóa theo token thì refresh là reset bộ đếm), sửa
+    docs. Sửa `behavior.py`, `logging_json.py`, `behavior-module.md`, `log-format.md`, `scenarios.md`; test mới
+    `test_global_signal_counts_across_ips`. **Lab:** build lại `api` + cài lại luật (cùng đợt với điểm 12).
 - [ ] **4. Tách 3 trạng thái khi kiểm thử:** Before (tắt hết, kể cả module + luật tùy chỉnh) / chỉ bật phát
   hiện / After. Tuần 3 chạy Before nhưng bật `BEHAVIOR_MODULE`.
 - [ ] **5. Hiệu chỉnh ngưỡng bằng Locust khi `BEHAVIOR_MODULE=on`:** đo báo động nhầm; thêm traffic hợp lệ có
@@ -75,6 +80,22 @@ phần thêm theo góp ý GVHD (§16, `docs/authz.md` §16.6). Báo cáo cuối 
   `PATCH /api/admin/users/{id}/role` (`docs/authz.md` §16.6, line "rule Wazuh mức cao"). Phát hiện này không
   dựa vào ngưỡng nên không lách được bằng pacing — điểm mạnh nên trình bày. Kiểm bằng `wazuh-logtest` với một
   dòng audit thật trước khi restart manager; sửa cả `deploy/wazuh/minishop_rules.xml`.
+  - [x] Repo (2026-11-03): `100100` thêm `audit`; rule nền **`100150`** (`log_type=audit`, level 3, cha
+    `100100, 86600` vì dòng audit có `timestamp` + `event_type` → rule Suricata 86600 bắt trước, giống
+    `100130`); **`100260`** (level 5) `role_change` qua `/api/admin/users/{id}/role` = ghi vết hợp lệ;
+    **`100261`** (level 12, MITRE T1098) `role_change` qua route khác = leo quyền, không ngưỡng. Sửa luôn comment
+    100203 (app không tự khóa). `route` là **mẫu** route (`{id}` nguyên văn) nên regex escape `\{id\}`.
+    Test offline `backend/tests/test_wazuh_rules.py` (4 test: regex khớp route thật lấy từ OpenAPI của app).
+  - [ ] Thiện cài lên Wazuh Server: dán lại khối `<group>` vào `local_rules.xml`, kiểm `wazuh-logtest` với 2
+    dòng dưới (Phase 3 phải ra `100261` rồi `100260`), sau đó `systemctl restart wazuh-manager`. Chưa kiểm được
+    `negate="yes"` trên `<field>` ở 4.14.8 bằng logtest thật; nếu báo lỗi thì thay bằng cặp rule (100260 bắt route
+    admin ở level 5, 100261 bắt mọi `role_change` ở level 12, đặt 100260 làm con của 100261).
+    ```
+    {"timestamp":"2026-11-03T08:00:00.000000Z","log_type":"audit","request_id":"t1","src_ip":"192.168.50.20","event_type":"role_change","actor_user_id":7,"target_user_id":7,"old_role":"customer","new_role":"admin","route":"/api/me"}
+    {"timestamp":"2026-11-03T08:00:01.000000Z","log_type":"audit","request_id":"t2","src_ip":"192.168.50.20","event_type":"role_change","actor_user_id":1,"target_user_id":7,"old_role":"customer","new_role":"staff","route":"/api/admin/users/{id}/role"}
+    ```
+  - [ ] Active response cho 100261 (thu hồi phiên của `target_user_id` qua `/internal/revoke`/`lock`): chưa làm,
+    gộp vào điểm 8 cùng Thiện. Khi chạy KB4 Before trên lab, chụp cảnh báo 100261.
 
 **Thứ tự đề xuất:** 10 → 3 → 8 → 7 + 11 + 12 → 4 + 5 + 6 → 9.
 
