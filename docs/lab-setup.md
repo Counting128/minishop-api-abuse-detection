@@ -264,5 +264,18 @@ tail -n +$((N+1)) /var/log/minishop/nginx.json | grep '"limit_req":"[A-Z]' | gre
 
 - Lệnh cuối chỉ đếm request API (`limit_req` khác rỗng). Đạt: **chỉ có 200/204**, không `429`, không `5xx`.
 - Đo 3 mức `-u 20`, `-u 50`, `-u 100`; ghi kết quả (req/s trung bình Locust in cuối + bảng status) vào report tuần.
+- **DPoP:** locustfile tự ký proof (mỗi user ảo một khóa, `common/dpop.py`) và dùng scheme theo `token_type`
+  server trả, nên chạy được ở cả Before lẫn After. `--host` phải **trùng `PUBLIC_BASE_URL`** của server (htu).
+- **Hiệu chỉnh ngưỡng module hành vi** (`BEHAVIOR_MODULE=on`, điểm 5 tuần 4): thêm `--typo-rate <0..1>` (xác suất
+  một lần đăng nhập gõ sai mật khẩu 1 lần trước) và `--relogin-weight <w>` (đăng xuất/đăng nhập lại rải suốt lượt
+  chạy). Sau mỗi lượt đếm sự kiện phát sinh sau mốc — mọi sự kiện ở đây đều là **báo động nhầm**:
+
+  ```bash
+  M=$(wc -l < /var/log/minishop/app.json)      # trước khi chạy
+  locust -f locustfile.py --host https://192.168.50.30 --headless -u 50 -r 5 -t 5m --typo-rate 0.1 --relogin-weight 1
+  tail -n +$((M+1)) /var/log/minishop/app.json | grep '"log_type":"behavior"' | grep -o '"event_type":"[a-z_]*"' | sort | uniq -c
+  ```
+
+  Giữa hai lượt phải chờ hết cửa sổ (600 s) hoặc xóa bộ đếm: `docker compose ... exec redis redis-cli --scan --pattern 'behavior:*' | xargs -r docker compose ... exec -T redis redis-cli DEL`.
 - Ràng buộc KB1: mỗi IP tấn công ~25 request, thấp hơn `burst=100` → không bị baseline chặn miễn là không hạ
   `burst` dưới ~25. Chỉ đổi `rate`/`burst` (`deploy/nginx/templates/default.conf.template`) nếu mức tải thường bị 429.
