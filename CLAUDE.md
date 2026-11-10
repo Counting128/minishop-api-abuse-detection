@@ -160,7 +160,8 @@ mọi đường dẫn khác là frontend React tĩnh (SPA fallback `index.html`,
 | Báo cáo tuần 2: kế hoạch, trạng thái & số liệu chốt | `docs/report-week2.md` |
 | Báo cáo tuần 3: phần web xong + E2E Before→After | `docs/report-week3.md` |
 | Báo cáo tuần 4: 10 điểm tồn từ tuần 3, trạng thái lab khi dừng (bắt đầu 2026-11-02) | `docs/report-week4.md` |
-| Báo cáo tuần 5: kế hoạch + tiêu chí, ma trận kịch bản × 3 trạng thái, hiệu chỉnh ngưỡng, lách ngưỡng (bắt đầu 2026-11-09) | `docs/report-week5.md` |
+| Báo cáo tuần 5: công cụ đo, ma trận kịch bản × trạng thái trên lab (Before / chỉ phát hiện / KB3b trung gian / After), E2E lab (bắt đầu 2026-11-09) | `docs/report-week5.md` |
+| Báo cáo tuần 6: hiệu chỉnh ngưỡng, lách ngưỡng, 3 quyết định chốt 2026-11-10, điểm mở, chuẩn bị đo định lượng (bắt đầu 2026-11-16, một phần làm sớm) | `docs/report-week6.md` |
 
 > Các mục §15 (quyết định bổ sung chốt 2026-10-13) đã được **gộp vào đúng doc chủ đề** ở trên; khi mâu thuẫn,
 > quyết định trong doc chủ đề (có đánh số §15.x gốc) là bản sau cùng, thắng mô tả cũ.

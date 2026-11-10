@@ -21,7 +21,7 @@ Cài đặt: `backend/app/behavior.py` (Thiện, tuần 3); sự kiện ghi qua 
 ## 3. Đếm credential stuffing — `stuffing_suspect` (§15.2)
 
 - Chỉ đếm `unknown_user` theo `src_ip` (số username không tồn tại khác nhau); **loại trừ** `wrong_password`, `locked`, `invalid_dpop` và `success`.
-  - **Chốt 2026-11-10 (tuần 5), thay cho "`unknown_user` + `wrong_password`":** đo Locust cho thấy mọi lượt có người gõ sai mật khẩu đều báo nhầm, vì 5 người thật sau cùng một NAT gõ nhầm trong 10 phút là đủ ngưỡng (`docs/report-week5.md` §4.4). Người thật gõ nhầm gần như luôn là `wrong_password`; lượt KB1 có 480/495 lần sai là `unknown_user`.
+  - **Chốt 2026-11-10 (tuần 5), thay cho "`unknown_user` + `wrong_password`":** đo Locust cho thấy mọi lượt có người gõ sai mật khẩu đều báo nhầm, vì 5 người thật sau cùng một NAT gõ nhầm trong 10 phút là đủ ngưỡng (`docs/report-week6.md` §4.2). Người thật gõ nhầm gần như luôn là `wrong_password`; lượt KB1 có 480/495 lần sai là `unknown_user`.
   - **Giới hạn phải nêu trong báo cáo:** kẻ tấn công có sẵn danh sách username thật (password spraying, combo từ chính hệ thống này) không sinh `unknown_user` nên **không** bị tín hiệu này bắt; chỉ còn `login_fail_global` (§3.1) và luật brute force 100202 của Wazuh.
 - Login trả **401 chung chung** cho cả `unknown_user` và `wrong_password` (không lộ tài khoản nào tồn tại), nhưng log `log_type:auth` vẫn ghi `login_result` chính xác để module và Wazuh phân biệt được.
 

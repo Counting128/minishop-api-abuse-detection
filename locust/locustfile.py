@@ -21,6 +21,11 @@ chung một IP (giống văn phòng/ký túc xá sau NAT), nên đây chính là
 login_fail_global:
     --typo-rate 0.1     xác suất mỗi lần đăng nhập gõ sai mật khẩu 1 lần trước khi gõ đúng (mặc định 0 = sạch)
     --relogin-weight 1  trọng số task "đăng xuất rồi đăng nhập lại" (mặc định 0 = chỉ đăng nhập lúc bắt đầu)
+    --username-typo-rate 0.02  xác suất mỗi lần đăng nhập gõ sai USERNAME 1 lần trước (mặc định 0). Từ tuần 5
+                        stuffing_suspect chỉ đếm username KHÔNG TỒN TẠI, nên đây mới là nguồn báo nhầm của nó;
+                        --typo-rate (sai mật khẩu) chỉ còn ảnh hưởng login_fail_global và luật Wazuh 100202.
+                        Mỗi lần gõ sai sinh một biến thể ngẫu nhiên (đảo/thiếu/thừa ký tự) — trường hợp xấu nhất
+                        cho bộ đếm distinct. Phân tích sau lượt chạy: locust/analyze_login_fp.py.
 Các tham số này là ĐẦU VÀO thí nghiệm, không phải số liệu thật về người dùng: quét vài giá trị rồi báo cáo
 ngưỡng chịu được tới đâu, không chọn một giá trị cho vừa kết quả.
 """
@@ -52,8 +57,30 @@ _OTHER_TASK_WEIGHT = 13
 def _add_arguments(parser) -> None:
     parser.add_argument("--typo-rate", type=float, default=0.0,
                         help="xác suất một lần đăng nhập gõ sai mật khẩu 1 lần trước (0..1, mặc định 0)")
+    parser.add_argument("--username-typo-rate", type=float, default=0.0,
+                        help="xác suất một lần đăng nhập gõ sai username 1 lần trước (0..1, mặc định 0)")
     parser.add_argument("--relogin-weight", type=float, default=0.0,
                         help="trọng số task đăng xuất rồi đăng nhập lại (mặc định 0 = tắt)")
+
+
+def _mistype(username: str) -> str:
+    """Một biến thể gõ nhầm của username: đảo hai ký tự kề nhau, thiếu một ký tự, hoặc gõ đúp một ký tự.
+
+    Kết quả luôn khác bản gốc và không rỗng. Có thể tình cờ trùng một username có thật (server sẽ ghi
+    wrong_password thay vì unknown_user) — người thật cũng vậy, nên không lọc."""
+    for _ in range(10):
+        i = random.randrange(len(username))
+        kind = random.choice(("swap", "drop", "double"))
+        if kind == "swap" and len(username) > 1:
+            j = min(i, len(username) - 2)
+            typo = username[:j] + username[j + 1] + username[j] + username[j + 2:]
+        elif kind == "drop" and len(username) > 1:
+            typo = username[:i] + username[i + 1:]
+        else:
+            typo = username[:i] + username[i] + username[i:]
+        if typo and typo != username:
+            return typo
+    return username + username[-1]
 
 
 def _load_accounts() -> list[tuple[str, str]]:
@@ -111,6 +138,18 @@ class Shopper(HttpUser):
         self.token = None
 
     def _login(self) -> None:
+        username_typo_rate = self.environment.parsed_options.username_typo_rate
+        if username_typo_rate > 0 and random.random() < username_typo_rate:
+            # Gõ nhầm username (mật khẩu đúng): server ghi unknown_user — thứ stuffing_suspect đếm.
+            with self.client.post(
+                "/auth/login",
+                json={"username": _mistype(self.username), "password": self.password},
+                headers={"DPoP": self._proof("POST", "/auth/login")},
+                name="/auth/login (gõ sai username)",
+                catch_response=True,
+            ) as response:
+                if response.status_code == 401:
+                    response.success()
         typo_rate = self.environment.parsed_options.typo_rate
         if typo_rate > 0 and random.random() < typo_rate:
             # Người thật gõ nhầm 1 lần: 401 này là hành vi hợp lệ, không tính lỗi Locust; đặt tên riêng để đếm được.

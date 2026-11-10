@@ -276,6 +276,16 @@ tail -n +$((N+1)) /var/log/minishop/nginx.json | grep '"limit_req":"[A-Z]' | gre
   tail -n +$((M+1)) /var/log/minishop/app.json | grep '"log_type":"behavior"' | grep -o '"event_type":"[a-z_]*"' | sort | uniq -c
   ```
 
+  Từ 2026-11-10 `stuffing_suspect` chỉ đếm username **không tồn tại**, nên nguồn báo nhầm của nó là người gõ sai
+  **username**: thêm `--username-typo-rate <0..1>`. Một lượt chạy trả lời cho mọi giá trị ngưỡng nếu phân tích
+  bằng cửa sổ trượt thay vì đếm sự kiện (lượt chạy phải ≥ 11 phút để phủ trọn một cửa sổ 600 s):
+
+  ```bash
+  date -u +%FT%TZ                                # Web Server, trước khi chạy → <MỐC>
+  locust -f locustfile.py --host https://192.168.50.30 --headless -u 50 -r 5 -t 11m --username-typo-rate 0.02 --relogin-weight 0.1
+  python3 locust/analyze_login_fp.py --since <MỐC> --src-ip 192.168.50.20     # Web Server, sau khi chạy
+  ```
+
   Giữa hai lượt phải chờ hết cửa sổ (600 s) hoặc xóa bộ đếm: `docker compose ... exec redis redis-cli --scan --pattern 'behavior:*' | xargs -r docker compose ... exec -T redis redis-cli DEL`.
 - Ràng buộc KB1: mỗi IP tấn công ~25 request, thấp hơn `burst=100` → không bị baseline chặn miễn là không hạ
   `burst` dưới ~25. Chỉ đổi `rate`/`burst` (`deploy/nginx/templates/default.conf.template`) nếu mức tải thường bị 429.
