@@ -117,15 +117,24 @@
     <group>minishop_auth,account_locked,</group>
   </rule>
 
+  <!-- Login thiếu/sai DPoP proof (chốt tuần 5): app từ chối TRƯỚC khi kiểm mật khẩu, không vào bộ đếm hành vi.
+       Chỉ để nhìn thấy đợt dò ở After; cố ý KHÔNG gộp vào 100200 (không cộng vào brute force 100202). -->
+  <rule id="100204" level="5">
+    <if_sid>100120</if_sid>
+    <field name="login_result">^invalid_dpop$</field>
+    <description>Mini shop: login thiếu/sai DPoP proof user=$(username) từ $(srcip)</description>
+    <group>minishop_auth,invalid_dpop,</group>
+  </rule>
+
   <!-- ─── KB1: Credential Stuffing (behavior module) ─── -->
 
-  <!-- behavior.py phát hiện credential stuffing: ≥ threshold distinct username từ 1 IP
-       trong window_s giây. Level 10: cảnh báo cao, có thể trigger active response (chặn IP).
+  <!-- behavior.py phát hiện credential stuffing: ≥ threshold distinct username KHÔNG TỒN TẠI từ 1 IP
+       trong window_s giây (từ tuần 5 chỉ đếm unknown_user; wrong_password không tính). Level 10: cảnh báo cao, có thể trigger active response (chặn IP).
        Từ tuần 4 event này CHỈ còn tín hiệu distinct username; tín hiệu tổng tách ra 100211. -->
   <rule id="100210" level="10">
     <if_sid>100130</if_sid>
     <field name="event_type">^stuffing_suspect$</field>
-    <description>KB1 CẢNH BÁO: Credential stuffing — $(count) username khác nhau trong $(window_s)s từ $(srcip) (ngưỡng=$(threshold))</description>
+    <description>KB1 CẢNH BÁO: Credential stuffing — $(count) username không tồn tại khác nhau trong $(window_s)s từ $(srcip) (ngưỡng=$(threshold))</description>
     <mitre>
       <id>T1110.004</id>
     </mitre>
@@ -133,8 +142,11 @@
   </rule>
 
   <!-- Tín hiệu phụ KB1 (tuần 4, điểm 3): tổng login sai TOÀN HỆ THỐNG vượt ngưỡng — bắt kiểu rải IP.
-       KHÔNG gắn active response: không có IP cụ thể; srcip chỉ là IP của lần login làm vượt ngưỡng. -->
-  <rule id="100211" level="8">
+       KHÔNG gắn active response: không có IP cụ thể; srcip chỉ là IP của lần login làm vượt ngưỡng.
+       Level 10 (chốt tuần 5, trước là 8) để lượt KB1 rải IP được tính "phát hiện" theo tiêu chí đề cương (≥ 10).
+       ĐIỀU KIỆN: active response chặn IP phải gắn theo <rules_id> (100210, 100241), KHÔNG theo <level>;
+       gắn theo level ≥ 10 thì luật này sẽ chặn nhầm một IP bất kỳ. -->
+  <rule id="100211" level="10">
     <if_sid>100130</if_sid>
     <field name="event_type">^login_fail_global$</field>
     <description>KB1 CẢNH BÁO: $(count) lần login sai trên toàn hệ thống trong $(window_s)s (ngưỡng=$(threshold)) — nghi rải IP</description>

@@ -44,7 +44,27 @@ Mỗi kịch bản chạy ở: **Before** (tắt hết, kể cả `BEHAVIOR_MODU
 
 - [x] B1. Chạy thử đủ ma trận trên máy dev (kết quả §4.2).
 - [ ] B2. Chạy lại trên lab, có Wazuh: mỗi ô ghi kết quả tấn công + rule ID + level của cảnh báo.
+  - [x] Before thuần trên lab (2026-11-10, luật `minishop_rules.xml` gỡ khỏi Wazuh; ảnh `reports/Tuan5/screenshots/B1_*`):
+    KB1 `--xff-ips 20` chiếm 5/500 trong 76,8 s (log: 21 `src_ip`, 480 `unknown_user`, 15 `wrong_password`);
+    KB2 đọc 20/20 đơn + 20 invoice; KB3b phát lại refresh cũ 200; KB4 `customer` → `admin` (audit `role_change`,
+    route `/api/me`). Phía phòng thủ: **0** sự kiện `behavior`, **0** cảnh báo Wazuh nhóm `minishop`.
+    KB3a (ảnh `B1b_*`): `/kb3a/` trả `Referrer-Policy: unsafe-url`; trình duyệt nạn nhân (Chrome qua SOCKS) mở URL kèm
+    `?access_token=` của `vy` → collector trên Kali nhận nguyên token trong Referer, phát lại `GET /api/me` → 200.
+  - [x] Chỉ phát hiện trên lab (2026-11-10, `BEHAVIOR_MODULE=on`, 4 control off, luật Wazuh bật; ảnh `B2_*`). Tấn công
+    vẫn thành công như Before (KB1 5/500 trong 64,5 s từ một IP; KB2 20 đơn; KB4 lên `admin`), nhưng có cảnh báo:
+
+    | Kịch bản | Sự kiện trong `app.json` (UTC) | Cảnh báo Wazuh (UTC) | Rule / level | Trễ log → cảnh báo |
+    |---|---|---|---|---|
+    | KB1 theo IP | `stuffing_suspect` 12:02:39.279 | 12:02:40.976 | 100210 / 10 | 1,7 s |
+    | KB1 toàn hệ thống | `login_fail_global` 12:02:45.160 | 12:02:46.974 | 100211 / 8 | 1,8 s |
+    | KB2 | `bola_suspect` 12:04:36.932 | 12:04:36.999 | 100220 / 10 | 0,07 s |
+    | KB4 | audit `role_change` 12:05:03.737 | 12:05:04.990 | 100261 / 12 | 1,3 s |
+
+    Một lượt chạy, chưa phải số liệu định lượng (mục G cần 10 lượt). 100211 vẫn ở level 8 (§5.2).
+  - [ ] KB3b trung gian / After trên lab.
 - [ ] B3. Chạy `backend/tests/e2e/run_e2e.py` trên lab Web Server (việc treo từ tuần 3).
+  - [x] Before trên lab (2026-11-10): **69/69 PASS**, `--base https://192.168.50.30` (ảnh `reports/Tuan5/screenshots/B0_lab_e2e_before_*`).
+  - [ ] KB3b trung gian và After trên lab: chạy khi lab chuyển sang các trạng thái đó (bước 3, 4).
 
 ### C. Hiệu chỉnh ngưỡng (điểm 5)
 
@@ -53,6 +73,8 @@ Mỗi kịch bản chạy ở: **Before** (tắt hết, kể cả `BEHAVIOR_MODU
 - [ ] C2. (Lab) Lặp lại trên Client VM với cùng tham số; số của lab mới là số đưa vào báo cáo.
 - [ ] C3. **Chốt ngưỡng (Bảo + Thiện)** từ số đo, sửa `.env.example` + `docs/behavior-module.md` §2. Không đổi
   ngưỡng khi chưa có C2.
+  - [x] Chốt **hướng** (2026-11-10, Bảo + Thiện): `stuffing_suspect` chỉ đếm `unknown_user` (§5.4). Đã sửa code + test.
+  - [ ] Chốt **con số** (5 username / 600 s có giữ không): chờ C2.
 
 ### D. Tự demo cách lách (điểm 6)
 
@@ -187,7 +209,18 @@ Locust trên máy dev, mọi user ảo chung 1 IP, 20 tài khoản trong `users.
 - Độ trễ p95 không ghi vào bảng: trên máy dev Locust, API và việc ký ES256 tranh cùng CPU nên không so được
   Before/After. Đo ở lab (điểm 9).
 
-Hướng xử lý để bàn ở C3 (chưa đổi gì trong code/`.env`): (a) nâng ngưỡng distinct username; (b) chỉ tính
+**Đo lại sau khi chốt hướng (b) (2026-11-10, máy dev, cùng cách đo, 2 phút mỗi lượt):**
+
+| Trạng thái | User | `--typo-rate` | Login OK | Gõ sai | Username gõ sai khác nhau | `stuffing_suspect` | `login_fail_global` | `bola_suspect` | Lỗi Locust |
+|---|---|---|---|---|---|---|---|---|---|
+| Chỉ phát hiện | 20 | 0,1 | 79 | 10 | 9 | **0** | 0 | 0 | 0/898 |
+| Chỉ phát hiện | 50 | 0,2 | 180 | 34 | 18 | **0** | 0 | 0 | 0/2153 |
+
+KB1 (500 combo, 1 IP, `--delay 0`) trên cùng stack vẫn bị bắt: `stuffing_suspect` ở username không tồn tại thứ 5,
+`login_fail_global` sau đó khoảng 3 s; 5/5 tài khoản yếu vẫn bị chiếm (tầng này chỉ phát hiện). Locust chỉ mô phỏng
+gõ sai **mật khẩu**; người thật gõ sai cả username thì vẫn được đếm, nên con số ngưỡng vẫn phải chờ C2 trên lab.
+
+Các hướng đã bàn ở C3 (đã chọn (b), xem §5.4): (a) nâng ngưỡng distinct username; (b) chỉ tính
 `unknown_user` hoặc cho nó trọng số cao hơn `wrong_password` — KB1 có 480/495 lần sai là `unknown_user`, người
 thật gõ nhầm gần như luôn là `wrong_password`; (c) giữ ngưỡng nhưng đổi phản ứng của 100210 từ chặn IP sang chỉ
 cảnh báo khi tỉ lệ `unknown_user` thấp. Mỗi hướng đều phải đo lại cả KB1 (còn bắt được không) lẫn bảng trên.
@@ -203,15 +236,14 @@ mass assignment. Vì vậy đã thêm `--dpop` (A3) và **mọi lượt After tr
 `test_kb_scripts_dpop.py` ghim cả hai chiều (bật DPoP mà tắt control tương ứng thì tấn công vẫn thành công).
 
 Hệ quả phụ cần biết: login thiếu/sai proof không sinh log `auth` và không được module hành vi đếm; chỉ thấy ở
-log `request` (401). Chưa đổi — cần bàn có nên ghi `login_result` riêng cho trường hợp này không
-(đụng `docs/log-format.md`).
+log `request` (401). **Đã chốt 2026-11-10 (§5.4):** ghi dòng `auth` với `login_result: "invalid_dpop"`, không đếm.
 
 ### 5.2. Tiêu chí "phát hiện" của đề cương: cảnh báo Wazuh mức ≥ 10 trong 5 phút
 
 Mức luật hiện tại: 100210 = 10, 100220 = 10, 100230 = 12, 100261 = 12 → đạt. **100211 (`login_fail_global`) = 8**
 → một lượt KB1 rải IP mà chỉ nổ 100211 sẽ **không** được tính là "phát hiện" theo định nghĩa đề cương. Chọn một:
 (a) giữ mức 8 và báo cáo trung thực là "có cảnh báo mức thấp, không tính phát hiện"; (b) nâng 100211 lên 10 sau
-khi C2 cho thấy nó không báo nhầm. Chưa chốt.
+khi C2 cho thấy nó không báo nhầm. **Đã chốt 2026-11-10: (b)**, kèm điều kiện ở §5.4.
 
 ### 5.3. Lệch đề cương cần nêu trong báo cáo cuối
 
@@ -219,6 +251,21 @@ khi C2 cho thấy nó không báo nhầm. Chưa chốt.
   `docs/authz.md` §16.2).
 - KB2: đề cương ghi module đếm theo **token**; hệ thống đếm theo **`user_id`** (chốt 2026-11-03).
 - KB4 và 4 role là phần bổ sung sau đề cương (đã ghi ở `report-week4.md` §2.1).
+
+### 5.4. Ba quyết định chốt 2026-11-10 (Bảo + Thiện)
+
+| # | Quyết định | Đã sửa trong repo | Còn phải làm trên lab |
+|---|---|---|---|
+| 1 | `stuffing_suspect` chỉ đếm username **không tồn tại** (`unknown_user`); `wrong_password` chỉ còn vào `login_fail_global` | `backend/app/behavior.py`, `auth.py`, `test_behavior.py`, `docs/behavior-module.md` §2–§3, `docs/log-format.md`, `docs/scenarios.md` | `git pull` + `up -d --build`; đo lại C2 rồi mới chốt con số ngưỡng |
+| 2 | Rule 100211 (`login_fail_global`) từ level 8 lên **10** | `deploy/wazuh/minishop_rules.xml`, `test_wazuh_rules.py` | Thiện xác nhận active response gắn theo `<rules_id>` chứ không theo `<level>`; baseline C2 không nổ nhầm 100211; rồi mới cài luật lên Wazuh Server (`docs/lab-setup.md` §9) |
+| 3 | Login thiếu/sai DPoP proof ghi dòng `auth` với `login_result: "invalid_dpop"`, **không** vào bộ đếm hành vi | `auth.py`, `logging_json.py`, `test_dpop_server.py`, luật mới 100204 (level 5), `docs/log-format.md` | Cài luật cùng lượt với (2) |
+
+Giới hạn mới phải nêu trong báo cáo (hệ quả của quyết định 1): danh sách toàn username có thật (password spraying)
+không sinh `unknown_user` nên không nổ `stuffing_suspect`; chỉ còn `login_fail_global` và luật brute force 100202.
+
+Các ảnh `B2_*` (chỉ phát hiện, 2026-11-10) chụp **trước** ba thay đổi này: 100211 trong ảnh còn level 8, và
+`stuffing_suspect` khi đó đếm cả `wrong_password`. Lượt KB1 đó có 5 username đầu đều là `unknown_user` nên kết quả
+không đổi, nhưng sau khi cài bản mới nên chụp lại ảnh 100211.
 
 ## 6. Ghi chú máy dev (không ảnh hưởng lab)
 

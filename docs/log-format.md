@@ -34,8 +34,8 @@ Server internal 8081 không ghi dòng request (§15.5).
 |---|---|
 | `action` | `login`, `refresh`, `logout`, `register` (§16.4) |
 | `username` | Tên đăng nhập đã thử (cắt tối đa 128 ký tự) |
-| `login_result` | Chỉ có với `login`: `success`, `wrong_password`, `unknown_user`, `locked`. Với `refresh`/`logout`/`register` luôn là `null` |
-| `user_id` | `null` khi `unknown_user` |
+| `login_result` | Chỉ có với `login`: `success`, `wrong_password`, `unknown_user`, `locked`, `invalid_dpop`. Với `refresh`/`logout`/`register` luôn là `null` |
+| `user_id` | `null` khi `unknown_user` hoặc `invalid_dpop` |
 
 **Quy ước (dùng khi viết rule Wazuh):** có dòng `auth` với `action` là `refresh`, `logout` hoặc `register` nghĩa là thao tác **đã thành công**.
 Refresh/logout/register thất bại không sinh dòng `auth`. Refresh thất bại thấy qua dòng `request` có `route: "/auth/refresh"` và `status: 401`.
@@ -44,13 +44,15 @@ dòng này là dấu hiệu dò tài khoản (§16.7).
 Logout luôn trả 204, kể cả khi không có cookie hợp lệ; trường hợp đó chỉ có dòng `request`, không có dòng `auth`.
 
 Với `login`, mọi kết quả lỗi đều trả về cùng một response 401, còn log thì phân biệt chính xác (§15.2).
-`stuffing_suspect` chỉ đếm `unknown_user` và `wrong_password`.
+`stuffing_suspect` chỉ đếm `unknown_user`; `login_fail_global` đếm `unknown_user` và `wrong_password` (chốt 2026-11-10, `docs/behavior-module.md` §3).
+
+`invalid_dpop` (chốt 2026-11-10): khi `DPOP=on`, login thiếu hoặc sai proof bị từ chối **trước** bước kiểm mật khẩu. Dòng này chỉ để đợt dò ở After không vô hình: `user_id` luôn `null` (app không tra DB), không vào bộ đếm hành vi nào. Luật Wazuh 100204 (level 5).
 
 ### `log_type: "behavior"`
 
 Các trường: `event_type`, `user_id`, `token_id`, `count`, `window_s`, `threshold`, cộng thêm trường riêng theo loại:
 
-- `stuffing_suspect`: khóa theo `src_ip` (số username khác nhau login sai).
+- `stuffing_suspect`: khóa theo `src_ip` (số username **không tồn tại** khác nhau đã thử).
 - `login_fail_global`: tổng login sai **toàn hệ thống**, không khóa theo IP; `user_id`/`token_id` = `null`, `src_ip` là IP
   của lần login làm vượt ngưỡng (không dùng để chặn IP). Chốt 2026-11-03.
 - `bola_suspect`: khóa theo `user_id` (vẫn ghi `token_id` của request), thêm `owned_count`.

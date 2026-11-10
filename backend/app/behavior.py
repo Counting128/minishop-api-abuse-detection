@@ -3,7 +3,8 @@
 Ba loại sự kiện, chỉ ghi khi BEHAVIOR_MODULE=on (caller kiểm tra cờ):
 
 KB1  credential stuffing  — stuffing_suspect
-    Cùng IP gửi login sai với NHIỀU username khác nhau trong cửa sổ.
+    Cùng IP gửi login với NHIỀU username KHÔNG TỒN TẠI khác nhau trong cửa sổ (chỉ unknown_user, chốt tuần 5:
+    wrong_password không tính, vì 5 người thật sau cùng một NAT gõ nhầm mật khẩu là đủ báo nhầm).
     Redis sorted set member = username, score = epoch  →  ZCARD = distinct count.
     Ngưỡng: kb1_failed_usernames_threshold / kb1_window_s.
 
@@ -51,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 
 def _key_kb1(src_ip: str) -> str:
-    """Sorted set {username: epoch}. Đếm distinct username login sai từ IP."""
+    """Sorted set {username: epoch}. Đếm distinct username KHÔNG TỒN TẠI mà IP thử đăng nhập."""
     return f"behavior:kb1:{src_ip}"
 
 
@@ -105,43 +106,54 @@ def record_login_failure(
     src_ip: str,
     username: str,
     request_id: str,
+    login_result: str,
 ) -> None:
     """Ghi nhận một lần login sai. Kiểm tra CẢ HAI ngưỡng KB1:
 
-    1) stuffing_suspect: ≥ ngưỡng username khác nhau login sai từ cùng IP.
-    2) login_fail_global: ≥ ngưỡng lần login sai trên toàn hệ thống (mọi IP cộng lại) — vẫn thấy
-       khi kẻ tấn công rải IP để mỗi IP ở dưới ngưỡng (1).
+    1) stuffing_suspect: ≥ ngưỡng username KHÔNG TỒN TẠI khác nhau từ cùng IP — chỉ login_result
+       "unknown_user" được đếm (chốt tuần 5, docs/behavior-module.md §3). Giới hạn đã biết: kẻ tấn công
+       có sẵn danh sách username thật (password spraying) không bị tín hiệu này bắt, chỉ còn (2).
+    2) login_fail_global: ≥ ngưỡng lần login sai trên toàn hệ thống (mọi IP cộng lại, cả unknown_user
+       lẫn wrong_password) — vẫn thấy khi kẻ tấn công rải IP để mỗi IP ở dưới ngưỡng (1).
 
     Gọi SAU khi đã xác nhận login sai (wrong_password hoặc unknown_user).
-    KHÔNG gọi cho login_result = "locked" (user bị khóa không phải lỗi đoán mật khẩu).
+    KHÔNG gọi cho "locked" (user bị khóa không phải lỗi đoán mật khẩu) hay "invalid_dpop" (chưa tới bước
+    kiểm mật khẩu).
     """
+    if login_result not in ("unknown_user", "wrong_password"):
+        raise ValueError(f"login_result không được đếm: {login_result!r}")
     try:
-        _record_login_failure(r, src_ip=src_ip, username=username, request_id=request_id)
+        _record_login_failure(
+            r, src_ip=src_ip, username=username, request_id=request_id, login_result=login_result
+        )
     except redis.RedisError:
         logger.warning("behavior: Redis lỗi, bỏ qua lần đếm login sai", exc_info=True)
 
 
-def _record_login_failure(r: redis.Redis, *, src_ip: str, username: str, request_id: str) -> None:
+def _record_login_failure(
+    r: redis.Redis, *, src_ip: str, username: str, request_id: str, login_result: str
+) -> None:
     settings = get_settings()
     now = time.time()
 
-    # --- 1. Distinct usernames từ cùng IP ---
-    key1 = _key_kb1(src_ip)
-    window1 = settings.kb1_window_s
-    # ZADD với member = username: cùng username chỉ update score, ZCARD vẫn đếm 1
-    distinct_count = _count(r, key1, username, now, window1)
+    # --- 1. Distinct username KHÔNG TỒN TẠI từ cùng IP (wrong_password không vào bộ đếm này) ---
+    if login_result == "unknown_user":
+        key1 = _key_kb1(src_ip)
+        window1 = settings.kb1_window_s
+        # ZADD với member = username: cùng username chỉ update score, ZCARD vẫn đếm 1
+        distinct_count = _count(r, key1, username, now, window1)
 
-    if distinct_count >= settings.kb1_failed_usernames_threshold and _first_in_window(r, key1, window1):
-        logging_json.log_behavior(
-            request_id=request_id,
-            src_ip=src_ip,
-            event_type="stuffing_suspect",
-            user_id=None,
-            token_id=None,
-            count=distinct_count,
-            window_s=window1,
-            threshold=settings.kb1_failed_usernames_threshold,
-        )
+        if distinct_count >= settings.kb1_failed_usernames_threshold and _first_in_window(r, key1, window1):
+            logging_json.log_behavior(
+                request_id=request_id,
+                src_ip=src_ip,
+                event_type="stuffing_suspect",
+                user_id=None,
+                token_id=None,
+                count=distinct_count,
+                window_s=window1,
+                threshold=settings.kb1_failed_usernames_threshold,
+            )
 
     # --- 2. Tổng login fail toàn hệ thống ---
     key_g = _KEY_GLOBAL_LOGIN

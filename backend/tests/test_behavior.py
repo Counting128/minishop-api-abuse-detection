@@ -96,6 +96,41 @@ def test_kb1_distinct_usernames_emits_once_per_window(api_client, env, log_file)
     assert event["user_id"] is None and event["token_id"] is None
 
 
+def test_kb1_wrong_password_not_counted_as_distinct_username(api_client, env, seeded, log_file, fake_redis):
+    """Chốt tuần 5: nhiều người thật (username CÓ tồn tại) sau cùng một NAT gõ nhầm mật khẩu không phải stuffing."""
+    env(BEHAVIOR_MODULE="on")
+
+    for username in seeded.users:
+        assert login_fail(api_client, username) == 401
+
+    assert len(seeded.users) >= 5
+    assert behavior_lines(log_file, "stuffing_suspect") == []
+    assert list(fake_redis.scan_iter("behavior:kb1:*")) == []
+
+
+def test_kb1_wrong_password_does_not_top_up_unknown_count(api_client, env, seeded, log_file):
+    env(BEHAVIOR_MODULE="on")
+
+    for i in range(4):
+        login_fail(api_client, f"khong-ton-tai-{i}")
+    for username in seeded.users:
+        login_fail(api_client, username)
+    assert behavior_lines(log_file, "stuffing_suspect") == []
+
+    login_fail(api_client, "khong-ton-tai-4")
+    [event] = behavior_lines(log_file, "stuffing_suspect")
+    assert event["count"] == 5
+
+
+def test_record_login_failure_rejects_uncounted_result(fake_redis, env):
+    env(BEHAVIOR_MODULE="on")
+    for result in ("locked", "invalid_dpop", "success"):
+        with pytest.raises(ValueError):
+            behavior.record_login_failure(
+                fake_redis, src_ip="10.0.0.1", username="u", request_id="r", login_result=result
+            )
+
+
 def test_global_signal_is_separate_event(api_client, env, log_file):
     env(BEHAVIOR_MODULE="on", GLOBAL_LOGIN_FAIL_THRESHOLD="3")
 
@@ -117,7 +152,8 @@ def test_global_signal_counts_across_ips(fake_redis, env, log_file):
     for ip in range(4):
         for u in range(2):
             behavior.record_login_failure(
-                fake_redis, src_ip=f"10.0.1.{ip}", username=f"u{ip}-{u}", request_id=f"r{ip}-{u}"
+                fake_redis, src_ip=f"10.0.1.{ip}", username=f"u{ip}-{u}", request_id=f"r{ip}-{u}",
+                login_result="unknown_user",
             )
 
     assert behavior_lines(log_file, "stuffing_suspect") == []
@@ -141,12 +177,16 @@ def test_both_kb1_signals_emit_separately(api_client, env, log_file):
 def test_emits_again_after_window_expires(fake_redis, env, log_file):
     env(BEHAVIOR_MODULE="on")
     for i in range(6):
-        behavior.record_login_failure(fake_redis, src_ip="10.0.0.9", username=f"u{i}", request_id=f"r{i}")
+        behavior.record_login_failure(
+            fake_redis, src_ip="10.0.0.9", username=f"u{i}", request_id=f"r{i}", login_result="unknown_user"
+        )
     assert len(behavior_lines(log_file, "stuffing_suspect")) == 1
 
     # Hết cửa sổ: cờ "đã phát" hết hạn → lần vượt ngưỡng tiếp theo được ghi lại.
     fake_redis.delete("behavior:emitted:behavior:kb1:10.0.0.9")
-    behavior.record_login_failure(fake_redis, src_ip="10.0.0.9", username="u9", request_id="r9")
+    behavior.record_login_failure(
+        fake_redis, src_ip="10.0.0.9", username="u9", request_id="r9", login_result="unknown_user"
+    )
 
     assert len(behavior_lines(log_file, "stuffing_suspect")) == 2
 

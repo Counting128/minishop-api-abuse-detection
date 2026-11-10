@@ -13,14 +13,16 @@ Cài đặt: `backend/app/behavior.py` (Thiện, tuần 3); sự kiện ghi qua 
 
 ## 2. Ngưỡng khởi điểm (đặt trong `.env`, hiệu chỉnh bằng Locust)
 
-- **KB1**: ≥ 5 `username` khác nhau đăng nhập lỗi từ một `src_ip` trong 600 giây.
+- **KB1**: ≥ 5 `username` **không tồn tại** khác nhau (`unknown_user`) từ một `src_ip` trong 600 giây (chốt 2026-11-10, §3). Con số 5/600 s vẫn là tạm, chờ baseline Locust trên lab.
 - **KB2**: ≥ 5 ID đơn hàng khác nhau không thuộc user, trên một **user** (`user_id`), trong 300 giây.
 - **Tín hiệu phụ KB1** (`login_fail_global`): tổng số đăng nhập lỗi toàn hệ thống (chỉ để cảnh báo). Ngưỡng tạm `50` lần
   trong `60` giây — bộ đếm nhạy nhất với traffic thật, **phải hiệu chỉnh bằng Locust** (điểm 5 tuần 4).
 
 ## 3. Đếm credential stuffing — `stuffing_suspect` (§15.2)
 
-- Đếm các lần `unknown_user` + `wrong_password` theo `src_ip`; **loại trừ** `locked` và `success`.
+- Chỉ đếm `unknown_user` theo `src_ip` (số username không tồn tại khác nhau); **loại trừ** `wrong_password`, `locked`, `invalid_dpop` và `success`.
+  - **Chốt 2026-11-10 (tuần 5), thay cho "`unknown_user` + `wrong_password`":** đo Locust cho thấy mọi lượt có người gõ sai mật khẩu đều báo nhầm, vì 5 người thật sau cùng một NAT gõ nhầm trong 10 phút là đủ ngưỡng (`docs/report-week5.md` §4.4). Người thật gõ nhầm gần như luôn là `wrong_password`; lượt KB1 có 480/495 lần sai là `unknown_user`.
+  - **Giới hạn phải nêu trong báo cáo:** kẻ tấn công có sẵn danh sách username thật (password spraying, combo từ chính hệ thống này) không sinh `unknown_user` nên **không** bị tín hiệu này bắt; chỉ còn `login_fail_global` (§3.1) và luật brute force 100202 của Wazuh.
 - Login trả **401 chung chung** cho cả `unknown_user` và `wrong_password` (không lộ tài khoản nào tồn tại), nhưng log `log_type:auth` vẫn ghi `login_result` chính xác để module và Wazuh phân biệt được.
 
 ### 3.1. Tổng login sai toàn hệ thống — `login_fail_global`

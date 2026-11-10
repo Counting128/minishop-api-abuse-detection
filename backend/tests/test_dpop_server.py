@@ -90,6 +90,22 @@ def test_login_without_proof_rejected(api_client, dpop_on):
     assert response.headers["www-authenticate"].startswith("DPoP")
 
 
+def test_login_bad_proof_logged_as_invalid_dpop_and_not_counted(api_client, env, log_file, fake_redis):
+    """Chốt tuần 5: login thiếu proof để lại dòng auth invalid_dpop (user_id null kể cả khi username có thật),
+    nhưng không vào bộ đếm hành vi — dù gửi tới 8 username khác nhau."""
+    env(DPOP="on", TOKEN_ROTATION="on", BEHAVIOR_MODULE="on")
+
+    for i in range(8):
+        username = "alice" if i == 0 else f"khong-ton-tai-{i}"
+        assert api_client.post("/auth/login", json={"username": username, "password": "x"}).status_code == 401
+
+    auth = [r for r in read_lines(log_file) if r["log_type"] == "auth"]
+    assert [(r["action"], r["login_result"], r["user_id"]) for r in auth] == [("login", "invalid_dpop", None)] * 8
+    assert auth[0]["username"] == "alice"
+    assert [r for r in read_lines(log_file) if r["log_type"] == "behavior"] == []
+    assert list(fake_redis.scan_iter("behavior:*")) == []
+
+
 def test_login_binds_access_token_to_client_key(api_client, dpop_on, alice):
     response = login(api_client, alice)
 

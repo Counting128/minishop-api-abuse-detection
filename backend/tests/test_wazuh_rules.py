@@ -28,6 +28,20 @@ def _routes(method: str) -> set[str]:
     return {path for path, ops in paths.items() if method.lower() in ops}
 
 
+def test_global_login_fail_rule_counts_as_detection() -> None:
+    """Tiêu chí "phát hiện" của đề cương là cảnh báo level ≥ 10 (chốt tuần 5: 100211 từ 8 lên 10)."""
+    rule = _rules()["100211"]
+    assert int(rule.get("level")) >= 10
+    assert rule.findtext("field") == "^login_fail_global$"
+
+
+def test_invalid_dpop_rule_is_not_a_login_failure_for_brute_force() -> None:
+    rules = _rules()
+    assert rules["100204"].findtext("field") == "^invalid_dpop$"
+    # 100202 (brute force) đếm theo 100200; invalid_dpop không được lọt vào 100200.
+    assert "invalid_dpop" not in rules["100200"].findtext("field")
+
+
 def test_parent_rule_accepts_audit() -> None:
     pattern = _field(_rules()["100100"], "log_type").text
     assert re.search(pattern, "audit")

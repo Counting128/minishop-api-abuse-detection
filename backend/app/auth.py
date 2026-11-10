@@ -159,12 +159,19 @@ def login(body: LoginBody, request: Request, response: Response, db: DbSession, 
             src = _src_ip(request)
             if src is not None:
                 behavior.record_login_failure(
-                    r, src_ip=src, username=body.username, request_id=_request_id(request),
+                    r, src_ip=src, username=body.username, request_id=_request_id(request), login_result=result,
                 )
         return _unauthorized()
 
     # DPoP: kiểm proof trước cả mật khẩu; refresh và access token cấp ra đều gắn với khóa này.
-    jkt = _proof_jkt(request, r)
+    try:
+        jkt = _proof_jkt(request, r)
+    except HTTPException:
+        # Thiếu/sai proof (chốt tuần 5): CHỈ ghi log để đợt dò ở After không vô hình. Không đưa vào bộ đếm
+        # hành vi — chưa tới bước kiểm mật khẩu nên không có rủi ro chiếm tài khoản, và user_id luôn null
+        # (không tra DB, không lộ username có tồn tại hay không).
+        fail("invalid_dpop")
+        raise
     user = db.scalar(select(User).where(User.username == body.username))
     if user is None:
         security.verify_password(security.dummy_password_hash(), body.password)

@@ -48,7 +48,8 @@ Phân tầng phòng thủ để trình bày trung thực, tránh "hiện trườ
 
 - **Đảm bảo cứng (deterministic, không bypass bằng đổi tham số)**: `OBJECT_AUTHZ`, `PROPERTY_AUTHZ`, `TOKEN_ROTATION` (phát hiện tái sử dụng), `DPOP`. Attacker đổi tốc độ/phân tán/ID bao nhiêu cũng không lách được một phép kiểm quyền sở hữu, một whitelist trường được sửa, một lần khai tử family khi replay, hay yêu cầu chứng minh sở hữu khóa.
 - **Phát hiện mềm (defense-in-depth, evadable theo bản chất)**: module hành vi + ngưỡng + Wazuh. **Chủ động nêu và tự demo** các biến thể vượt ngưỡng:
-  - KB1 low-and-slow: giãn dưới `5 username/600s` mỗi `src_ip`, hoặc rải thêm IP → không nổ `stuffing_suspect`. Rải IP vẫn có thể nổ
+  - KB1 low-and-slow: giãn dưới `5 username không tồn tại/600s` mỗi `src_ip`, hoặc rải thêm IP → không nổ `stuffing_suspect`.
+    Từ 2026-11-10 tín hiệu này chỉ đếm `unknown_user`, nên danh sách toàn username có thật (password spraying) cũng lách được nó. Rải IP vẫn có thể nổ
     `login_fail_global` (tổng toàn hệ thống); đánh chậm dưới cả ngưỡng tổng thì không nổ gì.
   - KB2: fuzz chậm dưới `5 order lạ/300s` trên một user → không nổ `bola_suspect` (xoay/refresh token **không** reset bộ đếm vì khóa theo `user_id`). (Nhưng với `OBJECT_AUTHZ=on` vẫn **404**, nên thiệt hại = 0 dù không phát hiện.)
   - Nhiều tài khoản (Sybil, từ §16): đăng ký N tài khoản customer, mỗi tài khoản dò dưới ngưỡng → né
