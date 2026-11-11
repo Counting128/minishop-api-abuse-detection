@@ -84,32 +84,36 @@ def test_kb2_own_orders_and_staff_are_not_counted(api_client, env, seeded, log_f
 
 
 def test_kb1_distinct_usernames_emits_once_per_window(api_client, env, log_file):
-    env(BEHAVIOR_MODULE="on")
+    env(BEHAVIOR_MODULE="on")  # ngưỡng lấy từ .env.example: 8 username / 600 s
 
-    for i in range(8):
+    for i in range(7):
+        assert login_fail(api_client, f"khong-ton-tai-{i}") == 401
+    assert behavior_lines(log_file, "stuffing_suspect") == []
+
+    for i in range(7, 11):
         assert login_fail(api_client, f"khong-ton-tai-{i}") == 401
 
     [event] = behavior_lines(log_file, "stuffing_suspect")
-    assert event["count"] == 5
+    assert event["count"] == 8
     assert event["window_s"] == 600
-    assert event["threshold"] == 5
+    assert event["threshold"] == 8
     assert event["user_id"] is None and event["token_id"] is None
 
 
 def test_kb1_wrong_password_not_counted_as_distinct_username(api_client, env, seeded, log_file, fake_redis):
     """Chốt tuần 5: nhiều người thật (username CÓ tồn tại) sau cùng một NAT gõ nhầm mật khẩu không phải stuffing."""
-    env(BEHAVIOR_MODULE="on")
+    env(BEHAVIOR_MODULE="on", KB1_FAILED_USERNAMES_THRESHOLD="3")
 
     for username in seeded.users:
         assert login_fail(api_client, username) == 401
 
-    assert len(seeded.users) >= 5
+    assert len(seeded.users) >= 3
     assert behavior_lines(log_file, "stuffing_suspect") == []
     assert list(fake_redis.scan_iter("behavior:kb1:*")) == []
 
 
 def test_kb1_wrong_password_does_not_top_up_unknown_count(api_client, env, seeded, log_file):
-    env(BEHAVIOR_MODULE="on")
+    env(BEHAVIOR_MODULE="on", KB1_FAILED_USERNAMES_THRESHOLD="5")
 
     for i in range(4):
         login_fail(api_client, f"khong-ton-tai-{i}")
@@ -147,7 +151,7 @@ def test_global_signal_is_separate_event(api_client, env, log_file):
 
 
 def test_global_signal_counts_across_ips(fake_redis, env, log_file):
-    # Rải IP: mỗi IP chỉ 2 username (dưới ngưỡng distinct 5) nhưng tổng toàn hệ thống vượt ngưỡng.
+    # Rải IP: mỗi IP chỉ 2 username (dưới ngưỡng distinct) nhưng tổng toàn hệ thống vượt ngưỡng.
     env(BEHAVIOR_MODULE="on", GLOBAL_LOGIN_FAIL_THRESHOLD="6")
     for ip in range(4):
         for u in range(2):
@@ -164,7 +168,7 @@ def test_global_signal_counts_across_ips(fake_redis, env, log_file):
 def test_both_kb1_signals_emit_separately(api_client, env, log_file):
     # Hai tín hiệu KB1 dùng chung cơ chế chống lặp nhưng khóa và event_type riêng → cùng vượt ngưỡng
     # thì mỗi loại ra 1 dòng, không đè nhau.
-    env(BEHAVIOR_MODULE="on", GLOBAL_LOGIN_FAIL_THRESHOLD="5")
+    env(BEHAVIOR_MODULE="on", KB1_FAILED_USERNAMES_THRESHOLD="5", GLOBAL_LOGIN_FAIL_THRESHOLD="5")
 
     for i in range(5):
         assert login_fail(api_client, f"khong-ton-tai-{i}") == 401
@@ -175,7 +179,7 @@ def test_both_kb1_signals_emit_separately(api_client, env, log_file):
 
 
 def test_emits_again_after_window_expires(fake_redis, env, log_file):
-    env(BEHAVIOR_MODULE="on")
+    env(BEHAVIOR_MODULE="on", KB1_FAILED_USERNAMES_THRESHOLD="5")
     for i in range(6):
         behavior.record_login_failure(
             fake_redis, src_ip="10.0.0.9", username=f"u{i}", request_id=f"r{i}", login_result="unknown_user"

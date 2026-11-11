@@ -26,20 +26,24 @@ Số trong ngoặc là điểm tương ứng ở `report-week4.md` §2. "Dev" = 
 
 - [x] A1. (Dev, §4.2, 2026-11-10) Quét `--typo-rate` × số user, đếm báo động nhầm của `stuffing_suspect`,
   `login_fail_global`, `bola_suspect` → biết ngưỡng hiện tại chịu được tới đâu.
-- [x] A2. Chốt **hướng** (2026-11-10, Bảo + Thiện): `stuffing_suspect` chỉ đếm `unknown_user` (§5.2). Đã sửa
+- [x] A2. Chốt **hướng** (2026-11-10, Bảo chốt, chờ Thiện xác nhận — §5.4): `stuffing_suspect` chỉ đếm `unknown_user` (§5.2). Đã sửa
   code + test, đo lại trên máy dev (§4.2), cài lên lab.
 - [x] A3. (Lab, 2026-11-11, kết quả §4.3) Baseline Locust trên Client VM: 3 lượt × 5 phút (sạch 20 user; 50 user gõ sai 10 %; 50 user gõ sai
   20 %), đếm sự kiện `behavior`, cảnh báo Wazuh level ≥ 8 và status Nginx. Số của lab mới là số đưa vào báo cáo.
 - [x] A4. (Lab, 2026-11-11, §4.4) Lặp A3 ở After (`DPOP=on`): 2 lượt, 0 báo động nhầm, 0 lỗi.
-- [ ] A6. (Lab) Đo trường hợp A3/A4 chưa phủ: người thật gõ sai **username** (thứ `stuffing_suspect` đang đếm).
+- [x] A6. (Lab, 2026-11-11, §4.6) Đo trường hợp A3/A4 chưa phủ: người thật gõ sai **username** (thứ `stuffing_suspect` đang đếm).
   Công cụ xong 2026-11-11: `locust/locustfile.py --username-typo-rate`, `locust/analyze_login_fp.py` (tính số
   username không tồn tại khác nhau nhiều nhất trong một cửa sổ 600 s → một lượt chạy trả lời cho mọi ngưỡng),
   `backend/tests/test_analyze_login_fp.py`. Chạy thử máy dev (50 user, `--relogin-weight 1`, 5 % gõ sai username,
   147 s): 15 username lạ khác nhau từ một IP → ngưỡng 5 **báo nhầm**. Số báo nhầm gần như chỉ phụ thuộc
   λ = (số lần đăng nhập từ IP đó trong 10 phút) × (tỉ lệ gõ sai username); lượt thử này tương đương khoảng
   930 lần đăng nhập / 10 phút, dày hơn nhiều so với một NAT thật. Cần 3 lượt × 11 phút trên lab với tải có lý do.
-- [ ] A5. **Chốt con số ngưỡng (Bảo + Thiện)** từ A3: `5 username / 600 s` có giữ không; sửa `.env.example` +
-  `docs/behavior-module.md` §2 (giữ nguyên cũng được, miễn có số đo đi kèm).
+- [x] A7. (Lab, 2026-11-11, §4.7) Đo ngưỡng ứng viên **8** ở cả ba mặt: còn bắt KB1 chuẩn không, báo nhầm ở tải
+  nào, lách cần bao nhiêu IP. Là đầu vào cho A5.
+- [x] A5. **Chốt con số ngưỡng (2026-11-11, Bảo chốt, chờ Thiện xác nhận — §5.4): `8 username không tồn tại /
+  600 s`, thay cho 5**, dựa trên §4.6–§4.7.
+  Đã sửa `.env.example`, `docs/behavior-module.md` §2, `docs/scenarios.md`, `backend/tests/test_behavior.py`.
+  `.env` trên lab đã là 8 từ lúc đo. Ngưỡng `login_fail_global` (50 / 60 s) và KB2 (5 / 300 s) giữ nguyên.
 
 ### B. Tự demo cách lách (điểm 6)
 
@@ -97,8 +101,8 @@ E song song.
 
 ## 3. Tiêu chí hoàn thành tuần 6
 
-- [ ] **T1.** Có bảng báo động nhầm từ Locust **trên lab** (A3: xong 2026-11-11, §4.3), và ngưỡng trong `.env.example` được chốt lại dựa
-  trên bảng đó.
+- [x] **T1.** Có bảng báo động nhầm từ Locust **trên lab** (A3: xong 2026-11-11, §4.3), và ngưỡng trong `.env.example` được chốt lại dựa
+  trên bảng đó. Đạt 2026-11-11: ngưỡng KB1 = 8 (A5, §4.7).
 - [x] **T2.** Có ít nhất một lượt lách thành công cho KB1 và một cho KB2 trên lab (module không phát sự kiện), mỗi
   lượt ghi rõ thiệt hại còn lại. Đạt 2026-11-10 (mục B). Bảng "control nào chặn" hoàn chỉnh: B5.
 - [x] **T3.** B4 có kết quả trên lab. Đạt 2026-11-11 (§4.4).
@@ -265,6 +269,118 @@ Bật hết (`TRUST_ANY_XFF=off`, `DPOP=on`). Ảnh `reports/Tuan6/screenshots/B
 kịch bản duy nhất không có control quyết định nào** — với nó, tầng phát hiện + phản ứng là tất cả, và tầng đó lách
 được bằng IP thật + pacing. Đây là giới hạn phải nêu thẳng trong báo cáo cuối.
 
+### 4.6. Gõ sai username — LAB (2026-11-11, A6)
+
+Client `192.168.50.20`, 50 user, 11 phút mỗi lượt, trạng thái After, ngưỡng 5 / 600 s. Ảnh `reports/Tuan6/screenshots/B8_*`.
+
+| Lượt | `--username-typo-rate` | `--relogin-weight` | Login OK | Gõ sai username | `stuffing_suspect` thật trên server | Username lạ nhiều nhất trong một cửa sổ 600 s |
+|---|---|---|---|---|---|---|
+| U1 | 0,02 | 0,1 | 130 | 2 | không | 2 |
+| U2 | 0,05 | 0,1 | 140 | 5 | **có**, 19:29:20Z, `count` = 5 (báo nhầm) | 5 |
+| U3 | 0,02 | 1 | 846 | 15 | **có**, 19:38:19Z, `count` = 5 (báo nhầm) | 14 |
+
+- **Ngưỡng 5 báo nhầm ở U2**: một IP có khoảng 130 lần đăng nhập / 10 phút với 5 % gõ sai username là đủ chạm đúng 5.
+  U1 (2 %) thì không. U3 (đăng nhập dày gấp 6) báo nhầm sau 4,4 phút.
+- 0 lỗi Locust, không 429/5xx ở cả ba lượt.
+- Cột cuối do `locust/analyze_login_fp.py` tính riêng từng lượt (`--since`/`--until`, 645–659 s dữ liệu, 132 / 145 /
+  861 lần login): một ngưỡng T báo nhầm khi cột này ≥ T. Vậy 5 báo nhầm ở U2 và U3; 8 và 10 chỉ báo nhầm ở U3; 15 không
+  báo nhầm ở cả ba (U3 sát mép). Lượt phân tích đầu tiên bị gộp nhầm các lượt Locust trước (gõ `--since` thiếu `Z`,
+  script cũ hiểu theo giờ máy; đã sửa: thiếu múi giờ = UTC), ảnh sai đã thay.
+- Mỗi lượt là một mẫu ngẫu nhiên; U2 ra đúng bằng ngưỡng nên kết luận "5 là sát mép" chắc hơn kết luận "5 chắc chắn
+  báo nhầm ở tải này".
+
+**Ba lượt này chưa đủ để gọi một con số là "ngưỡng cuối cùng".** Mỗi lượt là một mẫu; số username lạ trong một
+cửa sổ dao động quanh λ = (số lần đăng nhập từ IP đó trong 600 s) × (tỉ lệ gõ sai username). Nếu coi các lần gõ sai
+là độc lập (mô hình Poisson — một **giả định**, chưa kiểm bằng lặp lại), xác suất một cửa sổ bất kỳ báo nhầm là:
+
+| λ (username lạ trung bình / cửa sổ) | Tương ứng | T = 5 | T = 8 | T = 10 | T = 12 | T = 15 |
+|---|---|---|---|---|---|---|
+| 1 | | 0,4 % | 0,0 % | 0,0 % | 0,0 % | 0,0 % |
+| 2 | ≈ U1 (kỳ vọng 2,4) | 5,3 % | 0,1 % | 0,0 % | 0,0 % | 0,0 % |
+| 3 | | 18,5 % | 1,2 % | 0,1 % | 0,0 % | 0,0 % |
+| 5 | | 56,0 % | 13,3 % | 3,2 % | 0,5 % | 0,0 % |
+| 7 | ≈ U2 (kỳ vọng 6,7; lượt đo ra 5) | 82,7 % | 40,1 % | 17,0 % | 5,3 % | 0,6 % |
+| 14 | ≈ U3 (kỳ vọng 15,6; lượt đo ra 14) | 99,8 % | 96,8 % | 89,1 % | 74,0 % | 43,0 % |
+
+Hệ quả: ở tải U2, ngưỡng 8 vẫn báo nhầm khoảng 40 % số cửa sổ — lượt U2 "qua" được 8 chỉ vì mẫu đó ra thấp hơn kỳ
+vọng. Chọn ngưỡng vì thế là chọn **λ thiết kế** (NAT lớn cỡ nào, người dùng đăng nhập dày cỡ nào thì phải chịu được)
+rồi tra bảng; phép đo không tự cho ra λ đó, vì `--username-typo-rate` và `--relogin-weight` là đầu vào thí nghiệm.
+Cả ba lượt đều đăng nhập dày hơn người thật nhiều: refresh token sống 1 ngày nên một người đăng nhập khoảng 1 lần /
+ngày, trong khi U1–U2 là 130–145 lần / 11 phút từ một IP.
+
+### 4.7. Ngưỡng ứng viên 8 — LAB (2026-11-11, A7)
+
+`KB1_FAILED_USERNAMES_THRESHOLD=8` trong `.env` của lab; cửa sổ vẫn 600 s. Đây là số đo làm căn cứ cho A5 (**đã
+chốt 8 cùng ngày**, cuối mục). Ảnh `reports/Tuan6/screenshots/B9_*` đến `B12_*`.
+Trong các ảnh, `analyze_login_fp.py` in "BÁO NHẦM" khi số username lạ ≥ ngưỡng; ở lượt tấn công dòng đó nghĩa là
+"phát hiện được".
+
+**(a) Phát hiện — KB1 chuẩn ở After, một IP, `--delay 0 --dpop`** (ảnh `B9_*`; 500 combo, 41,3 s, 12,1 req/s):
+
+| | Ngưỡng 5 (§4.4, lượt B4) | Ngưỡng 8 |
+|---|---|---|
+| `stuffing_suspect` nổ ở request thứ | 5 (`count` = 5) | **10** (`count` = 8), 04:46:46.691Z |
+| Tài khoản đã mất trước sự kiện | 0 | **1** (`trang`, request 6) |
+| Sự kiện → cảnh báo 100210 (level 10) | 0,18 s | 1,02 s |
+| `login_fail_global` (100211) | có | có, 3,3 s sau `stuffing_suspect` |
+| Tổng tài khoản mất | 5/5 | 5/5 |
+
+- Nâng 5 lên 8 làm cảnh báo đến **sau** lần chiếm đầu tiên thay vì trước. Về thực tế thì không mất thêm: ở
+  12,1 req/s, ngưỡng 5 cũng chỉ báo trước `trang` khoảng 0,08 s, không phản ứng nào kịp. Tài khoản kế tiếp (`vy`)
+  ở request 96, khoảng 7 s sau sự kiện, với cả hai ngưỡng.
+- Phụ thuộc thứ tự file combo (`trang` tình cờ ở dòng 6). Độ trễ Wazuh là một mẫu mỗi bên, và lượt B4 chạy
+  `--delay 1.3` nên hai số không so trực tiếp được; số chính thức ở tuần 8–9.
+
+**(b) Báo nhầm — Locust ở After, 50 user, `--relogin-weight 0.1`, Client `192.168.50.20`** (ảnh `B10_*`, `B11_*`):
+
+| Lượt | Thời lượng | `--username-typo-rate` | Login OK / gõ sai username | Username lạ theo từng cửa sổ 10 phút rời nhau | Cửa sổ trượt xấu nhất | `stuffing_suspect` thật (ngưỡng 8) | Wazuh level ≥ 10 |
+|---|---|---|---|---|---|---|---|
+| V1 | 61 phút | 0,025 | 507 / 14 | 4, 1, 1, 1, 3, 4 | 6 | **0** | 0 |
+| V2 | 31 phút | 0,08 | 258 / 20 | 12, 4, 4 | 12 | **1**, 12:56:26.760Z, `count` = 8 | 1 × 100210 |
+
+- 0 lỗi Locust ở cả hai lượt (57 343 và 29 133 request, 15,7 req/s).
+- **V1**: khoảng 86 lần login / 10 phút từ một IP (xấp xỉ một NAT 500 người cùng đăng nhập trong một giờ), λ đo
+  được 2,3 username lạ / cửa sổ. Ngưỡng 8 không báo nhầm; **ngưỡng 5 sẽ báo nhầm** trên chính dữ liệu này (cửa sổ
+  trượt xấu nhất = 6), dù không lát 10 phút rời nào đạt 5 — nên kết luận phải lấy từ cửa sổ trượt. Mô hình Poisson
+  ở λ = 2,3 cho xác suất một cửa sổ chạm 5 là 8,4 %, chạm 8 là 0,3 %; "0 báo nhầm" ở đây là một mẫu 61 phút.
+- **V2**: ngưỡng 8 **báo nhầm** — IP của một NAT hợp lệ bị gắn nhãn credential stuffing ở level 10; ngưỡng 10
+  cũng không cứu được (cửa sổ xấu nhất = 12). Lần báo nhầm xảy ra 180 s sau khi bắt đầu, trong cửa sổ có 118 lần
+  login vì 50 user ảo đăng nhập dồn lúc Locust khởi động; hai cửa sổ ổn định sau đó (79 và 72 lần login) chỉ có 4
+  username lạ mỗi cái. Vậy V2 cho biết ngưỡng 8 gãy ở khoảng 120 lần login / 10 phút × 8 % gõ sai, **chưa** cho
+  biết nó gãy ở tải ổn định 75–80 lần / 10 phút. Đợt đăng nhập dồn giống tình huống đầu ca / đầu giờ học.
+- Locust sinh lỗi gõ sai độc lập từng lần (`random.random() < rate`), nên phân bố Poisson ở §4.6 đúng theo cấu
+  trúc của bộ mô phỏng; điều lab không kiểm được là người thật có gõ sai độc lập như vậy không.
+
+**(c) Lách — "chỉ phát hiện" (`TRUST_ANY_XFF=on`), `--delay 1.3`, 500 combo** (ảnh `B12_*`):
+
+| Lượt | `--xff-ips` | Kết quả tấn công | IP server thấy | Username lạ nhiều nhất từ một IP / 600 s | `stuffing_suspect` | Login sai nhiều nhất / 60 s | Wazuh level ≥ 10 |
+|---|---|---|---|---|---|---|---|
+| B1 (ngưỡng 5, mục B) | 125 | 5/500, 694 s | 126 | — | 0 | — | 0 |
+| L1 (ngưỡng 8) | 72 | 5/500, 697 s | 72 | 6 | **0** | 44 | **0** |
+| L2 (ngưỡng 8) | 50 | 5/500, 695 s | 50 | 9 | **49** (49/50 IP giả) | 44 | 49 × 100210 |
+
+- Nâng ngưỡng 5 lên 8 **hạ chi phí lách từ 125 xuống 72 IP giả** cho cùng 500 combo. Lượt L1 sẽ bị ngưỡng 5 bắt
+  (6 ≥ 5).
+- L2 bị bắt nhưng **muộn**: sự kiện đầu tiên 14:05:27.192Z, khoảng 500 s sau khi bắt đầu (request thứ 8 của IP giả
+  đầu tiên, tức khoảng request 351). Trước đó đã mất 4/5 tài khoản (request 6, 96, 102, 164); tài khoản thứ năm
+  (request 441) mất sau cảnh báo vì chưa có active response.
+- `login_fail_global` không nổ ở cả hai lượt (44 < 50): ngưỡng tổng là thứ giữ tốc độ ở 0,7 req/s.
+- Mốc `M`/`S` của L1 bị ghi sau khi lượt chạy kết thúc; số server của L1 lấy lại bằng `--since 13:30:00Z --until
+  13:50:10Z` và khớp Kali (500 lần login, 695 s).
+
+**Tổng hợp cho A5:**
+
+| Ngưỡng | Báo nhầm ở tải V1 (86 login / 10 phút, 2,5 %) | Báo nhầm ở tải V2 (đỉnh 118 login / 10 phút, 8 %) | KB1 chuẩn: tài khoản mất trước cảnh báo | IP giả cần để lách 500 combo |
+|---|---|---|---|---|
+| 5 | có | có | 0 | 125 |
+| 8 | không | có | 1 | 72 |
+| 10 | không | có | chưa đo | chưa đo |
+
+**Chốt A5 (2026-11-11, Bảo chốt, chờ Thiện xác nhận — §5.4): ngưỡng 8.** Lý do: hết báo nhầm ở tải thiết kế (V1) trong khi 5 thì không; cái giá phía
+phát hiện là 1 tài khoản mất trước cảnh báo — thứ ngưỡng 5 cũng không cứu kịp ở 12 req/s. Không chọn 10 vì nó
+không cứu thêm được tải V2 mà còn hạ tiếp chi phí lách. Giới hạn giữ nguyên và phải nêu trong báo cáo cuối: ngưỡng
+8 vẫn báo nhầm ở tải V2, và vẫn lách được bằng 72 IP giả (hoặc IP thật) + đánh chậm.
+
 ## 5. Phát hiện trong tuần / điểm cần chốt
 
 ### 5.1. Tiêu chí "phát hiện" của đề cương: cảnh báo Wazuh mức ≥ 10 trong 5 phút
@@ -272,9 +388,9 @@ kịch bản duy nhất không có control quyết định nào** — với nó,
 Mức luật hiện tại: 100210 = 10, 100220 = 10, 100230 = 12, 100261 = 12 → đạt. **100211 (`login_fail_global`) = 8**
 → một lượt KB1 rải IP mà chỉ nổ 100211 sẽ **không** được tính là "phát hiện" theo định nghĩa đề cương. Chọn một:
 (a) giữ mức 8 và báo cáo trung thực là "có cảnh báo mức thấp, không tính phát hiện"; (b) nâng 100211 lên 10 sau
-khi baseline (A3) cho thấy nó không báo nhầm. **Đã chốt 2026-11-10: (b)**, kèm điều kiện ở §5.2.
+khi baseline (A3) cho thấy nó không báo nhầm. **Bảo chốt 2026-11-10, chờ Thiện xác nhận (§5.4): (b)**, kèm điều kiện ở §5.2.
 
-### 5.2. Ba quyết định chốt 2026-11-10 (Bảo + Thiện)
+### 5.2. Ba quyết định chốt 2026-11-10 (Bảo chốt, chờ Thiện xác nhận — §5.4)
 
 | # | Quyết định | Đã sửa trong repo | Còn phải làm trên lab |
 |---|---|---|---|
@@ -302,3 +418,17 @@ không đổi, và ảnh 100211 đã chụp lại với bản mới (`reports/Tu
 - **Password spraying.** 20 username có thật × 1 mật khẩu sai từ một IP: không `stuffing_suspect` (toàn
   `wrong_password`), không `login_fail_global` (20 < 50), chỉ có 100202 level 8
   (`reports/Tuan6/screenshots/B5_spray_*`). Việc C3.
+
+### 5.4. Bàn giao cho Thiện: các quyết định Bảo đã chốt, chờ Thiện xác nhận
+
+Bốn quyết định dưới đây do **Bảo chốt một mình** và đã áp vào repo + lab để kịp đo. Thiện chưa xác nhận; nếu Thiện
+không đồng ý điểm nào thì bàn lại và sửa, không coi là đã khóa.
+
+| # | Ngày | Quyết định | Căn cứ | Ảnh hưởng tới phần của Thiện |
+|---|---|---|---|---|
+| 1 | 2026-11-10 | `stuffing_suspect` chỉ đếm `unknown_user`, bỏ `wrong_password` | §4.2, §5.2 | Luật 100210 không còn nổ với password spraying trên username thật (C3) |
+| 2 | 2026-11-10 | Rule 100211 (`login_fail_global`) từ level 8 lên 10 | §5.1, §5.2 | Active response phải gắn theo `<rules_id>`, không theo `<level>`: 100211 không mang IP kẻ tấn công (mục E) |
+| 3 | 2026-11-10 | Login thiếu/sai DPoP proof ghi `login_result: "invalid_dpop"`, không vào bộ đếm; luật mới 100204 (level 5) | §5.2 | Thêm một luật trong `deploy/wazuh/minishop_rules.xml` |
+| 4 | 2026-11-11 | Ngưỡng KB1 từ 5 lên **8** username không tồn tại / 600 s | §4.6, §4.7 | Nếu E1 chặn IP theo 100210: ngưỡng 8 vẫn báo nhầm ở tải V2 (§4.7), tức vẫn có thể chặn nhầm cả một NAT 15 phút |
+
+Còn mở, cần cả hai cùng quyết: C2, C3, C4 (§2, §5.3).

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Xử lý một request</title><style>body{margin:0;background:#fff}</style></head>
+<body><svg width="1600" height="900"></svg>
+<script src="diagram.js"></script>
+<script>
+title("Khi FastAPI nhận một request: lọc qua 4 cổng", "Qua hết mới được xử lý · trượt cổng nào trả mã lỗi của cổng đó");
+
+const Y = 300, H = 140, W = 240, GAP = 80;
+const steps = [
+  ["Xác thực", ["Token hợp lệ?"], "401", ["chưa đăng nhập /", "token bị thu hồi"]],
+  ["Phân quyền", ["Role được phép", "gọi chức năng?"], "403", ["sai role"]],
+  ["Lọc dữ liệu", ["Đúng kiểu,", "không trường lạ?"], "422", ["dữ liệu sai"]],
+  ["Quyền sở hữu", ["Đơn / trường này", "có phải của bạn?"], "404 / 422", ["không phải", "của bạn"]],
+];
+const boxes = steps.map(([t, sub, code, why], i) => {
+  const b = box(40 + i * (W + GAP), Y, W, H, t, sub, { fill: "#fff", stroke: C.navy, size: 25, subSize: 19 });
+  const r = box(b.x + 20, 590, W - 40, 110, code, why, { fill: C.fill.red, stroke: C.red, size: 26, subSize: 17 });
+  arrow(b.cx, b.b + 6, r.cx, r.y - 8, ["không"], { color: "red", labelAt: "right", size: 18 });
+  return b;
+});
+const done = box(40 + 4 * (W + GAP), Y, W, H, "Xử lý", ["Lưu DB,", "trả 200 / 201"], { fill: C.fill.green, stroke: C.green, size: 25, subSize: 19 });
+[...boxes, done].reduce((a, b) => (arrow(a.r + 6, a.cy, b.x - 8, b.cy, ["có"], { size: 18 }), b));
+
+badge(boxes[0].cx, Y - 40, "KB3 · token bị lộ");
+badge(boxes[3].cx, Y - 40, "Lỗ hổng nhiều nhất · KB2, KB4");
+
+text(800, 800, "Xác thực đúng mà quyền sở hữu kiểm sai vẫn lộ dữ liệu (KB2) hoặc bị leo quyền (KB4).", { size: 21, color: C.gray });
+</script></body></html>

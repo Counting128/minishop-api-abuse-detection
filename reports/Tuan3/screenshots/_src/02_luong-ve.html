@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Luồng về</title><style>body{margin:0;background:#fff}</style></head>
+<body><svg width="1600" height="900"></svg>
+<script src="diagram.js"></script>
+<script>
+title("Luồng dữ liệu VỀ (response)", "Server xử lý xong: trả kết quả về client, đồng thời ghi log");
+
+const Y = 220, H = 170, W = 260;
+const client = box(50, Y, W, H, "Client", ["Trình duyệt", "Postman"], { fill: C.fill.client, stroke: "#9aa3b0" });
+const nginx = box(463, Y, W, H, "Nginx", ["cổng 443"], { fill: C.fill.nginx, stroke: C.blue });
+const api = box(877, Y, W, H, "FastAPI", ["cổng 8000"], { fill: C.fill.api, dark: true });
+const db = box(1290, Y, W, H, "Cơ sở dữ liệu", ["PostgreSQL", "Redis"], { fill: C.fill.db, stroke: C.green });
+
+arrow(db.x - 6, db.cy, api.r + 8, api.cy, ["④ trả", "bản ghi"], { color: "green" });
+arrow(api.x - 6, api.cy, nginx.r + 8, nginx.cy, ["⑤ JSON", "+ mã 200 / 4xx"], { color: "green" });
+arrow(nginx.x - 6, nginx.cy, client.r + 8, client.cy, ["⑥ HTTPS", "response"], { color: "green" });
+
+const tasks = [
+  [client, ["Hiển thị kết quả", "401 → tự làm mới token"]],
+  [nginx, ["Mã hóa TLS", "Ghi nginx.json"]],
+  [api, ["Bỏ trường nhạy cảm", "(mật khẩu không ra ngoài)", "Ghi app.json"]],
+  [db, ["Trả dòng dữ liệu"]],
+];
+for (const [b, lines] of tasks) {
+  node("line", { x1: b.cx, y1: b.b + 4, x2: b.cx, y2: b.b + 40, stroke: C.line, "stroke-width": 2 });
+  text(b.cx, b.b + 76, lines, { size: 22, color: C.text, gap: 1.45 });
+}
+
+const waz = box(640, 690, 320, 120, "Wazuh", ["đọc log → cảnh báo, chặn"], { fill: C.fill.note, stroke: "#d99a2b", size: 24 });
+arrow(nginx.cx, 545, waz.x + 40, waz.y - 6, ["log"], { color: "gray", dashed: true, labelAt: "left", size: 18, width: 2.5 });
+arrow(api.cx, 580, waz.r - 40, waz.y - 6, ["log"], { color: "gray", dashed: true, labelAt: "right", size: 18, width: 2.5 });
+</script></body></html>

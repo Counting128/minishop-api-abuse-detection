@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Luồng đi</title><style>body{margin:0;background:#fff}</style></head>
+<body><svg width="1600" height="900"></svg>
+<script src="diagram.js"></script>
+<script>
+title("Luồng dữ liệu ĐI (request)", "Ví dụ: khách hàng đặt đơn, POST /api/orders");
+
+const Y = 250, H = 170, W = 260;
+const client = box(50, Y, W, H, "Client", ["Trình duyệt", "Postman"], { fill: C.fill.client, stroke: "#9aa3b0" });
+const nginx = box(463, Y, W, H, "Nginx", ["cổng 443"], { fill: C.fill.nginx, stroke: C.blue });
+const api = box(877, Y, W, H, "FastAPI", ["cổng 8000"], { fill: C.fill.api, dark: true });
+const db = box(1290, Y, W, H, "Cơ sở dữ liệu", ["PostgreSQL", "Redis"], { fill: C.fill.db, stroke: C.green });
+
+arrow(client.r + 6, client.cy, nginx.x - 8, nginx.cy, ["① HTTPS", "JSON + token"]);
+arrow(nginx.r + 6, nginx.cy, api.x - 8, api.cy, ["② chuyển tiếp", "mạng nội bộ"]);
+arrow(api.r + 6, api.cy, db.x - 8, db.cy, ["③ đọc / ghi", "dữ liệu"]);
+
+const tasks = [
+  [client, ["Gửi yêu cầu", "kèm access token"]],
+  [nginx, ["Mã hóa TLS", "Chặn IP xấu", "Giới hạn tốc độ"]],
+  [api, ["Kiểm token", "Kiểm quyền", "Kiểm dữ liệu"]],
+  [db, ["Lưu user, sản phẩm,", "đơn hàng, token"]],
+];
+for (const [b, lines] of tasks) {
+  node("line", { x1: b.cx, y1: b.b + 4, x2: b.cx, y2: b.b + 46, stroke: C.line, "stroke-width": 2 });
+  text(b.cx, b.b + 84, lines, { size: 22, color: C.text, gap: 1.45 });
+}
+
+text(800, 800, "Mỗi chặng đều có thể từ chối request: Nginx chặn IP và tốc độ, FastAPI chặn token, quyền và dữ liệu sai.", { size: 21, color: C.gray });
+</script></body></html>

@@ -10,6 +10,12 @@ fp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fp)
 
 
+def test_timestamp_without_zone_is_utc_not_local_time():
+    # Lỗi gặp trên lab 2026-11-11: gõ --since thiếu "Z" bị hiểu theo giờ máy → gộp nhầm các lượt chạy trước.
+    assert fp.parse_ts("2026-11-10T19:05:02") == fp.parse_ts("2026-11-10T19:05:02Z")
+    assert fp.parse_ts("2026-11-10T19:05:02+07:00") == fp.parse_ts("2026-11-10T12:05:02Z")
+
+
 def test_distinct_counts_each_key_once_and_expires_by_last_seen():
     # a lặp lại không tăng số đếm; b rơi khỏi cửa sổ 10 s khi tới t=12 (lần cuối thấy b là t=1).
     events = [(0, "a"), (1, "b"), (5, "a"), (9, "c"), (12, "d")]

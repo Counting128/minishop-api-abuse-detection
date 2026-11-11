@@ -13,7 +13,9 @@ Cài đặt: `backend/app/behavior.py` (Thiện, tuần 3); sự kiện ghi qua 
 
 ## 2. Ngưỡng khởi điểm (đặt trong `.env`, hiệu chỉnh bằng Locust)
 
-- **KB1**: ≥ 5 `username` **không tồn tại** khác nhau (`unknown_user`) từ một `src_ip` trong 600 giây (chốt 2026-11-10, §3). Con số 5/600 s vẫn là tạm, chờ baseline Locust trên lab.
+- **KB1**: ≥ 8 `username` **không tồn tại** khác nhau (`unknown_user`) từ một `src_ip` trong 600 giây (cách đếm chốt 2026-11-10, §3).
+  - **Con số 8 chốt 2026-11-11 (Bảo chốt, chờ Thiện xác nhận), thay cho 5**, từ số đo lab (`docs/report-week6.md` §4.6–§4.7): ở tải một NAT khoảng 86 lần đăng nhập / 10 phút với 2,5 % gõ sai username, ngưỡng 5 báo nhầm còn ngưỡng 8 thì không (61 phút, 0 sự kiện).
+  - **Cái giá phải nêu trong báo cáo:** KB1 chuẩn bị bắt ở request thứ 10 thay vì thứ 5 (đã mất 1 tài khoản trước cảnh báo); lách bằng rải IP giả cần 72 IP thay vì 125 cho 500 combo; và ngưỡng 8 vẫn báo nhầm khi một IP có khoảng 120 lần đăng nhập / 10 phút với 8 % gõ sai username.
 - **KB2**: ≥ 5 ID đơn hàng khác nhau không thuộc user, trên một **user** (`user_id`), trong 300 giây.
 - **Tín hiệu phụ KB1** (`login_fail_global`): tổng số đăng nhập lỗi toàn hệ thống (chỉ để cảnh báo). Ngưỡng tạm `50` lần
   trong `60` giây — bộ đếm nhạy nhất với traffic thật, **phải hiệu chỉnh bằng Locust** (điểm 5 tuần 4).

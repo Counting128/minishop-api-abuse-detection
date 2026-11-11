@@ -22,14 +22,19 @@ import argparse
 import json
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 FAIL_RESULTS = ("unknown_user", "wrong_password")
 
 
 def parse_ts(value: str) -> float:
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    """ISO 8601 → epoch. Không ghi múi giờ thì hiểu là UTC (log luôn là UTC), KHÔNG phải giờ địa phương của máy:
+    gõ thiếu chữ Z ở --since mà hiểu theo giờ máy thì mốc lệch nhiều giờ và gộp nhầm cả các lượt chạy trước."""
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
 
 
 def max_distinct_in_window(events: list[tuple[float, str]], window: float) -> int:
@@ -117,7 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     out = analyze(records, args.kb1_window, args.global_window)
 
-    print(f"Khoảng có dữ liệu : {out['span_s']:.0f} s ({len(records)} lần login)")
+    first, last = (datetime.fromtimestamp(records[i]["_t"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") for i in (0, -1))
+    print(f"Khoảng có dữ liệu : {first} → {last} = {out['span_s']:.0f} s ({len(records)} lần login)")
     if out["span_s"] < args.kb1_window:
         print(f"  ! ngắn hơn cửa sổ {args.kb1_window:.0f} s: các số 'nhiều nhất trong cửa sổ' chỉ là cận dưới")
     for name in sorted(out["results"]):

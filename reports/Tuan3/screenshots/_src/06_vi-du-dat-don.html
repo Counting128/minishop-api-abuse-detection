@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Ví dụ đặt đơn</title><style>body{margin:0;background:#fff}</style></head>
+<body><svg width="1600" height="900"></svg>
+<script src="diagram.js"></script>
+<script>
+title("Ví dụ: khách hàng đặt 2 cái Sản phẩm 03", "Dữ liệu đi xuôi (trên) và trả ngược về (dưới)");
+
+const Y = 330, H = 180, W = 260;
+const client = box(50, Y, W, H, "Client", ["Khách #7"], { fill: C.fill.client, stroke: "#9aa3b0" });
+const nginx = box(463, Y, W, H, "Nginx", ["kiểm IP, tốc độ"], { fill: C.fill.nginx, stroke: C.blue });
+const api = box(877, Y, W, H, "FastAPI", ["kiểm token, role,", "dữ liệu"], { fill: C.fill.api, dark: true });
+const db = box(1290, Y, W, H, "Cơ sở dữ liệu", ["lưu đơn #231"], { fill: C.fill.db, stroke: C.green });
+
+const up = Y + 45, down = Y + H - 45;
+text(60, Y - 26, "CHIỀU ĐI →", { size: 24, weight: 700, color: C.navy, anchor: "start" });
+arrow(client.r + 6, up, nginx.x - 8, up, ["{sản phẩm 3,", "số lượng 2}"]);
+arrow(nginx.r + 6, up, api.x - 8, up, ["giữ nguyên"]);
+arrow(api.r + 6, up, db.x - 8, up, ["lấy giá 199.000đ", "→ lưu đơn"]);
+
+text(60, Y + H + 52, "← CHIỀU VỀ", { size: 24, weight: 700, color: C.green, anchor: "start" });
+arrow(db.x - 6, down, api.r + 8, down, ["đơn #231"], { color: "green", labelAt: "below" });
+arrow(api.x - 6, down, nginx.r + 8, down, ["{id 231,", "tổng 398.000đ}"], { color: "green", labelAt: "below" });
+arrow(nginx.x - 6, down, client.r + 8, down, ["201 Created"], { color: "green", labelAt: "below" });
+
+node("rect", { x: 260, y: 800, width: 1080, height: 62, rx: 12, fill: C.fill.note, stroke: "#d99a2b", "stroke-width": 2 });
+text(800, 840, "Client chỉ gửi mã sản phẩm và số lượng. Giá và tổng tiền do server tự tính.", { size: 22, weight: 600 });
+</script></body></html>

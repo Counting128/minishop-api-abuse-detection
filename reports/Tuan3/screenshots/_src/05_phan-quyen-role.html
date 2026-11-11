@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Phân quyền role</title><style>body{margin:0;background:#fff}</style></head>
+<body><svg width="1600" height="900"></svg>
+<script src="diagram.js"></script>
+<script>
+title("Phân quyền theo 4 role", "Mỗi role chỉ được gọi các chức năng có dấu ✓ · sai role → 403");
+
+const cols = ["Chức năng", "Khách hàng", "Nhân viên", "Quản lý", "Quản trị"];
+const widths = [560, 230, 230, 230, 230];
+const rows = [
+  ["Xem sản phẩm, đăng ký", "✓", "✓", "✓", "✓"],
+  ["Sửa hồ sơ của mình", "✓", "✓", "✓", "✓"],
+  ["Đặt đơn, hủy đơn của mình", "✓", "", "", ""],
+  ["Xem và xử lý mọi đơn", "", "✓", "✓", "✓"],
+  ["Thêm / sửa / xóa sản phẩm", "", "", "✓", "✓"],
+  ["Quản lý tài khoản, đổi role", "", "", "", "✓"],
+];
+const X0 = 60, Y0 = 160, RH = 82;
+let x = X0;
+cols.forEach((c, i) => {
+  node("rect", { x, y: Y0, width: widths[i], height: RH, fill: C.navy, stroke: "#fff", "stroke-width": 2 });
+  text(i === 0 ? x + 28 : x + widths[i] / 2, Y0 + 51, c, { size: 25, weight: 700, color: "#fff", anchor: i === 0 ? "start" : "middle" });
+  x += widths[i];
+});
+rows.forEach((row, r) => {
+  let x = X0;
+  const y = Y0 + RH * (r + 1);
+  row.forEach((cell, i) => {
+    node("rect", { x, y, width: widths[i], height: RH, fill: r % 2 ? "#f7f9fc" : "#fff", stroke: C.line, "stroke-width": 1.5 });
+    if (i === 0) text(x + 28, y + 51, cell, { size: 24, anchor: "start" });
+    else text(x + widths[i] / 2, y + 54, cell || "—", { size: cell ? 34 : 24, weight: 700, color: cell ? C.green : "#c5cdd8" });
+    x += widths[i];
+  });
+});
+
+text(800, 810, "Role đọc từ cơ sở dữ liệu ở mỗi lần gọi (không nằm trong token) → đổi role có hiệu lực ngay.", { size: 22, color: C.gray });
+</script></body></html>

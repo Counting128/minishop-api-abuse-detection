@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Sinh token</title><style>body{margin:0;background:#fff}</style></head>
+<body><svg width="1600" height="900"></svg>
+<script src="diagram.js"></script>
+<script>
+title("Quá trình sinh và dùng token");
+
+const XC = 260, XA = 800, XD = 1340, TOP = 135, HEAD = 70;
+const heads = [
+  [XC, "Client", C.fill.client, "#9aa3b0", false],
+  [XA, "FastAPI", C.fill.api, C.navy, true],
+  [XD, "Cơ sở dữ liệu", C.fill.db, C.green, false],
+];
+for (const [x, t, fill, stroke, dark] of heads) {
+  node("line", { x1: x, y1: TOP + HEAD, x2: x, y2: 870, stroke: "#c5cdd8", "stroke-width": 2.5, "stroke-dasharray": "6 6" });
+  box(x - 140, TOP, 280, HEAD, t, [], { fill, stroke, dark, size: 26 });
+}
+
+let y = 268;
+const STEP = 66;
+const call = (x1, x2, label, color = "navy") => {
+  const dir = x2 > x1 ? 1 : -1;
+  arrow(x1 + dir * 4, y, x2 - dir * 8, y, [label], { color, dashed: color === "green", size: 20, width: 2.5 });
+  y += STEP;
+};
+
+call(XC, XA, "1. Đăng nhập: username + mật khẩu");
+call(XA, XD, "2. Tìm user, lấy mã băm mật khẩu");
+// Bước 3 xử lý ngay trong FastAPI
+node("rect", { x: XA - 440, y: y - 32, width: 880, height: 50, rx: 10, fill: C.fill.note, stroke: "#d99a2b", "stroke-width": 2 });
+text(XA, y, "3. So mật khẩu (Argon2) đúng → tạo access token (JWT, 5 phút) + refresh token (24 giờ)", { size: 20, weight: 600 });
+y += STEP;
+call(XA, XD, "4. Lưu mã băm refresh token (Redis)");
+call(XA, XC, "5. Trả access token + cookie refresh", "green");
+
+node("line", { x1: 60, y1: y - 30, x2: 1540, y2: y - 30, stroke: C.line, "stroke-width": 1.5 });
+call(XC, XA, "6. Gọi API, gửi kèm access token");
+call(XA, XC, "7. Kiểm chữ ký, còn hạn → trả dữ liệu", "green");
+call(XC, XA, "8. Hết 5 phút: gửi cookie refresh");
+call(XA, XC, "9. Cấp access token mới", "green");
+</script></body></html>

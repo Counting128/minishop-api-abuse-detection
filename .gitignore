@@ -53,7 +53,9 @@ Thumbs.db
 .claude
 
 # --- File báo cáo (report) ---
-reports/
+*.pdf
+*.docx
+Slide_Tuan2.html
 
 # Override Docker chỉ cho máy dev (mạng con), KHÔNG commit
 deploy/compose.dev.yml
