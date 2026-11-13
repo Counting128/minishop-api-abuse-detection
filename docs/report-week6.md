@@ -120,10 +120,10 @@ p95 (tuần 8–9), video demo.
 
 ### 4.1. Lách ngưỡng — máy dev, trạng thái "chỉ phát hiện" (2026-11-10)
 
-| Lượt | Lệnh | Sự kiện behavior | Thiệt hại | Control quyết định nào chặn |
-|---|---|---|---|---|
-| KB1 rải IP + chậm | `kb1_stuffing.py --xff-ips 125 --delay 1.3` (500 combo, 696 s, 0,7 req/s, 4 tài khoản/IP) | **0** (không `stuffing_suspect`, không `login_fail_global`) | 5/5 tài khoản yếu bị chiếm | Với **IP giả qua XFF**: `TRUST_ANY_XFF=off` quy mọi request về 1 IP → bị bắt lại (cần chạy B4 để có số). Với **IP thật** (botnet/proxy): **không control nào chặn** — mật khẩu yếu đúng thì đăng nhập được |
-| KB2 dò chậm | `kb2_bola.py --range 1-8 --delay 80 --no-invoice` (641 s, 1 ID / 80 s) | **0** (không `bola_suspect`) | Before: 8/8 đơn người khác đọc được | `OBJECT_AUTHZ=on` → 404 mọi ID, thiệt hại = 0 dù không phát hiện (trừ `/invoice` cố ý mở) |
+| Lượt              | Lệnh                                                                                      | Sự kiện behavior                                            | Thiệt hại                           | Control quyết định nào chặn                                                                                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| KB1 rải IP + chậm | `kb1_stuffing.py --xff-ips 125 --delay 1.3` (500 combo, 696 s, 0,7 req/s, 4 tài khoản/IP) | **0** (không `stuffing_suspect`, không `login_fail_global`) | 5/5 tài khoản yếu bị chiếm          | Với **IP giả qua XFF**: `TRUST_ANY_XFF=off` quy mọi request về 1 IP → bị bắt lại (cần chạy B4 để có số). Với **IP thật** (botnet/proxy): **không control nào chặn** — mật khẩu yếu đúng thì đăng nhập được |
+| KB2 dò chậm       | `kb2_bola.py --range 1-8 --delay 80 --no-invoice` (641 s, 1 ID / 80 s)                    | **0** (không `bola_suspect`)                                | Before: 8/8 đơn người khác đọc được | `OBJECT_AUTHZ=on` → 404 mọi ID, thiệt hại = 0 dù không phát hiện (trừ `/invoice` cố ý mở)                                                                                                                  |
 
 Ghi chú:
 
