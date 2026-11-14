@@ -93,10 +93,13 @@ add_block() {
 
     echo "$(date +%s)" > "${LOCK_DIR}/${ip}"
 
+    # Tiến trình hẹn giờ gỡ chặn PHẢI đóng stdin/stdout/stderr thừa kế từ wazuh-execd. Nếu không, execd
+    # chờ các ống này đóng (tức chờ đủ BLOCK_DURATION) rồi mới chạy active response kế tiếp: đo trên lab
+    # 2026-11-14, lệnh thu hồi token của rule 100220 bị trễ 188 s vì một lượt chặn IP trước đó.
     (
         sleep "${BLOCK_DURATION}"
         remove_block "${ip}"
-    ) &
+    ) </dev/null >/dev/null 2>&1 &
     disown
 
     return 0
