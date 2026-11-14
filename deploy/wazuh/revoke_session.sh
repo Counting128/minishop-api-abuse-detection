@@ -1,15 +1,19 @@
 #!/bin/bash
 # revoke_session.sh — Wazuh active response: thu hồi token / khóa tài khoản qua API internal
 #
-# Rule 100220 (bola_suspect)  → revoke theo user_id
-# Rule 100261 (leo quyền KB4) → lock tài khoản
+# Rule 100220 (bola_suspect)  → POST /internal/revoke {"user_id": N}  (token cấp trước mốc này chết)
+# Rule 100261 (leo quyền KB4) → POST /internal/lock   {"user_id": N}  (khóa đăng nhập + thu hồi token)
+#
+# Wazuh gọi script trên agent (Web Server) và đưa alert dạng JSON qua stdin (docs/wazuh-response.md).
+# Active response này không có trạng thái: không có bước "delete" để hoàn tác.
+# KHÔNG ghi INTERNAL_API_KEY ra log.
 
 set -euo pipefail
 
-# ── Cấu hình ──
-INTERNAL_URL="http://127.0.0.1:8081"
-ENV_FILE="/home/mini-shop-vm/DoAnCN/.env"
-LOG_FILE="/var/ossec/logs/active-responses.log"
+# ── Cấu hình (ghi đè bằng biến môi trường khi thử ngoài lab) ──
+INTERNAL_URL="${MINISHOP_INTERNAL_URL:-http://127.0.0.1:8081}"
+ENV_FILE="${MINISHOP_ENV_FILE:-/home/mini-shop-vm/DoAnCN/.env}"
+LOG_FILE="${MINISHOP_AR_LOG:-/var/ossec/logs/active-responses.log}"
 
 # ── Hàm ghi log ──
 log_msg() {
@@ -23,53 +27,92 @@ if [[ ! -f "${ENV_FILE}" ]]; then
     log_msg "ERROR: không tìm thấy ${ENV_FILE}"
     exit 1
 fi
-INTERNAL_KEY=$(grep -E '^INTERNAL_API_KEY=' "${ENV_FILE}" | head -1 | cut -d'=' -f2-)
+INTERNAL_KEY=$(grep -E '^INTERNAL_API_KEY=' "${ENV_FILE}" | head -1 | cut -d'=' -f2- | tr -d '\r"' || true)
 if [[ -z "${INTERNAL_KEY}" ]]; then
     log_msg "ERROR: INTERNAL_API_KEY trống trong ${ENV_FILE}"
     exit 1
 fi
 
 # ── Đọc input từ Wazuh (JSON qua stdin) ──
-read -r INPUT_JSON
+read -r INPUT_JSON || true
 
-eval "$(echo "${INPUT_JSON}" | python3 -c "
-import sys, json
+# Lấy đúng 4 trường cần dùng, in ra một dòng cách nhau bằng dấu cách. Chỉ giữ chữ số (và [a-z] cho
+# command) nên không có gì từ alert được shell diễn giải — không dùng eval trên dữ liệu của alert.
+PARSED=$(printf '%s' "${INPUT_JSON}" | python3 -c '
+import json, re, sys
+
+def digits(value):
+    text = str(value if value is not None else "")
+    return text if re.fullmatch(r"[0-9]{1,18}", text) else "-"
+
 try:
     data = json.load(sys.stdin)
-    alert = data.get('parameters', {}).get('alert', {})
-    rule_id = alert.get('rule', {}).get('id', '')
-    user_id = alert.get('data', {}).get('user_id', '')
-    srcip = alert.get('data', {}).get('srcip', '')
-    event_type = alert.get('data', {}).get('event_type', '')
-    target_user_id = alert.get('data', {}).get('target_user_id', '')
-    print(f'RULE_ID=\"{rule_id}\"')
-    print(f'USER_ID=\"{user_id}\"')
-    print(f'TARGET_USER_ID=\"{target_user_id}\"')
-    print(f'SRCIP=\"{srcip}\"')
-    print(f'EVENT_TYPE=\"{event_type}\"')
-except:
-    print('RULE_ID=\"\"')
-    print('USER_ID=\"\"')
-    print('TARGET_USER_ID=\"\"')
-    print('SRCIP=\"\"')
-    print('EVENT_TYPE=\"\"')
-" 2>/dev/null)"
+    alert = data.get("parameters", {}).get("alert", {})
+    fields = alert.get("data", {})
+    command = str(data.get("command", "add"))
+    command = command if re.fullmatch(r"[a-z]{1,16}", command) else "add"
+    print(command, digits(alert.get("rule", {}).get("id")), digits(fields.get("user_id")),
+          digits(fields.get("target_user_id")))
+except Exception:
+    print("add - - -")
+' 2>/dev/null || echo "add - - -")
+
+read -r COMMAND RULE_ID USER_ID TARGET_USER_ID <<< "${PARSED}"
+
+if [[ "${COMMAND}" != "add" ]]; then
+    # Wazuh chỉ gửi "delete" cho active response có timeout; ở đây không có gì để hoàn tác.
+    exit 0
+fi
+
+# ── Gọi API internal; in ra mã HTTP ("000" nếu không kết nối được) ──
+call_internal() {
+    local path="$1" body="$2" code
+    code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 \
+        -X POST "${INTERNAL_URL}${path}" \
+        -H "Content-Type: application/json" \
+        -H "X-Internal-Key: ${INTERNAL_KEY}" \
+        -d "${body}" 2>/dev/null) || true
+    echo "${code:-000}"
+}
 
 # ── Xử lý theo rule_id ──
 case "${RULE_ID}" in
     100220)
-        # KB2: BOLA — thu hồi token user đang dò
-        if [[ -z "${USER_ID}" ]]; then
-            log_msg "ERROR: rule ${RULE_ID} (bola_suspect) không có user_id"
+        # KB2: BOLA — thu hồi mọi token đang có của user đang dò (đăng nhập lại vẫn được).
+        if [[ "${USER_ID}" == "-" ]]; then
+            log_msg "ERROR: rule ${RULE_ID} (bola_suspect) không có user_id hợp lệ"
             exit 1
         fi
-        log_msg "ACTION: rule ${RULE_ID} (bola_suspect) — thu hồi token user=${USER_ID} từ ${SRCIP}"
-
-        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
-            -X POST "${INTERNAL_URL}/internal/revoke" \
-            -H "Content-Type: application/json" \
-            -H "X-Internal-Key: ${INTERNAL_KEY}" \
-            -d "{\"user_id\": \"${USER_ID}\"}")
-
+        HTTP_CODE=$(call_internal "/internal/revoke" "{\"user_id\": ${USER_ID}}")
         if [[ "${HTTP_CODE}" == "200" ]]; then
-            log_msg "OK: thu
+            log_msg "REVOKE: rule ${RULE_ID} (bola_suspect) — thu hồi token user=${USER_ID} thành công"
+        else
+            log_msg "ERROR: rule ${RULE_ID} (bola_suspect) — thu hồi token user=${USER_ID} thất bại (HTTP ${HTTP_CODE})"
+            exit 1
+        fi
+        ;;
+    100261)
+        # KB4: leo quyền — khóa tài khoản vừa tự đổi role (lock cũng thu hồi token hiện có).
+        # Sự kiện audit role_change mang target_user_id; user_id là dự phòng.
+        LOCK_ID="${TARGET_USER_ID}"
+        if [[ "${LOCK_ID}" == "-" ]]; then
+            LOCK_ID="${USER_ID}"
+        fi
+        if [[ "${LOCK_ID}" == "-" ]]; then
+            log_msg "ERROR: rule ${RULE_ID} (role_change) không có target_user_id/user_id hợp lệ"
+            exit 1
+        fi
+        HTTP_CODE=$(call_internal "/internal/lock" "{\"user_id\": ${LOCK_ID}}")
+        if [[ "${HTTP_CODE}" == "200" ]]; then
+            log_msg "LOCK: rule ${RULE_ID} (role_change) — khóa tài khoản user=${LOCK_ID} thành công"
+        else
+            log_msg "ERROR: rule ${RULE_ID} (role_change) — khóa tài khoản user=${LOCK_ID} thất bại (HTTP ${HTTP_CODE})"
+            exit 1
+        fi
+        ;;
+    *)
+        log_msg "SKIP: rule '${RULE_ID}' không thuộc active response này"
+        ;;
+esac
+
+exit 0

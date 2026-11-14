@@ -86,7 +86,7 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 - After: chỉ 1 tài khoản bị chiếm trước khi active response kịp chặn IP. Sau khi `block_ip.sh` ADD, mọi request tiếp theo từ Kali (192.168.50.10) bị nginx trả 403 Forbidden.
 - Thời gian After ngắn hơn vì IP bị chặn sớm → các request sau nhận 403 ngay, không cần xử lý auth.
 
-**Ảnh:** `15-54-38` (Before chạy), `15-59-18` (Before kết quả 5 thành công), `16-05-17` (After kết quả 1 thành công).
+**Ảnh:** `KB1_before_stuffing_start.png` (Before chạy), `KB1_before_result_5of5.png` (Before kết quả 5 thành công), `KB1_after_result_1of5_ipblocked.png` (After kết quả 1 thành công).
 
 ### 4.3. Kết quả kiểm thử KB2 — BOLA (Broken Object Level Authorization)
 
@@ -104,7 +104,7 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 - After: `OBJECT_AUTHZ=on` kiểm tra quyền sở hữu → mọi ID đều trả 401 (access token hết hạn / bị thu hồi bởi active response). Invoice lấy được: 0.
 - Tầng control quyết định (`OBJECT_AUTHZ`) chặn hoàn toàn, active response bổ sung thêm lớp thu hồi token.
 
-**Ảnh:** `16-13-57` (Before: 20 invoice leaked), `16-17-09` (After: 0 invoice, toàn 401).
+**Ảnh:** `KB2_before_invoice_leak20.png` (Before: 20 invoice leaked), `KB2_after_orders_401.png` (After: 0 invoice, toàn 401), `KB2_login_403_ipblocked.png` (login 403 do IP Kali còn trong blocklist từ KB1 — xem §6).
 
 ### 4.4. Kết quả kiểm thử KB3a — Token Leak qua Referer Header
 
@@ -122,7 +122,7 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 
 **Collector setup:** Tạo cert tự ký cho Kali (`openssl req -x509 -newkey ec ...`), chạy HTTPS server trên port 8443.
 
-**Ảnh:** `16-42-42` (collector setup), `16-46-22` (Client VM browser mở kb3a page), `16-53-30` + `16-53-56` (Before: collector bắt token, replay 200), `16-57-09` (After: access_token= rỗng).
+**Ảnh:** `KB3a_collector_setup.png` (collector setup), `KB3a_victim_page.png` (Client VM browser mở kb3a page), `KB3a_before_token_leaked.png` (Before: collector bắt token, replay 200), `KB3a_curl_referer.png` (dùng curl giả lập Referer — xem §6), `KB3a_after_referer_empty.png` (After: `access_token=` rỗng).
 
 ### 4.5. Kết quả kiểm thử KB3b — Refresh Token Reuse
 
@@ -138,7 +138,7 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 - Before: `TOKEN_ROTATION=off` → refresh token dùng lại được vô thời hạn (đến khi hết TTL 1 ngày). Kẻ tấn công đánh cắp cookie có thể dùng song song với nạn nhân, Wazuh không biết.
 - After (DPoP=on): token gắn với khóa client (`cnf.jkt`). Kẻ tấn công có cookie nhưng không có khóa → server từ chối ở bước kiểm DPoP proof (401). Quan trọng: việc từ chối xảy ra **trước** bước khai tử family → nạn nhân không bị ảnh hưởng (khác với rotation-only, nơi cả hai mất token).
 
-**Ảnh:** `16-59-30` (Before: tấn công THÀNH CÔNG), `17-02-00` (After: 401, DPoP chặn, family KHÔNG bị khai tử).
+**Ảnh:** `KB3b_before_reuse_success.png` (Before: tấn công THÀNH CÔNG, `TOKEN_ROTATION=off`), `KB3b_after_dpop_blocked.png` (After: 401, DPoP chặn, family KHÔNG bị khai tử).
 
 ### 4.6. Kết quả kiểm thử KB4 — Mass Assignment / Leo Quyền
 
@@ -156,7 +156,7 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 - After: `PROPERTY_AUTHZ=on` → schema whitelist chỉ nhận `full_name`, `email`. Trường `role` bị loại → 422, role giữ nguyên.
 - Wazuh alert 100261 chỉ fire ở Before (khi role thực sự bị thay đổi). Active response E2 (`revoke_session.sh`) khóa tài khoản kẻ tấn công ngay sau đó — tuy nhiên ở Before thiệt hại đã xảy ra.
 
-**Ảnh:** `16-19-46` + `16-20-13` (Before: leo quyền thành công, đọc 5 đơn), `16-22-30` (After: 422 bị chặn).
+**Ảnh:** `KB4_before_privesc.png` + `KB4_before_privesc_alt.png` (Before: leo quyền thành công, đọc 5 đơn), `KB4_after_blocked_422.png` (After: 422 bị chặn).
 
 ### 4.7. Wazuh Dashboard
 
@@ -174,7 +174,7 @@ Sau khi import rules và chạy lại KB1 + KB2 After, Dashboard hiện **6 aler
 Rule 100261 (KB4 leo quyền, level 12) fire lúc 16:19:37 — trước khi import rules nên chỉ thấy khi mở rộng
 time range sang Last 2 hours.
 
-**Ảnh:** `17-34-12` (Dashboard 6 alerts level ≥ 10), `17-40-56` (Dashboard rule 100261).
+**Ảnh:** `wazuh_alerts_level10.png` (Dashboard 6 alerts level ≥ 10), `wazuh_kb4_100261.png` (Dashboard rule 100261).
 
 ### 4.8. Active Response Log
 
@@ -196,7 +196,7 @@ Log trên Web Server (`/var/ossec/logs/active-responses.log`) ghi nhận đầy 
 Active response hoạt động đúng: nhận alert từ Wazuh Manager → chạy script trên agent (Web Server) →
 chặn/gỡ IP tự động. Blocklist hiện tại: `192.168.50.10 1;` (Kali đang bị chặn).
 
-**Ảnh:** `16-23-07` (active response log ban đầu), `17-43-43` (active response log đầy đủ + blocklist.map).
+**Ảnh:** `AR_log_blockip_1.png` (active response log ban đầu), `AR_log_blockip_2_blocklist.png` (active response log đầy đủ + blocklist.map).
 
 ## 5. Bảng tổng hợp kết quả Before/After
 
@@ -222,30 +222,30 @@ chặn/gỡ IP tự động. Blocklist hiện tại: `192.168.50.10 1;` (Kali đ
 
 | STT | File | Nội dung | KB |
 |---|---|---|---|
-| 1 | `15-54-38` | KB1 Before — chạy stuffing 500 combos, login thành công "trang" | KB1 Before |
-| 2 | `15-59-18` | KB1 Before — kết quả: 5 thành công, 495 thất bại | KB1 Before |
-| 3 | `16-05-17` | KB1 After — kết quả: 1 thành công, 499 thất bại (IP blocked) | KB1 After |
-| 4 | `16-12-09` | KB2 Before — 403 do IP bị block từ KB1 (cần gỡ IP) | Lỗi |
-| 5 | `16-13-57` | KB2 Before — Invoice lấy được: 20 (thành công) | KB2 Before |
-| 6 | `16-17-09` | KB2 After — Invoice lấy được: 0 (toàn 401) | KB2 After |
-| 7 | `16-19-46` | KB4 Before — Leo quyền THÀNH CÔNG, customer → admin, đọc 5 đơn | KB4 Before |
-| 8 | `16-20-13` | KB4 Before — (cùng nội dung, góc khác) | KB4 Before |
-| 9 | `16-22-30` | KB4 After — 422 Unprocessable, BỊ CHẶN, role giữ nguyên customer | KB4 After |
-| 10 | `16-23-07` | Active response log ban đầu (block_ip.sh ADD/REMOVE) | AR Log |
-| 11 | `16-42-42` | KB3a — Tạo cert Kali + chạy collector HTTPS 8443 | KB3a Setup |
-| 12 | `16-46-10` | KB3a — (cùng nội dung collector setup) | KB3a Setup |
-| 13 | `16-46-22` | KB3a Before — Client VM browser mở trang kb3a, token trên URL | KB3a Before |
-| 14 | `16-53-30` | KB3a Before — Collector bắt token từ Referer, replay /api/me → 200 | KB3a Before |
-| 15 | `16-53-40` | KB3a Before — curl command giả lập Referer | KB3a Before |
-| 16 | `16-53-56` | KB3a Before — Collector output (token extracted, replay 200) | KB3a Before |
-| 17 | `16-57-09` | KB3a After — Referer: access_token= (rỗng, không lấy được) | KB3a After |
-| 18 | `16-59-30` | KB3b Before — Tấn công THÀNH CÔNG (refresh token reuse) | KB3b Before |
-| 19 | `17-02-00` | KB3b After — DPoP chặn, 401, family KHÔNG bị khai tử | KB3b After |
-| 20 | `17-34-12` | Wazuh Dashboard — 6 alerts level ≥ 10 (100210, 100211, 100220) | Dashboard |
-| 21 | `17-40-56` | Wazuh Dashboard — rule 100261 (KB4 leo quyền, level 12) | Dashboard |
-| 22 | `17-43-43` | Active response log đầy đủ + blocklist.map content | AR Log |
-| 23 | `17-45-19` | Source code block_ip.sh trong nano | AR Code |
-| 24 | `17-45-37` | Source code revoke_session.sh trong nano | AR Code |
+| 1 | `KB1_before_stuffing_start.png` | KB1 Before — chạy stuffing 500 combos, login thành công "trang" | KB1 Before |
+| 2 | `KB1_before_result_5of5.png` | KB1 Before — kết quả: 5 thành công, 495 thất bại | KB1 Before |
+| 3 | `KB1_after_result_1of5_ipblocked.png` | KB1 After — kết quả: 1 thành công, 499 thất bại (IP blocked) | KB1 After |
+| 4 | `KB2_login_403_ipblocked.png` | KB2 — login 403 do IP Kali còn trong blocklist từ KB1 (xem §6) | Lỗi vận hành |
+| 5 | `KB2_before_invoice_leak20.png` | KB2 Before — Invoice lấy được: 20 (thành công) | KB2 Before |
+| 6 | `KB2_after_orders_401.png` | KB2 After — Invoice lấy được: 0 (toàn 401) | KB2 After |
+| 7 | `KB4_before_privesc.png` | KB4 Before — Leo quyền THÀNH CÔNG, customer → admin, đọc 5 đơn | KB4 Before |
+| 8 | `KB4_before_privesc_alt.png` | KB4 Before — (cùng nội dung, góc khác) | KB4 Before |
+| 9 | `KB4_after_blocked_422.png` | KB4 After — 422 Unprocessable, BỊ CHẶN, role giữ nguyên customer | KB4 After |
+| 10 | `AR_log_blockip_1.png` | Active response log ban đầu (block_ip.sh ADD/REMOVE) | AR Log |
+| 11 | `KB3a_collector_setup.png` | KB3a — Tạo cert Kali + chạy collector HTTPS 8443 | KB3a Setup |
+| 12 | `KB3a_collector_setup_alt.png` | KB3a — (cùng nội dung collector setup) | KB3a Setup |
+| 13 | `KB3a_victim_page.png` | KB3a Before — Client VM browser mở trang kb3a, token trên URL | KB3a Before |
+| 14 | `KB3a_before_token_leaked.png` | KB3a Before — Collector bắt token từ Referer, replay /api/me → 200 | KB3a Before |
+| 15 | `KB3a_before_token_leaked_alt.png` | KB3a Before — Collector bắt token (ảnh crop) | KB3a Before |
+| 16 | `KB3a_after_referer_empty.png` | KB3a After — Referer: `access_token=` rỗng, không lấy được token | KB3a After |
+| 17 | `KB3a_curl_referer.png` | KB3a — curl giả lập Referer header (xem §6 issue 3) | KB3a |
+| 18 | `KB3b_before_reuse_success.png` | KB3b Before — Tấn công THÀNH CÔNG (refresh token reuse) | KB3b Before |
+| 19 | `KB3b_after_dpop_blocked.png` | KB3b After — DPoP chặn, 401, family KHÔNG bị khai tử | KB3b After |
+| 20 | `wazuh_alerts_level10.png` | Wazuh Dashboard — 6 alerts level ≥ 10 (100210, 100211, 100220) | Dashboard |
+| 21 | `wazuh_kb4_100261.png` | Wazuh Dashboard — rule 100261 (KB4 leo quyền, level 12) | Dashboard |
+| 22 | `AR_log_blockip_2_blocklist.png` | Active response log đầy đủ + blocklist.map content | AR Log |
+| 23 | `AR_block_ip_script.png` | Source code block_ip.sh trong nano | AR Code |
+| 24 | `AR_revoke_session_script.png` | Source code revoke_session.sh trong nano | AR Code |
 
 ## 8. Việc còn lại
 
