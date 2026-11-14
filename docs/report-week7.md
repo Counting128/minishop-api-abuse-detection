@@ -18,7 +18,7 @@ Hoàn thành mảng **active response** (đề cương tuần 7, Thiện phụ t
 
 ### E. Active response (điểm 8, Thiện)
 
-- [x] E1. Script `block_ip.sh`: rule 100210 (stuffing) / 100241 (hammering) → ghi IP vào `blocklist.map` + `nginx -s reload`, tự gỡ sau 15 phút.
+- [x] E1. Script `block_ip.sh`: rule 100210 (stuffing) / 100241 (hammering) → ghi IP vào `blocklist.map` + `nginx -s reload`, hẹn giờ tự gỡ sau 15 phút (cơ chế có; lần tự gỡ ở đúng 900 s chưa chụp được, xem T1).
 - [x] E2. Script `revoke_session.sh`: rule 100220 (BOLA) / 100261 (leo quyền) → gọi `/internal/revoke` (thu hồi token) và `/internal/lock` (khóa tài khoản).
 - [x] E3. Cấu hình `ossec.conf` active response gắn `<rules_id>` (100210, 100241 cho E1; 100220, 100261 cho E2).
 - [x] E4. Import `minishop_rules.xml` vào `local_rules.xml` trên Wazuh Server (rules 100100–100261).
@@ -28,7 +28,8 @@ Hoàn thành mảng **active response** (đề cương tuần 7, Thiện phụ t
 
 - [x] F1. KB1 Before + After trên lab (credential stuffing).
 - [x] F2. KB2 Before + After trên lab (BOLA).
-- [x] F3. KB3a Before + After trên lab (token leak qua Referer).
+- [x] F3. KB3a Before + After trên lab (token leak qua Referer). **Làm lại bằng trình duyệt thật 2026-11-15**
+  (Chrome qua SSH SOCKS tunnel): Before rò token + replay 200, After Referer chỉ còn origin (§4.4).
 - [x] F4. KB3b Before + After trên lab (refresh token reuse).
 - [x] F5. KB4 Before + After trên lab (mass assignment / leo quyền).
 - [x] F6. Wazuh Dashboard screenshot (rule level ≥ 10).
@@ -37,10 +38,13 @@ Hoàn thành mảng **active response** (đề cương tuần 7, Thiện phụ t
 
 ## 3. Tiêu chí hoàn thành tuần 7
 
-- [x] **T1.** Active response E1 (block IP) chạy đầu-cuối: KB1 After → Wazuh alert 100210 → `block_ip.sh` ADD → IP bị chặn (403) → tự gỡ sau 15 phút.
+- [~] **T1.** Active response E1 (block IP) chạy đầu-cuối: KB1 After → Wazuh alert 100210 → `block_ip.sh` ADD → IP bị chặn (403). **Phần ADD + chặn 403 đã đạt** (§4.2, lượt 2026-11-15); **phần tự gỡ ở đúng 900 s thì CHƯA quan sát được** — mọi dòng `REMOVE` trong log đều do gỡ tay (§4.8). Còn thiếu một lượt để nguyên 15 phút cho bộ hẹn giờ tự gỡ.
 - [x] **T2.** Active response E2 (revoke/lock) chạy đầu-cuối: KB2 After → Wazuh alert 100220 → `revoke_session.sh` → token bị thu hồi (401).
+  Đạt **2026-11-15 00:13** (giờ lab), sau khi sửa hai lỗi script (§6 mục 6, 7) — không phải ngày 2026-11-14 như bản
+  đầu của báo cáo này ghi: lúc đó `revoke_session.sh` bị cắt cụt và chưa chạy lần nào.
 - [x] **T3.** Wazuh Dashboard hiện đủ các custom rule: 100210, 100211, 100220, 100261 ở level ≥ 10.
-- [x] **T4.** Có ảnh chụp đầy đủ cả Before/After cho 4 kịch bản + Dashboard + active response log.
+- [x] **T4.** Có ảnh chụp đầy đủ cả Before/After cho 4 kịch bản + Dashboard + active response log. KB3a bằng trình
+  duyệt thật bổ sung 2026-11-15 (F3).
 - [x] **T5.** Code active response đã push lên GitHub.
 
 ## 4. Kết quả đã có
@@ -59,12 +63,20 @@ sudo systemctl restart wazuh-manager
 
 Sau khi sửa, toàn bộ rules 100100–100261 đều hoạt động trên Wazuh. Dashboard hiện đầy đủ alerts.
 
+> **Lưu ý mâu thuẫn mốc thời gian (§6 mục 9, chờ Thiện xác nhận):** mô tả "rules chưa được include" ở trên nghịch
+> với log — `block_ip.sh` đã `ADD` từ 15:43 và rule 100261 đã nổ lúc 16:19, tức luật phải được nạp trước các mốc đó.
+> Trình tự thao tác thật trong ngày cần Thiện xác nhận lại trước khi đưa vào báo cáo cuối.
+
 **Script đã deploy:**
 
 | Script | Vị trí trên Web Server | Chức năng | Trigger rules |
 |---|---|---|---|
-| `block_ip.sh` (137 dòng) | `~/DoAnCN/deploy/wazuh/block_ip.sh` | Ghi IP vào `blocklist.map`, `nginx -s reload` trong container `minishop-nginx-1`, tự gỡ sau 900s (15 phút) | 100210 (stuffing), 100241 (hammering) |
-| `revoke_session.sh` (75 dòng) | `~/DoAnCN/deploy/wazuh/revoke_session.sh` | Gọi API internal `127.0.0.1:8081` với `X-Internal-Key` để `/internal/revoke` (thu hồi token theo user_id) và `/internal/lock` (khóa tài khoản) | 100220 (BOLA), 100261 (leo quyền) |
+| `block_ip.sh` (140 dòng) | `~/DoAnCN/deploy/wazuh/block_ip.sh` | Ghi IP vào `blocklist.map`, `nginx -s reload` trong container `minishop-nginx-1`, tự gỡ sau 900s (15 phút) | 100210 (stuffing), 100241 (hammering) |
+| `revoke_session.sh` (118 dòng) | `~/DoAnCN/deploy/wazuh/revoke_session.sh` | Gọi API internal `127.0.0.1:8081` với `X-Internal-Key`: 100220 → `/internal/revoke` (thu hồi token theo `user_id`); 100261 → `/internal/lock` (khóa tài khoản theo `target_user_id`, kèm thu hồi token) | 100220 (BOLA), 100261 (leo quyền) |
+
+Wazuh gọi **bản sao** trong `/var/ossec/active-response/bin/` (không phải symlink): sau mỗi lần `git pull` phải
+`sudo cp` lại rồi `chown root:wazuh`, `chmod 750`. `backend/tests/test_wazuh_ar_scripts.py` chạy `bash -n` trên cả
+hai script.
 
 Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<level>` — vì rule 100211
 (login_fail_global, level 10) không mang IP kẻ tấn công trong `data.srcip` nên chặn IP sẽ nhầm.
@@ -86,7 +98,11 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 - After: chỉ 1 tài khoản bị chiếm trước khi active response kịp chặn IP. Sau khi `block_ip.sh` ADD, mọi request tiếp theo từ Kali (192.168.50.10) bị nginx trả 403 Forbidden.
 - Thời gian After ngắn hơn vì IP bị chặn sớm → các request sau nhận 403 ngay, không cần xử lý auth.
 
-**Ảnh:** `KB1_before_stuffing_start.png` (Before chạy), `KB1_before_result_5of5.png` (Before kết quả 5 thành công), `KB1_after_result_1of5_ipblocked.png` (After kết quả 1 thành công).
+- Lượt lặp lại 2026-11-15 (`KB1_after_ar_fixed_kali_*.png`): request 1–10 trả 401/200, **từ request 16 trở đi
+  toàn 403** — lệnh chặn có hiệu lực trong vòng 6 request (khoảng 0,3 s) sau cảnh báo ở request thứ 10 (ngưỡng 8
+  username không tồn tại). Vẫn mất 1 tài khoản (`trang`, request 6) vì nó nằm trước ngưỡng; 28,6 s.
+
+**Ảnh:** `KB1_before_stuffing_start.png` (Before chạy), `KB1_before_result_5of5.png` (Before kết quả 5 thành công), `KB1_after_result_1of5_ipblocked.png` (After kết quả 1 thành công), `KB1_after_ar_fixed_kali_1_403.png` + `_2_result.png` (lượt lặp lại, thấy rõ điểm chuyển sang 403).
 
 ### 4.3. Kết quả kiểm thử KB2 — BOLA (Broken Object Level Authorization)
 
@@ -95,16 +111,20 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 | Lệnh | `kb2_bola.py --target https://192.168.50.30 --insecure` | `kb2_bola.py --target https://192.168.50.30 --insecure --dpop` |
 | User dùng | trang (customer) | trang (customer) |
 | Range | 1–20 | 1–20 |
-| Invoice lấy được | **20** | **0** |
+| Đơn hàng đọc được qua `/api/orders/{id}` | 20/20 | **1/20** (chỉ đơn 20 của chính `trang`); 19 đơn lạ trả **404** |
+| Invoice lấy được qua `/api/orders/{id}/invoice` | **20** | **20** — endpoint này **cố ý không kiểm quyền ở cả hai trạng thái** (biến thể KB2, CLAUDE.md §5) |
 | Wazuh alert | — | 100220 (BOLA, level 10) |
-| Active response | — | `revoke_session.sh` → token bị thu hồi → 401 |
+| Active response | — | `revoke_session.sh` → `REVOKE` user=21 cùng giây với sự kiện → request kế tiếp trả 401 |
 
-**Phân tích:**
+**Phân tích (số liệu lượt chạy 2026-11-14 23:59 và 2026-11-15 00:13, giờ lab):**
 - Before: user `trang` (customer) truy cập được tất cả 20 đơn hàng của người khác qua `/api/orders/{id}` — không kiểm quyền sở hữu (`OBJECT_AUTHZ=off`). Kẻ tấn công lấy được tổng tiền, địa chỉ giao hàng.
-- After: `OBJECT_AUTHZ=on` kiểm tra quyền sở hữu → mọi ID đều trả 401 (access token hết hạn / bị thu hồi bởi active response). Invoice lấy được: 0.
-- Tầng control quyết định (`OBJECT_AUTHZ`) chặn hoàn toàn, active response bổ sung thêm lớp thu hồi token.
+- After: `OBJECT_AUTHZ=on` → đơn của người khác trả **404**, chỉ đơn của chính mình trả 200. Đây là control quyết định; nó chặn ngay từ request đầu, không cần chờ phát hiện.
+- Sau 5 đơn lạ, module phát `bola_suspect` (17:13:55.449Z) → Wazuh 100220 → `revoke_session.sh` ghi `REVOKE` lúc 17:13:55Z. Trên Kali thấy 401 + đăng nhập lại ngay sau ID 6. Có thêm một lần 401 ở ID 8: mốc thu hồi tính theo giây, token cấp trong cùng giây với mốc cũng bị coi là cũ.
+- Thu hồi token **không chặn** kẻ tấn công đăng nhập lại (script tự đăng nhập lại và quét tiếp); nó chỉ vô hiệu token đang có. Thứ giữ thiệt hại ở 0 là `OBJECT_AUTHZ`.
+- **`/invoice` vẫn lộ 20/20 ở After**: đúng thiết kế (minh họa "quên một endpoint"), không phải lỗi của lượt chạy.
+- Ảnh `KB2_after_orders_401.png` (2026-11-14 16:17, mọi ID trả 401) **không** phải bằng chứng của `OBJECT_AUTHZ` và chưa giải thích được nguyên nhân; bảng trên không dùng nó. Bản đầu của báo cáo ghi "Invoice 20 → 0" dựa trên ảnh này là sai.
 
-**Ảnh:** `KB2_before_invoice_leak20.png` (Before: 20 invoice leaked), `KB2_after_orders_401.png` (After: 0 invoice, toàn 401), `KB2_login_403_ipblocked.png` (login 403 do IP Kali còn trong blocklist từ KB1 — xem §6).
+**Ảnh:** `KB2_before_invoice_leak20.png` (Before: 20 invoice), `KB2_after_ar_kali_1_orders_404.png` + `KB2_after_ar_kali_2_invoice_20.png` (After: 19 × 404, invoice vẫn 20), `KB2_after_ar_fixed_kali.png` + `KB2_after_ar_fixed_server.png` (After: 401 giữa lượt quét, `bola_suspect` và `REVOKE` cùng giây), `KB2_after_ar_wazuh_100220.png`, `KB2_login_403_ipblocked.png` (login 403 do IP Kali còn trong blocklist từ KB1 — xem §6), `KB2_after_orders_401.png` (không dùng, xem trên).
 
 ### 4.4. Kết quả kiểm thử KB3a — Token Leak qua Referer Header
 
@@ -112,17 +132,25 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 |---|---|---|
 | Cấu hình | `TOKEN_IN_URL=on`, Referrer-Policy: `unsafe-url` | `TOKEN_IN_URL=off`, Referrer-Policy: mặc định |
 | Kịch bản | Nạn nhân mở link `https://192.168.50.30/kb3a/?access_token=<TOKEN>`, trang tải ảnh từ collector (Kali:8443) | Tương tự nhưng token không còn trên URL |
-| Referer collector nhận | `https://192.168.50.30/kb3a/?access_token=eyJhb...` (đầy đủ token) | `https://192.168.50.30/kb3a/?access_token=` (rỗng) |
-| Replay GET /api/me | **200 OK** — lấy được thông tin nạn nhân | Không có token để replay |
+| Referer collector nhận | `https://192.168.50.30/kb3a/?access_token=eyJhbGci...` (đầy đủ token) | `https://192.168.50.30/` (chỉ origin, không token) |
+| Replay GET /api/me | **200 OK** — `{"id":21,"username":"trang",...}` | Không có token để replay |
+
+**Làm lại bằng trình duyệt thật 2026-11-15** (số liệu ở đây là của lượt này, thay cho lượt curl giả lập ngày
+2026-11-14 — xem ghi chú cuối mục). Truy cập qua **SSH SOCKS tunnel** (`ssh ... -D 1080`) với Chrome trên máy dev
+trỏ SOCKS `127.0.0.1:1080`, nên nguồn mà collector thấy là **`192.168.50.30`** (điểm thoát của tunnel = Web
+Server), không phải Client `.20`. Điều đó không ảnh hưởng kết luận: thứ cần chứng minh là một **trình duyệt thật tự
+đính kèm Referer**, còn IP nguồn chỉ là nơi tunnel thoát ra.
 
 **Phân tích:**
-- Before: `TOKEN_IN_URL=on` khiến access token nằm trên URL. Nginx đặt `Referrer-Policy: unsafe-url` → khi trang tải resource cross-origin (ảnh 1×1 pixel từ Kali), trình duyệt gửi nguyên URL kèm token trong header `Referer`. Collector trên Kali bắt được token, replay thành công.
-- After: `TOKEN_IN_URL=off` → server không chấp nhận token qua query string, Referrer-Policy mặc định chỉ gửi origin → collector nhận `access_token=` rỗng, không thể replay.
+- Before (`curl -skI .../kb3a/` trả `referrer-policy: unsafe-url`): mở trang nạn nhân `/kb3a/?access_token=<TOKEN>`, trang tự tải ảnh 1×1 cross-origin từ collector. Trình duyệt gửi **nguyên URL kèm `access_token=`** trong header `Referer`. Collector tách token, replay `GET /api/me` → **200**, đọc được hồ sơ `trang`.
+- After (`curl -skI` không còn `unsafe-url`): tải lại đúng trang đó, collector nhận ba request ảnh nhưng Referer chỉ còn `https://192.168.50.30/` — **không có token**, không có dòng replay. Ngoài ra app After còn từ chối `?access_token=` qua query string.
 - Đây là control quyết định: không bypass được bằng cách đổi tham số phía attacker.
 
-**Collector setup:** Tạo cert tự ký cho Kali (`openssl req -x509 -newkey ec ...`), chạy HTTPS server trên port 8443.
+**Collector setup:** cert tự ký cho Kali có SAN IP (`openssl req -x509 -newkey ec ... -addext "subjectAltName=IP:192.168.50.10"`), chạy HTTPS trên 8443. Chrome cần cert có SAN mới cho qua.
 
-**Ảnh:** `KB3a_collector_setup.png` (collector setup), `KB3a_victim_page.png` (Client VM browser mở kb3a page), `KB3a_before_token_leaked.png` (Before: collector bắt token, replay 200), `KB3a_curl_referer.png` (dùng curl giả lập Referer — xem §6), `KB3a_after_referer_empty.png` (After: `access_token=` rỗng).
+**Ảnh (lượt trình duyệt thật 2026-11-15):** `KB3a_before_nginx_header.png` (`referrer-policy: unsafe-url`), `KB3a_before_browser_victim.png` (trang nạn nhân, token trên URL), `KB3a_before_browser_collector.png` (collector bắt token + replay `GET /api/me -> 200`), `KB3a_after_browser_collector.png` (Referer chỉ còn origin, không replay), `KB3a_collector_direct_test.png` (mở thẳng `p.png` để nhận cert — Referer trống, không phải bằng chứng rò rỉ).
+
+> Các ảnh ngày 2026-11-14 (`KB3a_before_token_leaked*.png`, `KB3a_curl_referer.png`, `KB3a_after_referer_empty.png`, `KB3a_victim_page.png`, `KB3a_collector_setup*.png`) là lượt **giả lập bằng curl từ chính Kali** — không chứng minh được tác dụng của cờ server, đã được thay bằng lượt trình duyệt thật ở trên, nên **không dùng** trong báo cáo cuối.
 
 ### 4.5. Kết quả kiểm thử KB3b — Refresh Token Reuse
 
@@ -149,14 +177,19 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 | Kết quả | **200 OK** — role: customer → admin | **422 Unprocessable** — BỊ CHẶN |
 | Sau leo quyền | Dùng quyền admin đọc được 5 đơn hàng người khác | Role giữ nguyên customer |
 | Wazuh alert | 100261 (level 12) — leo quyền | — (API chặn trước khi role thay đổi) |
-| Active response | `revoke_session.sh` → khóa tài khoản | — (không trigger vì không có event role_change) |
+| Active response | `revoke_session.sh` → `LOCK` user=21 cùng giây với cảnh báo; lần đăng nhập sau trả 401 | — (không trigger vì không có event role_change) |
+
+Bằng chứng active response lấy ở lượt 2026-11-15 00:04 (giờ lab), trạng thái **After nhưng tắt riêng
+`PROPERTY_AUTHZ`** (chạy kèm `--dpop`): cảnh báo 100261 lúc 17:04:23.6Z, dòng `LOCK` lúc 17:04:23Z, TTL khóa còn 836 s
+khi kiểm. Chuỗi demo vẫn đọc đủ 5 đơn trước khi khóa tới.
 
 **Phân tích:**
 - Before: `PROPERTY_AUTHZ=off` → `PATCH /api/me` chấp nhận mọi trường kể cả `role`. Customer tự đổi thành admin chỉ bằng 1 request, sau đó đọc được đơn hàng của mọi người.
 - After: `PROPERTY_AUTHZ=on` → schema whitelist chỉ nhận `full_name`, `email`. Trường `role` bị loại → 422, role giữ nguyên.
 - Wazuh alert 100261 chỉ fire ở Before (khi role thực sự bị thay đổi). Active response E2 (`revoke_session.sh`) khóa tài khoản kẻ tấn công ngay sau đó — tuy nhiên ở Before thiệt hại đã xảy ra.
+- **Giới hạn của phản ứng:** khóa có thời hạn (`LOCK_DEFAULT_S=900`) và **không trả lại role** — sau 15 phút tài khoản đăng nhập lại được với quyền admin. Muốn sạch phải hạ role bằng tay (hoặc `seed --reset` trên lab).
 
-**Ảnh:** `KB4_before_privesc.png` + `KB4_before_privesc_alt.png` (Before: leo quyền thành công, đọc 5 đơn), `KB4_after_blocked_422.png` (After: 422 bị chặn).
+**Ảnh:** `KB4_before_privesc.png` + `KB4_before_privesc_alt.png` (Before: leo quyền thành công, đọc 5 đơn), `KB4_after_blocked_422.png` (After: 422 bị chặn), `KB4_noctrl_ar_kali_1_privesc.png` + `KB4_noctrl_ar_kali_2_locked.png` (leo quyền rồi bị khóa), `KB4_noctrl_ar_wazuh_100261.png`, `AR_log_revoke_and_lock.png` (dòng `REVOKE` và `LOCK` + TTL).
 
 ### 4.7. Wazuh Dashboard
 
@@ -196,17 +229,44 @@ Log trên Web Server (`/var/ossec/logs/active-responses.log`) ghi nhận đầy 
 Active response hoạt động đúng: nhận alert từ Wazuh Manager → chạy script trên agent (Web Server) →
 chặn/gỡ IP tự động. Blocklist hiện tại: `192.168.50.10 1;` (Kali đang bị chặn).
 
-**Ảnh:** `AR_log_blockip_1.png` (active response log ban đầu), `AR_log_blockip_2_blocklist.png` (active response log đầy đủ + blocklist.map).
+**Đọc lại log này (kiểm 2026-11-15):**
+
+- Trong log ngày 2026-11-14 **không có dòng `revoke_session.sh` nào**, dù 100220 nổ 3 lần và 100261 nổ 1 lần:
+  script bị cắt cụt nên bash từ chối chạy (§6 mục 6).
+- **Chưa có lượt tự gỡ chặn nào ở đúng 900 s.** Hai dòng `REMOVE` (08:48:46Z, 09:12:57Z) đến sau 294 s và 690 s kể
+  từ `ADD`, tức do gỡ tay; đến đúng 900 s thì bộ hẹn giờ chỉ ghi "không có trong blocklist". Cơ chế hẹn giờ có
+  chạy, nhưng cần một lượt để nguyên cho nó tự gỡ thì mới có bằng chứng.
+- Dòng `ADD` lúc 10:36:36Z là phản ứng cho cảnh báo 100210 lúc 10:31:35Z, **bị kẹt 5 phút** sau bộ hẹn giờ của
+  lượt `ADD` 10:21:36Z (§6 mục 7).
+
+Log sau khi sửa hai script (2026-11-14T16:54Z trở đi, tức 23:54 giờ lab):
+
+```
+2026-11-14T16:47:25Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T16:54:45Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=999999 thành công   (thử tay)
+2026-11-14T16:56:36Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công                           (gỡ tay)
+2026-11-14T17:02:25Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist                                      (hẹn giờ 900 s)
+2026-11-14T17:02:25Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công       (trễ 188 s, §6 mục 7)
+2026-11-14T17:04:23Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-14T17:11:51Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công                                 (bản đã sửa)
+2026-11-14T17:13:35Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công                           (gỡ tay)
+2026-11-14T17:13:55Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công       (cùng giây với sự kiện)
+```
+
+**Ảnh:** `AR_log_blockip_1.png` (active response log ban đầu), `AR_log_blockip_2_blocklist.png` (active response log đầy đủ + blocklist.map), `AR_log_revoke_and_lock.png`, `KB2_after_ar_fixed_server.png`.
 
 ## 5. Bảng tổng hợp kết quả Before/After
 
 | KB | Kịch bản | Before (thiệt hại) | After (thiệt hại) | Control quyết định | Wazuh Rule | Active Response |
 |---|---|---|---|---|---|---|
 | KB1 | Credential Stuffing | 5 tài khoản bị chiếm | 1 tài khoản (IP bị chặn) | `TRUST_ANY_XFF=off` (chặn IP giả) | 100210, 100211 | E1: block_ip.sh |
-| KB2 | BOLA | 20 đơn hàng lộ | 0 đơn hàng | `OBJECT_AUTHZ=on` | 100220 | E2: revoke_session.sh |
-| KB3a | Token leak Referer | Token bị đánh cắp + replay 200 | Token rỗng, không replay được | `TOKEN_IN_URL=off` | — | — |
+| KB2 | BOLA | 20 đơn hàng lộ | 0 đơn lạ qua `/api/orders/{id}` (19 × 404); `/invoice` vẫn lộ 20 (cố ý) | `OBJECT_AUTHZ=on` | 100220 | E2: revoke_session.sh (thu hồi token) |
+| KB3a | Token leak Referer | Token lộ qua Referer, replay `/api/me` 200 | Referer chỉ còn origin, không replay được | `TOKEN_IN_URL=off` (+ Referrer-Policy) | — | — |
 | KB3b | Refresh token reuse | Dùng lại thành công | 401 (DPoP chặn) | `DPOP=on` | 100230 | — (API tự xử lý) |
-| KB4 | Mass Assignment | customer → admin | 422 bị chặn | `PROPERTY_AUTHZ=on` | 100261 | E2: revoke_session.sh |
+| KB4 | Mass Assignment | customer → admin | 422 bị chặn | `PROPERTY_AUTHZ=on` | 100261 | E2: revoke_session.sh (khóa 15 phút, không trả lại role) |
+
+KB1 không có control quyết định: `TRUST_ANY_XFF=off` chỉ vô hiệu việc **giả** IP; với một IP thật, thứ dừng được
+cuộc tấn công là phát hiện + chặn IP, và nó vẫn mất các tài khoản nằm trước ngưỡng (`report-week6.md` §4.5, §4.7).
 
 ## 6. Vấn đề gặp phải và cách xử lý
 
@@ -214,9 +274,13 @@ chặn/gỡ IP tự động. Blocklist hiện tại: `192.168.50.10 1;` (Kali đ
 |---|---|---|---|
 | 1 | Dashboard chỉ hiện level 3, không có custom rules | `minishop_rules.xml` không được include trong `local_rules.xml` | Copy nội dung vào `local_rules.xml` + restart wazuh-manager |
 | 2 | KB2, KB4 After bị 403 Forbidden | IP Kali bị chặn bởi active response từ KB1 | Gỡ IP trước mỗi lần test: `echo "" > blocklist.map && docker exec minishop-nginx-1 nginx -s reload` |
-| 3 | KB3a Referer chỉ gửi origin, không gửi full URL | Firefox override Referrer-Policy cho cross-origin | Dùng curl với `-H "Referer: ..."` để simulate |
+| 3 | Lượt KB3a 2026-11-14 là giả lập bằng curl từ chính Kali, không chứng minh được cờ server | Dùng curl thay trình duyệt nên Referer do người gõ, không do cấu hình | **Đã sửa 2026-11-15:** chạy bằng Chrome thật qua SSH SOCKS tunnel (`-D 1080`); Before rò token + replay 200, After Referer chỉ origin (§4.4). Trình duyệt máy dev vào lab mà không cần giao diện VM |
 | 4 | KB3b After 401 khi login | DPoP=on yêu cầu `--dpop` flag | Thêm `--dpop` vào lệnh chạy |
 | 5 | Không copy-paste được trong Proxmox console | Hạn chế của noVNC console | Tạo shell script, SCP vào Client VM |
+| 6 | E2 không chạy lần nào ngày 2026-11-14 (log không có dòng `revoke_session.sh`) | `revoke_session.sh` trong repo và trên lab bị **cắt cụt ở dòng 75**, giữa một chuỗi → `bash -n` báo lỗi, script không chạy. Bản cũ còn `eval` chuỗi dựng từ alert | Viết lại đủ 2 nhánh (100220 → revoke, 100261 → lock), bỏ `eval`, chỉ nhận chữ số; thêm test `bash -n` (2026-11-15) |
+| 7 | Sau một lần chặn IP, active response kế tiếp bị trễ tới 15 phút (đo được: 188 s và 5 phút) | Tiến trình nền `sleep 900` trong `block_ip.sh` giữ stdin/stdout/stderr thừa kế từ `wazuh-execd`; execd chờ các ống này đóng. Cơ chế tái hiện được trên máy dev; trên lab mới xác nhận gián tiếp qua mốc thời gian | Cho tiến trình hẹn giờ đóng ba ống (`</dev/null >/dev/null 2>&1`). Kiểm lại 2026-11-15: `REVOKE` cùng giây với `bola_suspect` dù bộ hẹn giờ của lượt chặn trước còn chạy |
+| 8 | 5 ảnh KB3a/KB3b đặt nhầm tên so với nội dung | Đổi tên hàng loạt từ tên theo giờ chụp | Đã đổi lại theo nội dung (2026-11-15) |
+| 9 | Mốc "import rules" ở §4.1 và §4.7 mâu thuẫn với log: `block_ip.sh` đã `ADD` từ 15:43 và 100261 nổ lúc 16:19, tức luật đã được nạp trước đó | Chưa rõ; cần Thiện xác nhận lại trình tự thao tác | Chưa sửa nội dung §4.1/§4.7 |
 
 ## 7. Danh sách ảnh chụp
 
@@ -245,10 +309,30 @@ chặn/gỡ IP tự động. Blocklist hiện tại: `192.168.50.10 1;` (Kali đ
 | 21 | `wazuh_kb4_100261.png` | Wazuh Dashboard — rule 100261 (KB4 leo quyền, level 12) | Dashboard |
 | 22 | `AR_log_blockip_2_blocklist.png` | Active response log đầy đủ + blocklist.map content | AR Log |
 | 23 | `AR_block_ip_script.png` | Source code block_ip.sh trong nano | AR Code |
-| 24 | `AR_revoke_session_script.png` | Source code revoke_session.sh trong nano | AR Code |
+| 24 | `AR_revoke_session_script.png` | Source code revoke_session.sh trong nano — **bản cắt cụt 75 dòng**, cần chụp lại bản 118 dòng | AR Code |
+| 25 | `KB2_after_ar_kali_1_orders_404.png` | KB2 After — 19 đơn lạ trả 404, 1 đơn của mình 200 | KB2 After |
+| 26 | `KB2_after_ar_kali_2_invoice_20.png` | KB2 After — `/invoice` vẫn lấy được 20 (cố ý) | KB2 After |
+| 27 | `KB2_after_ar_server_bola_event.png` | KB2 After — dòng `bola_suspect`; lúc chụp `REVOKE` chưa tới (lỗi §6 mục 7) | KB2 After |
+| 28 | `KB2_after_ar_wazuh_100220.png` | Wazuh — cảnh báo 100220 lúc 23:59:19 | Dashboard |
+| 29 | `KB4_noctrl_ar_kali_1_privesc.png` | KB4 (tắt riêng `PROPERTY_AUTHZ`) — leo quyền, đọc 5 đơn | KB4 |
+| 30 | `KB4_noctrl_ar_kali_2_locked.png` | KB4 — chạy lại: đăng nhập 401 do tài khoản bị khóa | KB4 |
+| 31 | `KB4_noctrl_ar_wazuh_100261.png` | Wazuh — cảnh báo 100261 lúc 00:04:23 | Dashboard |
+| 32 | `AR_log_revoke_and_lock.png` | Log: `REVOKE` user=21, `LOCK` user=21, TTL khóa 836 s | AR Log |
+| 33 | `KB1_after_ar_fixed_kali_1_403.png` | KB1 After (lặp lại) — 403 từ request 16 | KB1 After |
+| 34 | `KB1_after_ar_fixed_kali_2_result.png` | KB1 After (lặp lại) — 1 thành công, 499 thất bại, 28,6 s | KB1 After |
+| 35 | `KB2_after_ar_fixed_kali.png` | KB2 After sau khi sửa `block_ip.sh` — 401 + đăng nhập lại giữa lượt quét | KB2 After |
+| 36 | `KB2_after_ar_fixed_server.png` | Log: `bola_suspect` 17:13:55.449Z và `REVOKE` 17:13:55Z | AR Log |
+
+Ghi chú: ảnh số 6 (`KB2_after_orders_401.png`) không dùng làm bằng chứng (§4.3); ảnh 14–17 của KB3a là giả lập
+bằng curl (§4.4).
 
 ## 8. Việc còn lại
 
+- [ ] **KB3a làm lại bằng trình duyệt thật** trên Client (`192.168.50.20`), mỗi trạng thái đều
+  `up -d --force-recreate nginx api`; collector phải ghi request từ `.20` (F3, T4).
+- [ ] Một lượt chặn IP **để nguyên cho tự gỡ** → có dòng `REMOVE` ở đúng 900 s (T1 mới có đủ bằng chứng).
+- [ ] Chụp lại `AR_revoke_session_script.png` và `AR_block_ip_script.png` theo bản script đã sửa.
+- [ ] Thiện xác nhận lại trình tự "import rules" (§6 mục 9) và nguyên nhân ảnh `KB2_after_orders_401.png`.
 - [ ] C2, C3, C4 — 3 quyết định chưa chốt từ tuần 6 (§5.3 report-week6.md).
 - [ ] D1–D3 — Quy trình đo định lượng: 10 lần mỗi kịch bản, script tự chạy + thu mốc thời gian.
 - [ ] Viết báo cáo cuối kỳ (chương kết quả thực nghiệm, dùng ảnh và bảng ở §4–§5 trên).
