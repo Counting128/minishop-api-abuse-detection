@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Sơ đồ kịch bản</title>
+<style>
+:root{--red:#b91c1c;--redbg:#fef2f2;--green:#15803d;--greenbg:#f0fdf4;--amber:#b45309;--amberbg:#fffbeb;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0}
+html,body{margin:0;background:#fff;font-family:"Segoe UI",Arial,sans-serif;color:var(--ink)}
+.page{width:1600px;height:900px;box-sizing:border-box;padding:40px 60px;display:none;flex-direction:column;justify-content:center;gap:26px}
+.page:target{display:flex}
+.hd{display:flex;align-items:center;gap:20px}
+.tag{font-size:24px;font-weight:700;color:#fff;padding:8px 18px;border-radius:12px}
+h1{font-size:40px;margin:0;line-height:1.1}
+.sub{font-size:22px;color:var(--mut);margin-top:6px}
+.sec{font-size:17px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+.steps{display:flex;align-items:stretch;gap:0}
+.step{flex:1;background:#f8fafc;border:2px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.arrow{width:46px;display:flex;align-items:center;justify-content:center;font-size:34px;color:#94a3b8;flex:none}
+.num{width:34px;height:34px;border-radius:50%;color:#fff;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center}
+.emo{font-size:40px;line-height:1}
+.st{font-size:21px;line-height:1.35}
+.code{font-family:Consolas,monospace;font-size:17px;background:#e2e8f0;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.out{display:grid;gap:22px}
+.box{border-radius:16px;padding:22px 26px;min-height:150px;border:2px solid;display:flex;flex-direction:column;gap:8px}
+.box h3{margin:0;font-size:25px;display:flex;align-items:center;gap:10px}
+.box .big{font-size:34px;font-weight:800}
+.box .t{font-size:20px;line-height:1.4;color:#1e293b}
+.bad{border-color:#fca5a5;background:var(--redbg)}.bad h3,.bad .big{color:var(--red)}
+.good{border-color:#86efac;background:var(--greenbg)}.good h3,.good .big{color:var(--green)}
+.warn{border-color:#fcd34d;background:var(--amberbg)}.warn h3,.warn .big{color:var(--amber)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.cmp .c{border:2px solid var(--line);border-radius:14px;padding:14px 22px;font-size:20px;line-height:1.45}
+.cmp .c b.h{display:block;font-size:22px;margin-bottom:4px}
+.note{font-size:19px;color:#334155;border-left:6px solid #94a3b8;padding:8px 16px;background:#f8fafc;border-radius:6px}
+</style></head><body>
+
+<!-- ================= KB1 ================= -->
+<div class="page" id="kb1">
+  <div class="hd"><span class="tag" style="background:#b45309">KB1</span>
+    <div><h1>Thử mật khẩu bị lộ <span style="font-weight:400;color:#64748b;font-size:28px">· credential stuffing</span></h1>
+    <div class="sub">Giống như nhặt được chùm chìa khóa, đi thử từng nhà, mỗi nhà một lần</div></div></div>
+  <div>
+    <div class="sec">Hacker làm gì</div>
+    <div class="steps">
+      <div class="step"><div class="num" style="background:#b45309">1</div><div class="emo">📋</div><div class="st">Một trang khác bị hack, lộ danh sách <b>500 cặp</b> tài khoản : mật khẩu</div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#b45309">2</div><div class="emo">🕵️</div><div class="st">Kali thử lần lượt từng cặp vào shop, <b>mỗi tài khoản 1 lần</b>, còn giả ra 20 IP</div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#b45309">3</div><div class="emo">🔓</div><div class="st">Ai dùng lại mật khẩu ở nhiều trang thì <b>bị chiếm tài khoản</b></div></div>
+    </div>
+  </div>
+  <div>
+    <div class="sec">Từng lần đăng nhập trông y hệt nhau, khác ở cả đợt</div>
+    <div class="cmp">
+      <div class="c"><b class="h">👤 Người thật</b>Chỉ đăng nhập tài khoản của mình · có sai thì thường sai <b>mật khẩu</b></div>
+      <div class="c"><b class="h">🕵️ Hacker</b>Một máy thử <b>hàng trăm username</b> · 480/500 username <b>không tồn tại</b> trong shop</div>
+    </div>
+  </div>
+  <div class="out" style="grid-template-columns:1fr 1fr">
+    <div class="box bad"><h3>✗ Before</h3><div class="big">Mất 5/500 tài khoản</div><div class="t">Server tin IP giả, Wazuh chưa có luật → <b>không ai biết</b></div></div>
+    <div class="box warn"><h3>⚠ After</h3><div class="big">Có cảnh báo · vẫn mất 5</div><div class="t">Bỏ IP giả, đếm ≥ 8 username lạ từ một IP → Wazuh báo động. Mật khẩu đúng nên không từ chối được · tự động chặn IP: tuần 7</div></div>
+  </div>
+</div>
+
+<!-- ================= KB2 ================= -->
+<div class="page" id="kb2">
+  <div class="hd"><span class="tag" style="background:#1d4ed8">KB2</span>
+    <div><h1>Xem đơn của người khác <span style="font-weight:400;color:#64748b;font-size:28px">· BOLA</span></h1>
+    <div class="sub">Giống như sửa số trên thẻ tủ đồ từ 5 thành 6 rồi mở được tủ của người khác</div></div></div>
+  <div>
+    <div class="sec">Hacker làm gì</div>
+    <div class="steps">
+      <div class="step"><div class="num" style="background:#1d4ed8">1</div><div class="emo">👤</div><div class="st">Đăng nhập bằng <b>tài khoản thật của mình</b> (khách hàng hợp lệ)</div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#1d4ed8">2</div><div class="emo">🧾</div><div class="st">Xem đơn của mình:<br><span class="code">/api/orders/20</span></div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#1d4ed8">3</div><div class="emo">🔢</div><div class="st">Đổi số trên đường dẫn:<br><span class="code">/orders/1</span> <span class="code">/orders/2</span> … <span class="code">/orders/19</span></div></div>
+    </div>
+  </div>
+  <div>
+    <div class="sec">Server hỏi gì trước khi trả đơn</div>
+    <div class="cmp">
+      <div class="c"><b class="h">“Bạn đăng nhập chưa?”</b>Before và After <b>đều hỏi</b> ✓</div>
+      <div class="c"><b class="h">“Đơn này có phải của bạn không?”</b>Before <b style="color:#b91c1c">quên hỏi</b> ✗ · After <b style="color:#15803d">có hỏi</b> ✓</div>
+    </div>
+  </div>
+  <div class="out" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="box bad"><h3>✗ Before</h3><div class="big">Đọc 20/20 đơn</div><div class="t">Thấy tên chủ đơn, trạng thái, tổng tiền của người khác</div></div>
+    <div class="box good"><h3>✓ After · <span class="code" style="font-size:18px">/orders/{id}</span></h3><div class="big">0 đơn lạ · trả 404</div><div class="t">Không phải của bạn thì trả như đơn không tồn tại</div></div>
+    <div class="box warn"><h3>⚠ After · <span class="code" style="font-size:18px">/invoice</span></h3><div class="big">Vẫn lộ 20 hóa đơn</div><div class="t"><b>Cố ý</b> không kiểm quyền để minh họa lỗi “sửa một chỗ, quên endpoint bên cạnh” · Wazuh vẫn cảnh báo</div></div>
+  </div>
+</div>
+
+<!-- ================= KB3a ================= -->
+<div class="page" id="kb3a">
+  <div class="hd"><span class="tag" style="background:#7c3aed">KB3a</span>
+    <div><h1>Token lộ qua đường link</h1>
+    <div class="sub">Token là “vé vào cửa”: ai cầm vé thì được vào. Ở đây vé bị ghi ngay trên đường link</div></div></div>
+  <div>
+    <div class="sec">Chuyện gì xảy ra</div>
+    <div class="steps">
+      <div class="step"><div class="num" style="background:#7c3aed">1</div><div class="emo">🔗</div><div class="st">Nạn nhân mở link chia sẻ đơn hàng, <b>token nằm sẵn trên link</b><br><span class="code">/kb3a/?access_token=eyJ…</span></div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#7c3aed">2</div><div class="emo">🖼️</div><div class="st">Trang đó nhúng một ảnh 1×1 <b>từ máy hacker</b> (như ảnh quảng cáo, ảnh người dùng đăng)</div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#7c3aed">3</div><div class="emo">📨</div><div class="st">Trình duyệt <b>tự gửi kèm địa chỉ trang</b> đang mở (header Referer) → gửi luôn token</div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#7c3aed">4</div><div class="emo">🕵️</div><div class="st">Hacker cầm token <b>vào tài khoản nạn nhân</b></div></div>
+    </div>
+  </div>
+  <div class="note">Nạn nhân không bấm gì thêm, chỉ cần mở link là token đã bị lộ.</div>
+  <div class="out" style="grid-template-columns:1fr 1fr">
+    <div class="box bad"><h3>✗ Before</h3><div class="big">Lấy được token · vào hồ sơ “vy”</div><div class="t">Máy hacker nhận nguyên đường link có token, dùng lại được ngay (200)</div></div>
+    <div class="box good"><h3>✓ After</h3><div class="big">Không còn token để lấy</div><div class="t">Server không nhận token trên link (401) · trình duyệt chỉ gửi địa chỉ trang chủ, không gửi phần token</div></div>
+  </div>
+</div>
+
+<!-- ================= KB3b ================= -->
+<div class="page" id="kb3b">
+  <div class="hd"><span class="tag" style="background:#7c3aed">KB3b</span>
+    <div><h1>Dùng lại vé cũ bị trộm <span style="font-weight:400;color:#64748b;font-size:28px">· refresh token reuse</span></h1>
+    <div class="sub">Có 2 loại vé: vé ngắn hạn (5 phút) để vào cửa, và vé dài hạn (24 giờ) để đổi lấy vé ngắn hạn mới</div></div></div>
+  <div>
+    <div class="sec">Hacker làm gì</div>
+    <div class="steps">
+      <div class="step"><div class="num" style="background:#7c3aed">1</div><div class="emo">🎟️</div><div class="st">Trộm được <b>vé dài hạn</b> của nạn nhân</div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#7c3aed">2</div><div class="emo">👤</div><div class="st">Nạn nhân vẫn dùng web bình thường, <b>đổi vé như mọi khi</b></div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#7c3aed">3</div><div class="emo">🕵️</div><div class="st">Hacker đem <b>vé cũ</b> đi đổi lấy vé mới để vào tài khoản</div></div>
+    </div>
+  </div>
+  <div class="out" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="box bad"><h3>✗ Before</h3><div class="big">Hacker vào được</div><div class="t">Vé cũ dùng lại bao nhiêu lần cũng được, server không biết có trộm</div></div>
+    <div class="box warn"><h3>◐ Vé dùng một lần</h3><div class="big">Chặn · nạn nhân bị đăng xuất</div><div class="t">Mỗi lần đổi là ra vé mới. Vé cũ bị dùng lại → biết có trộm → <b>hủy cả phiên</b>, Wazuh cảnh báo</div></div>
+    <div class="box good"><h3>✓ Thêm DPoP</h3><div class="big">Chặn · nạn nhân không sao</div><div class="t">Vé phải kèm <b>chữ ký</b> bằng chìa khóa bí mật cất trong máy của chủ. Hacker có vé nhưng không có chìa khóa → <b>bị chặn ngay từ cửa</b></div></div>
+  </div>
+</div>
+
+<!-- ================= KB4 ================= -->
+<div class="page" id="kb4">
+  <div class="hd"><span class="tag" style="background:#be123c">KB4</span>
+    <div><h1>Tự phong admin <span style="font-weight:400;color:#64748b;font-size:28px">· mass assignment</span></h1>
+    <div class="sub">Giống như điền đơn sửa hồ sơ, tự ghi thêm dòng “chức vụ: giám đốc”, và được duyệt luôn</div></div></div>
+  <div>
+    <div class="sec">Hacker làm gì</div>
+    <div class="steps">
+      <div class="step"><div class="num" style="background:#be123c">1</div><div class="emo">👤</div><div class="st">Đăng nhập bằng tài khoản <b>khách hàng</b> bình thường</div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#be123c">2</div><div class="emo">✏️</div><div class="st">Gửi yêu cầu sửa hồ sơ, <b>tự thêm một trường</b>:<br><span class="code">{"full_name": "…", "role": "admin"}</span></div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="num" style="background:#be123c">3</div><div class="emo">👑</div><div class="st">Nếu server lưu hết → <b>thành admin</b>, xem được đơn của mọi người</div></div>
+    </div>
+  </div>
+  <div>
+    <div class="sec">Server nhận những trường nào</div>
+    <div class="cmp">
+      <div class="c"><b class="h" style="color:#b91c1c">Before: nhận tất cả</b>họ tên ✓ · email ✓ · <b>role ✓</b> · bất cứ thứ gì gửi lên</div>
+      <div class="c"><b class="h" style="color:#15803d">After: chỉ nhận danh sách cho phép</b>họ tên ✓ · email ✓ · trường khác → <b>từ chối</b></div>
+    </div>
+  </div>
+  <div class="out" style="grid-template-columns:1fr 1fr">
+    <div class="box bad"><h3>✗ Before</h3><div class="big">customer → admin</div><div class="t">Chỉ một request · đọc được đơn của mọi người</div></div>
+    <div class="box good"><h3>✓ After</h3><div class="big">422 · vẫn là customer</div><div class="t">Đổi quyền chỉ có một đường hợp lệ: admin đổi cho người khác trong trang quản trị</div></div>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Tổng quan 4 kịch bản</title>
+<style>
+html,body{margin:0;background:#fff;font-family:"Segoe UI",Arial,sans-serif;color:#0f172a}
+.page{width:1600px;height:900px;box-sizing:border-box;padding:48px 60px}
+h1{font-size:40px;margin:0 0 6px}
+.sub{font-size:21px;color:#64748b;margin:0 0 30px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.card{border:2px solid #e2e8f0;border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.hd{padding:18px 22px;color:#fff;height:118px;box-sizing:border-box}
+.hd .kb{font-size:19px;font-weight:600;opacity:.85}
+.hd .name{font-size:27px;font-weight:700;margin-top:2px;line-height:1.2}
+.bd{padding:16px 22px;display:flex;flex-direction:column;gap:14px;flex:1}
+.lbl{font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b;margin-bottom:3px}
+.txt{font-size:19px;line-height:1.38}
+.res{margin-top:auto;border-top:1px solid #e2e8f0;padding-top:12px;font-size:20px;font-weight:700}
+.res .b{color:#b91c1c}.res .a{color:#15803d}
+.k1 .hd{background:#b45309}.k2 .hd{background:#1d4ed8}.k3 .hd{background:#7c3aed}.k4 .hd{background:#be123c}
+.foot{margin-top:24px;font-size:20px;color:#334155}
+</style></head><body><div class="page">
+<h1>4 kịch bản tấn công</h1>
+<p class="sub">Mỗi kịch bản chạy 2 lần bằng cùng một script: <b>Before</b> (web có lỗ hổng) và <b>After</b> (bật lớp bảo vệ)</p>
+<div class="grid">
+
+<div class="card k1"><div class="hd"><div class="kb">KB1</div><div class="name">Thử mật khẩu bị lộ</div></div>
+<div class="bd">
+<div><div class="lbl">Giống như</div><div class="txt">Nhặt được chùm chìa khóa, đi thử từng nhà, mỗi nhà một lần</div></div>
+<div><div class="lbl">Lỗ hổng</div><div class="txt">Người dùng đặt mật khẩu yếu, dùng lại ở nhiều trang; server tin IP giả</div></div>
+<div><div class="lbl">Bảo vệ</div><div class="txt">Bỏ qua IP giả · phát hiện bất thường → cảnh báo trên Wazuh</div></div>
+<div class="res"><span class="b">Mất 5 tài khoản</span> → <span class="a">có cảnh báo</span>, <span class="b">vẫn mất 5</span></div>
+</div></div>
+
+<div class="card k2"><div class="hd"><div class="kb">KB2</div><div class="name">Xem đơn người khác</div></div>
+<div class="bd">
+<div><div class="lbl">Giống như</div><div class="txt">Đổi số trên thẻ tủ đồ từ 5 thành 6 và mở được tủ của người khác</div></div>
+<div><div class="lbl">Lỗ hổng</div><div class="txt">Server không kiểm tra “đơn này có phải của bạn không”</div></div>
+<div><div class="lbl">Bảo vệ</div><div class="txt">Kiểm tra quyền sở hữu, không phải của bạn → 404</div></div>
+<div class="res"><span class="b">Đọc 20 đơn lạ</span> → <span class="a">0</span><div style="font-size:16px;font-weight:600;color:#b45309;margin-top:4px">riêng /invoice cố ý để lộ</div></div>
+</div></div>
+
+<div class="card k3"><div class="hd"><div class="kb">KB3a · KB3b</div><div class="name">Trộm token</div></div>
+<div class="bd">
+<div><div class="lbl">Giống như</div><div class="txt">Bị người khác lấy mất vé vào cửa rồi dùng vé đó để vào thay mình</div></div>
+<div><div class="lbl">Lỗ hổng</div><div class="txt">3a: token nằm trên đường link nên bị lộ · 3b: token cũ dùng lại được mãi</div></div>
+<div><div class="lbl">Bảo vệ</div><div class="txt">Không để token trên link · token dùng một lần · gắn token với máy của chủ (DPoP)</div></div>
+<div class="res"><span class="b">Dùng được token</span> → <span class="a">bị chặn</span></div>
+</div></div>
+
+<div class="card k4"><div class="hd"><div class="kb">KB4</div><div class="name">Tự phong admin</div></div>
+<div class="bd">
+<div><div class="lbl">Giống như</div><div class="txt">Điền đơn sửa hồ sơ, tự ghi thêm dòng “chức vụ: giám đốc”</div></div>
+<div><div class="lbl">Lỗ hổng</div><div class="txt">Server nhận mọi trường gửi lên, kể cả quyền (role)</div></div>
+<div><div class="lbl">Bảo vệ</div><div class="txt">Chỉ nhận họ tên và email, trường lạ → 422</div></div>
+<div class="res"><span class="b">Khách → admin</span> → <span class="a">giữ nguyên</span></div>
+</div></div>
+
+</div>
+<div class="foot">KB2, KB3, KB4 có lớp bảo vệ <b>chặn chắc chắn</b>. KB1 thì mật khẩu đúng nên không chặn bằng kiểm tra được: hiện mới <b>phát hiện được</b>, phần <b>tự động chặn</b> làm ở tuần 7.</div>
+</div></body></html>

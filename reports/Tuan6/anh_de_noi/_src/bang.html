@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Bảng tóm tắt</title>
+<style>
+html,body{margin:0;background:#fff;font-family:"Segoe UI",Arial,sans-serif;color:#0f172a}
+.page{width:1600px;height:900px;box-sizing:border-box;padding:56px 70px;display:none}
+.page:target{display:block}
+h1{font-size:40px;margin:0 0 8px}
+.sub{font-size:22px;color:#64748b;margin:0 0 34px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:23px;border:2px solid #cbd5e1;border-radius:14px;overflow:hidden}
+th{background:#1e3a5f;color:#fff;text-align:left;padding:18px 20px;font-weight:600}
+td{padding:18px 20px;border-top:1px solid #e2e8f0;vertical-align:top}
+tr.pick td{background:#ecfdf5;font-weight:600}
+.ok{color:#15803d;font-weight:700}.bad{color:#b91c1c;font-weight:700}.mid{color:#b45309;font-weight:700}
+.note{margin-top:30px;font-size:22px;color:#334155;background:#f8fafc;border-left:6px solid #1e3a5f;padding:16px 22px;border-radius:6px}
+</style></head><body>
+
+<div class="page" id="nguong">
+<h1>Chọn ngưỡng phát hiện credential stuffing (KB1)</h1>
+<p class="sub">Đo trên lab: Locust giả lập người dùng thật (có gõ sai) và Kali tấn công · đếm số username không tồn tại từ một IP trong 10 phút</p>
+<table>
+<tr><th>Ngưỡng</th><th>Người dùng thật có bị báo nhầm?</th><th>Tấn công thường: mất bao nhiêu tài khoản trước khi có cảnh báo</th><th>Kẻ tấn công cần bao nhiêu IP để lách</th></tr>
+<tr><td>5</td><td class="bad">Có báo nhầm</td><td class="ok">0</td><td>125 IP</td></tr>
+<tr class="pick"><td>8 ✔ chọn</td><td class="ok">Không (tải bình thường)</td><td class="mid">1</td><td>72 IP</td></tr>
+<tr><td>10</td><td class="ok">Không</td><td>chưa đo</td><td>chưa đo</td></tr>
+</table>
+<div class="note">Chọn <b>8</b> vì không còn báo nhầm ở tải bình thường. Con số này lấy từ đo đạc, không tự đặt.<br>
+Giới hạn còn lại: lúc đông người đăng nhập dồn (đầu giờ) vẫn có thể báo nhầm, và kẻ tấn công rải đủ nhiều IP, đánh chậm thì vẫn lách được.</div>
+</div>
+
+<div class="page" id="lach">
+<h1>Lách được tầng phát hiện thì còn gì chặn?</h1>
+<p class="sub">Tự thử lách trên lab: đánh chậm, rải IP · xem hệ thống còn lớp nào chặn được</p>
+<table>
+<tr><th>Kịch bản</th><th>Cách lách</th><th>Wazuh có thấy?</th><th>Lớp chặn chắc chắn</th><th>Thiệt hại</th></tr>
+<tr><td>KB2 xem đơn người khác</td><td>Dò chậm, 80 giây / 1 đơn</td><td class="bad">Không</td><td>Kiểm quyền sở hữu → 404</td><td><span class="ok">0</span> ở /orders · <span class="mid">/invoice cố ý để lộ</span></td></tr>
+<tr><td>KB3 trộm token</td><td>Phát lại token cũ</td><td>Có / không</td><td>Xoay vòng token + DPoP</td><td class="ok">0</td></tr>
+<tr><td>KB4 tự lên admin</td><td>Gửi thêm trường role</td><td>Không cần</td><td>Chỉ nhận trường được phép → 422</td><td class="ok">0</td></tr>
+<tr><td>KB1 thử mật khẩu lộ</td><td>Rải nhiều IP thật, đánh chậm</td><td class="bad">Không</td><td class="bad">Không có</td><td class="bad">Mất tài khoản mật khẩu yếu</td></tr>
+</table>
+<div class="note"><b>Phát hiện không phải là ngăn chặn.</b> KB2, KB3, KB4 vẫn bị chặn dù Wazuh không thấy.
+KB1 là chỗ yếu duy nhất → tuần 7 làm <b>phản ứng tự động</b> (chặn IP, thu hồi phiên).</div>
+</div>
+</body></html>

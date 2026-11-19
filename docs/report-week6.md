@@ -432,3 +432,23 @@ không đồng ý điểm nào thì bàn lại và sửa, không coi là đã kh
 | 4 | 2026-11-11 | Ngưỡng KB1 từ 5 lên **8** username không tồn tại / 600 s | §4.6, §4.7 | Nếu E1 chặn IP theo 100210: ngưỡng 8 vẫn báo nhầm ở tải V2 (§4.7), tức vẫn có thể chặn nhầm cả một NAT 15 phút |
 
 Còn mở, cần cả hai cùng quyết: C2, C3, C4 (§2, §5.3).
+
+**Đề xuất chờ Thiện (2026-11-19, Bảo, chưa áp dụng): `/api/orders/{id}/invoice`.** Hiện endpoint này cố ý không
+kiểm quyền ở **cả Before lẫn After** (CLAUDE.md §5), nên "After" của KB2 vẫn lộ 20/20 hóa đơn và mỗi lần trình bày
+phải giải thích kèm. Đề xuất cho báo cáo cuối: thêm cờ riêng cho `/invoice`, After bảo vệ cả hai endpoint, còn lỗi
+"quên một endpoint" demo ở một **trạng thái trung gian** (`OBJECT_AUTHZ=on`, `/invoice` chưa bảo vệ), giống KB3b
+trung gian. Giữ được bài học "Wazuh bắt chỗ lớp chặn bị sót" mà After sạch. Báo cáo tuần 5–6 vẫn giữ nguyên trạng
+thái hiện tại. Nếu Thiện đồng ý: sửa code + test, cập nhật CLAUDE.md §4–§5, `docs/scenarios.md`, chạy lại KB2 ở
+trung gian và After trên lab, chụp lại ảnh.
+
+## 6. Nhận xét của GVHD sau buổi báo cáo tuần 5–6 (2026-11-19)
+
+Bảo ghi lại; cách hiểu từng ý và phân công là đề xuất, chờ Thiện xác nhận.
+
+| # | Nhận xét (nguyên văn) | Cách hiểu | Việc cần làm |
+|---|---|---|---|
+| G1 | Show rules phân tích hành vi KB1 | Cô muốn thấy luật thật, không chỉ kết quả | Slide: đoạn đếm trong `backend/app/behavior.py` (sorted set Redis theo IP, cửa sổ 600 s, ngưỡng 8; bộ đếm tổng 50/60 s) + XML luật 100210/100211 trong `deploy/wazuh/minishop_rules.xml` + một dòng log `stuffing_suspect` + cảnh báo tương ứng trên Dashboard |
+| G2 | Hành vi truy đơn hàng → truy là ai → order có phải của họ hay không | Trình bày rõ chuỗi kiểm ở KB2 | Slide/sơ đồ: token → `sub` = user_id, role đọc từ DB → nạp đơn → đếm nếu không phải chủ → so `order.user_id == user.id` (hoặc staff/manager/admin) → sai thì 404 (`backend/app/routers/orders.py`); luật 100220 ghi `user_id`, `owned_count` |
+| G3 | KB3a tại sao mất time – luồng KB3a, hành vi xuất hiện lúc nào – chuyển thành pop-up ads | (a) Vẽ lại luồng, chỉ rõ thời điểm token lộ và thời điểm bị dùng lại; (b) KB3a hiện **chưa có tín hiệu hành vi nào**; (c) đổi ảnh 1×1 thành quảng cáo pop-up cho thực tế hơn. Ý "tại sao mất time" **chưa rõ**, cần hỏi lại cô | Sửa `frontend/public/kb3a/index.html` thành pop-up quảng cáo tải ảnh từ Kali; cân nhắc tín hiệu mới "cùng access token dùng từ 2 IP khác nhau" (chưa chốt) |
+| G4 | Nội dung ký DPoP – content đem đi ký là gì, verify cái gì, xem cơ chế DPoP và xoay vòng token | Giải thích đến mức trường dữ liệu | Slide: proof là JWT, header `typ=dpop+jwt`, `alg=ES256`, `jwk` (khóa công khai); payload `htm`, `htu`, `iat`, `jti`, `ath` (hash access token). Server kiểm 8 bước (`backend/app/dpop.py` `verify_proof`) + so thumbprint với `cnf.jkt` của access token / `jkt` lưu cùng refresh token, kiểm **trước** rotation (`backend/app/auth.py` refresh) |
+| G5 | Video để báo cáo mỗi 2 tuần | Nộp video demo định kỳ | Quay video demo cho buổi tuần 7–8 (KB Before → After, có Dashboard) |
