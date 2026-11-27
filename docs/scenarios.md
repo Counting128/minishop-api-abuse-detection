@@ -17,9 +17,9 @@ Nguồn quyết định: CLAUDE.md §11, §15.7; KB4 và các thay đổi theo r
 
 ## KB3 – Đánh cắp token
 
-- **3a**: access token trong URL (`TOKEN_IN_URL=on`), trang tải ảnh từ Kali nên token lộ qua header `Referer`; Kali phát lại.
+- **3a**: access token trong URL (`TOKEN_IN_URL=on`), trang bật quảng cáo pop-up tải ảnh (creative) từ Kali nên token lộ qua header `Referer`; Kali phát lại.
   - **Đã cài:** trang nạn nhân `frontend/public/kb3a/index.html`, phục vụ tại `https://<Web Server>/kb3a/` (HTML tĩnh
-    tối giản, bake trong image Nginx). Máy thu thập phía Kali: `attacks/kb3a_collector.py` (in Referer, tách token,
+    quảng cáo pop-up — đổi từ ảnh 1×1 theo góp ý GVHD G3c, 2026-11-27 — bake trong image Nginx). Máy thu thập phía Kali: `attacks/kb3a_collector.py` (in Referer, tách token,
     phát lại `/api/me`).
   - `Referrer-Policy: unsafe-url` đặt ở Nginx theo cờ `TOKEN_IN_URL` (snippet `referrer_on/off.conf`, chỉ cho `/kb3a/`,
     không cho SPA); xem `docs/token-design.md` §8.
@@ -55,6 +55,7 @@ Phân tầng phòng thủ để trình bày trung thực, tránh "hiện trườ
   - Nhiều tài khoản (Sybil, từ §16): đăng ký N tài khoản customer, mỗi tài khoản dò dưới ngưỡng → né
     ngưỡng theo tài khoản. Thiệt hại vẫn = 0 khi `OBJECT_AUTHZ=on`.
   - Dò tài khoản qua `POST /auth/register` ("username đã tồn tại"): chỉ giảm thiểu bằng rate limit + log, không loại bỏ hẳn.
+  - KB3a (rò token qua Referer): **không có tín hiệu hành vi** — chặn hoàn toàn bằng control (`TOKEN_IN_URL=off` + Referrer-Policy). Ghi nhận là giới hạn (C3, `docs/report-week7.md` §9).
 - **Ngưỡng**: hiệu chỉnh từ baseline Locust, không chọn số cho vừa kịch bản tấn công.
 
 Kết luận khung đánh giá: detection sớm là lớp bổ trợ; chặn thiệt hại thật dựa vào ba control deterministic.

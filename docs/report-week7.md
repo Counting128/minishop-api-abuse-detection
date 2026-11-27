@@ -333,7 +333,141 @@ bằng curl (§4.4).
 - [ ] Một lượt chặn IP **để nguyên cho tự gỡ** → có dòng `REMOVE` ở đúng 900 s (T1 mới có đủ bằng chứng).
 - [ ] Chụp lại `AR_revoke_session_script.png` và `AR_block_ip_script.png` theo bản script đã sửa.
 - [ ] Thiện xác nhận lại trình tự "import rules" (§6 mục 9) và nguyên nhân ảnh `KB2_after_orders_401.png`.
-- [ ] C2, C3, C4 — 3 quyết định chưa chốt từ tuần 6 (§5.3 report-week6.md).
-- [ ] D1–D3 — Quy trình đo định lượng: 10 lần mỗi kịch bản, script tự chạy + thu mốc thời gian.
+- [x] C2, C3, C4 — đã chốt 2026-11-27 (§9). Mục C2 *riêng của tuần 6* (cảnh báo cho lần thử bị chặn ở After) vẫn mở.
+- [~] D1–D3 — script tự chạy N lượt + thu mốc thời gian đã viết (`attacks/measure.py`, D2); chạy đủ 10 lượt/ô trên lab và p95 là tuần 8–9 (D1, D3).
 - [ ] Viết báo cáo cuối kỳ (chương kết quả thực nghiệm, dùng ảnh và bảng ở §4–§5 trên).
+- [x] KB3a: đổi trang nạn nhân sang **quảng cáo pop-up** (GVHD G3c, §10), `frontend/public/kb3a/index.html` — cần bake lại image Nginx + chụp lại ảnh.
 - [ ] Video demo.
+
+## 9. Chốt ba quyết định mở C2/C3/C4 (2026-11-27, Thiện)
+
+> **Lưu ý đánh số:** danh sách việc tuần 7 (file `huong-dan-claude-code.md`) đánh lại số khác với `report-week6.md`.
+> Ánh xạ: **C2 (tuần 7)** = spraying = **C3 (week6 §2, §5.3)**; **C4 (tuần 7)** = 100202 sau NAT = **C4 (week6 §2)**;
+> **C3 (tuần 7)** = KB3a không có tín hiệu hành vi = ý **G3(b)** trong góp ý GVHD (week6 §6), không nằm trong danh sách
+> "C" của tuần 6. Mục C2 *riêng của tuần 6* (không có cảnh báo mức cao cho lần thử **bị chặn** ở After) vẫn mở — xem
+> cuối mục. Dưới đây ghi theo nội dung, không theo số, để hai bên không lẫn.
+
+### C2 (tuần 7) — Password spraying trên username thật chỉ nổ 100202 (level 8)
+
+**Hiện trạng:** danh sách toàn username có thật × mật khẩu sai không sinh `unknown_user` nên **không** nổ
+`stuffing_suspect` (từ 2026-11-10 tín hiệu này chỉ đếm `unknown_user` — `docs/behavior-module.md` §3), và nếu dưới
+50 lần/60 s thì cũng không nổ `login_fail_global`. Chỉ còn luật brute force của Wazuh **100202** (level 8).
+
+**Quyết định: ghi nhận là giới hạn đã biết, KHÔNG thêm luật/tín hiệu mới.** Căn cứ:
+- Nâng mức 100202 lên ≥ 10 sẽ va vào C4 (luật này báo nhầm sau NAT) → chọn một trong hai không được cả hai.
+- Thêm tín hiệu đếm `wrong_password`/username-thật quay lại đúng vấn đề **báo nhầm** mà quyết định 2026-11-10 vừa
+  bỏ (5 người thật sau một NAT gõ nhầm là đủ).
+- Password spraying trên username thật đã nằm trong phần "giới hạn & biến thể bypass" của `docs/scenarios.md`
+  (tầng phát hiện mềm, evadable theo bản chất) — đúng với định vị chống "hiện trường giả".
+- Thứ chặn thiệt hại ở đây không phải detection mà là mật khẩu mạnh + khóa tài khoản qua `/internal/lock`.
+
+### C3 (tuần 7) — KB3a không có tín hiệu hành vi (control thuần túy)
+
+**Hiện trạng:** KB3a (rò token qua Referer) được chặn hoàn toàn bằng **control quyết định** (`TOKEN_IN_URL=off` +
+Referrer-Policy mặc định); module hành vi `behavior.py` không phát sự kiện nào cho KB3a (không có bước nào gọi nó
+trong luồng này).
+
+**Quyết định: ghi nhận là giới hạn, không thêm tín hiệu hành vi cho KB3a trong phạm vi đồ án.** Ý tưởng G3(b) —
+"cùng một access token dùng từ ≥ 2 IP khác nhau" — vẫn **để mở (chưa chốt)**: nó bắt việc *dùng lại* token bị lộ,
+không bắt việc *rò*, và dễ báo nhầm với mobile/roaming/NAT; nếu làm sẽ là một tín hiệu mới cần baseline riêng,
+nằm ngoài phạm vi tuần 7.
+
+### C4 (tuần 7) — Rule 100202 báo nhầm sau NAT
+
+**Hiện trạng:** 100202 ("10+ login sai trong 2 phút từ một IP", Wazuh tự đếm) báo nhầm với traffic hợp lệ sau NAT
+(`report-week6.md` §4.3: 10 lần nổ nhầm ở hai lượt baseline B và C, chỉ do nhiều người thật chung một IP ra ngoài).
+
+**Quyết định: KHÔNG gắn active response cho 100202.** Giữ luật ở level 8 làm **tín hiệu quan sát**, không cho nó
+chặn IP (chặn 100202 = chặn nhầm cả một NAT 15 phút). Việc chặn IP chỉ gắn **100210** (stuffing — chỉ đếm
+`unknown_user`, không báo nhầm sau khi đổi cách đếm) và **100241** (hammering) theo `<rules_id>` — nhất quán với
+ràng buộc "active response gắn `<rules_id>`, không gắn `<level>`" (CLAUDE.md, `deploy/wazuh/minishop_rules.xml`).
+
+### Còn mở: C2 riêng của tuần 6 (lần thử bị chặn ở After không có cảnh báo mức cao)
+
+Ở After, KB3b (DPoP chặn ở bước proof → log `invalid_dpop`, luật 100204 **level 5**) và KB4 (`PROPERTY_AUTHZ` trả
+422 → chỉ còn dòng `request` level 3) không để lại cảnh báo level ≥ 10. Control vẫn chặn đúng, nhưng người vận hành
+không "thấy" có người đang thử. **Chưa chốt** (Thiện chưa quyết nâng mức hay chỉ nêu trong báo cáo) — giữ nguyên là
+điểm mở, đề xuất hướng record-only (nêu trong báo cáo như một đánh đổi: không cảnh báo ồn cho mỗi 422/401 hợp lệ).
+
+## 10. Nội dung giải trình góp ý GVHD (G1–G4, buổi báo cáo tuần 5–6, 2026-11-19)
+
+Phần này viết sẵn để đưa vào slide và chương kết quả của báo cáo cuối kỳ. Ánh xạ góp ý ở `report-week6.md` §6.
+
+### G1 — Luật phân tích hành vi KB1 (credential stuffing)
+
+`backend/app/behavior.py` → `record_login_failure()` kiểm **hai** tín hiệu, cả hai dùng Redis sorted set làm cửa
+sổ trượt (`_count()`: `ZREMRANGEBYSCORE` bỏ phần tử ngoài cửa sổ → `ZADD` → `ZCARD` đếm → `EXPIRE`):
+
+1. **`stuffing_suspect`** — khóa `behavior:kb1:<src_ip>`, *member = username, score = epoch*. Vì member là
+   username nên cùng một username gõ lại chỉ cập nhật score, `ZCARD` vẫn đếm **số username KHÔNG TỒN TẠI khác nhau**
+   từ một IP. **Chỉ đếm `login_result == "unknown_user"`** (chốt 2026-11-10). Ngưỡng `kb1_failed_usernames_threshold`
+   = **8** / `kb1_window_s` = **600 s**. Mỗi khóa phát tối đa 1 lần/cửa sổ (`_first_in_window()` = `SET NX EX`).
+2. **`login_fail_global`** — một khóa duy nhất `behavior:global_login`, *member = request_id* (uuid, mỗi lần fail
+   đếm 1) → **tổng login sai toàn hệ thống** (mọi IP, cả `unknown_user` lẫn `wrong_password`). Ngưỡng **50 / 60 s**.
+   Bắt kiểu **rải IP** mà bộ đếm theo IP ở (1) bỏ sót. **Chỉ cảnh báo, không chặn IP** (không có IP kẻ tấn công cụ thể).
+
+Luồng → Wazuh: `log_behavior()` ghi một dòng JSON `log_type:behavior` (vd `event_type:"stuffing_suspect",
+src_ip, count:8, window_s:600, threshold:8`) → decoder `minishop_decoder.xml` + rule **100130** (level 3, khớp
+decoder) → rule **100210** (level 10, `event_type=stuffing_suspect`) và **100211** (level 10,
+`event_type=login_fail_global`) trong `deploy/wazuh/minishop_rules.xml`. Active response **chỉ** gắn 100210 (mang
+`src_ip` của kẻ tấn công) và 100241; **không** gắn 100211 (không mang IP) — xem §9/C4.
+
+### G2 — Chuỗi kiểm quyền sở hữu KB2 (BOLA): "truy đơn → truy là ai → đơn có phải của họ không"
+
+Request `GET /api/orders/{id}` kèm access token (`backend/app/routers/orders.py` → `get_order()`):
+
+1. **Truy là ai:** `auth.get_current_user` giải mã token → `sub` = `user_id`; **role đọc từ DB, không lấy từ JWT**
+   (CLAUDE.md §6) → có `user.id`, `user.role`.
+2. **Nạp đơn:** `_get_order_or_404()` lấy đơn theo id (chưa tồn tại thì giữ `None`).
+3. **Đếm nếu là đơn lạ:** gọi `behavior.record_foreign_order_access()` **TRƯỚC** khi kiểm quyền/tồn tại, ở **cả hai**
+   trạng thái cờ (`§15.9`), khi `order is None` **hoặc** `order.user_id != user.id`. Khóa `behavior:kb2:<user_id>`,
+   *member = order_id* → `ZCARD` = số đơn lạ khác nhau. Ngưỡng **5 / 300 s** → phát `bola_suspect` kèm `user_id`,
+   `count`, `owned_count` (tổng đơn user thực sự sở hữu, để Wazuh đánh giá mức nghiêm trọng).
+4. **Đơn có phải của họ không:** nếu `OBJECT_AUTHZ=on` **và** `user.role` không thuộc staff/manager/admin **và**
+   `order.user_id != user.id` → **404** (After chặn; §16 cho phép chủ đơn *hoặc* staff/manager/admin). Before
+   (`OBJECT_AUTHZ=off`): trả 200, đọc được đơn người khác (`# INTENTIONAL-VULN (Before)`).
+
+Luồng → phản ứng: `bola_suspect` → rule **100220** (level 10, ghi `user_id`, `count`, `owned_count`) →
+`deploy/wazuh/revoke_session.sh` gọi `POST /internal/revoke` (thu hồi token theo `user_id`). Lưu ý: thu hồi token
+**không** ngăn đăng nhập lại; thứ giữ thiệt hại ở 0 là `OBJECT_AUTHZ` (control quyết định). `/api/orders/{id}/invoice`
+cố ý không kiểm quyền ở cả hai trạng thái (biến thể KB2) — vẫn lộ.
+
+### G3 — Luồng KB3a: token lộ lúc nào, bị dùng lại lúc nào; đổi sang quảng cáo pop-up
+
+**Luồng (Before, `TOKEN_IN_URL=on`):**
+1. Nạn nhân bấm link `https://192.168.50.30/kb3a/?access_token=<TOKEN>` (app Before cố ý chấp nhận token trên query).
+2. Trang `/kb3a/` bật **quảng cáo pop-up**; creative (ảnh) của quảng cáo tải cross-origin từ collector Kali
+   (`https://192.168.50.10:8443/p.png`). **→ Token lộ tại thời điểm này** (page load): Nginx đặt `Referrer-Policy:
+   unsafe-url` cho `/kb3a/` nên trình duyệt gắn **nguyên URL kèm `?access_token=`** vào header `Referer` của request ảnh.
+3. Collector đọc `Referer`, tách token, **phát lại** `GET /api/me` → **200**. **→ Token bị dùng lại tại thời điểm này.**
+
+**After (`TOKEN_IN_URL=off`):** Nginx không đặt `unsafe-url` → `Referer` chỉ còn origin `https://192.168.50.30/`,
+không có token; thêm nữa app từ chối `?access_token=` (401). Hai lớp cùng chặn — **control quyết định**, không bypass
+bằng đổi tham số phía attacker.
+
+**Đã làm theo G3(c) (2026-11-27):** `frontend/public/kb3a/index.html` đổi từ ảnh ẩn 1×1 thành **quảng cáo pop-up
+thật** (banner + nút đóng), creative chính là ảnh tải từ collector — **cơ chế rò rỉ không đổi** (vẫn là một request
+ảnh cross-origin kéo theo `Referer`), chỉ trình bày giống quảng cáo đời thực. Chạy lại demo phải bake lại image Nginx
+(`up -d --build`) rồi chụp lại ảnh trình duyệt thật.
+
+**G3(a) "tại sao mất time":** ý này **chưa rõ**, cần hỏi lại cô (ghi ở `report-week6.md` §6). **G3(b)** (KB3a không có
+tín hiệu hành vi): đã chốt là giới hạn — xem §9/C3.
+
+### G4 — Ký DPoP: ký gì, verify gì (RFC 9449) + xoay vòng token
+
+**Proof** là một JWT ngắn client tự ký cho **mỗi** request (`common/dpop.py`, `frontend/src/api/dpop.ts`):
+- Header: `typ = "dpop+jwt"`, `alg = "ES256"`, `jwk` = khóa EC P-256 **công khai** của client.
+- Payload: `htm` (method), `htu` (URL đích, không query), `iat` (thời điểm ký), `jti` (id duy nhất), `ath`
+  (= base64url(sha256(access token)) — gắn proof với đúng token).
+
+Server kiểm **8 bước** trong `backend/app/dpop.py` → `verify_proof()` (trả `jkt` = thumbprint RFC 7638 của khóa):
+1. `typ == "dpop+jwt"`. 2. `alg == "ES256"` (chặn `none`/HS256). 3. `jwk` là EC P-256 công khai, **không** có `d`
+(khóa riêng). 4. Chữ ký khớp đúng `jwk` trong header; bắt buộc có `jti/htm/htu/iat`. 5. `htm` khớp method và `htu`
+khớp `PUBLIC_BASE_URL + path` (dựng từ địa chỉ thật, không từ Host do client đặt). 6. `|now - iat| ≤ cửa sổ`
+(`dpop_iat_window_s`). 7. `ath` khớp hash của access token (khi có access token). 8. `jti` dùng **một lần**:
+`SET NX` khóa `dpop_jti:<jkt>:<jti>` hết hạn `2×cửa sổ` → proof phát lại bị từ chối.
+
+**Gắn token với khóa:** access token mang `cnf.jkt`, refresh token lưu kèm `jkt`; `auth.py` so `jkt` trả về từ
+`verify_proof` với `cnf.jkt`/`jkt` của token — **kiểm TRƯỚC bước rotation**. Nên ở KB3b After: kẻ tấn công có cookie
+refresh nhưng **không** có khóa riêng → bị chặn ở bước proof (401) **trước** khi family bị khai tử → **nạn nhân không
+mất phiên** (khác rotation-only, nơi replay làm khai tử cả family, rule 100230 level 12).
