@@ -1,0 +1,52 @@
+<!--
+  Active response của mini shop (đồ án), trích từ /var/ossec/etc/ossec.conf trên Wazuh Server.
+  Cách dùng: dán các khối <command> và <active-response> dưới đây vào bên trong <ossec_config> của
+  /var/ossec/etc/ossec.conf trên Wazuh Server, rồi: sudo systemctl restart wazuh-manager
+  Script tương ứng phải nằm trên agent Web Server tại /var/ossec/active-response/bin/
+  (bản sao, không phải symlink; chown root:wazuh, chmod 750) — xem docs/report-week7.md §4.1.
+
+  - Gắn theo <rules_id>, KHÔNG theo <level>: rule 100211 (level 10) không mang IP kẻ tấn công.
+  - timeout_allowed=no: block_ip.sh tự hẹn giờ gỡ chặn sau 900 s; revoke_session.sh không có bước hoàn tác.
+  - location=local: chạy trên chính agent sinh ra log (Web Server), nơi có Nginx và cổng internal 8081.
+-->
+<ossec_config>
+  <command>
+    <name>block-ip-nginx</name>
+    <executable>block_ip.sh</executable>
+    <timeout_allowed>no</timeout_allowed>
+  </command>
+
+  <command>
+    <name>revoke-session</name>
+    <executable>revoke_session.sh</executable>
+    <timeout_allowed>no</timeout_allowed>
+  </command>
+
+  <!-- KB1: credential stuffing → chặn IP 15 phút -->
+  <active-response>
+    <command>block-ip-nginx</command>
+    <location>local</location>
+    <rules_id>100210</rules_id>
+  </active-response>
+
+  <!-- Hammering một endpoint → chặn IP 15 phút -->
+  <active-response>
+    <command>block-ip-nginx</command>
+    <location>local</location>
+    <rules_id>100241</rules_id>
+  </active-response>
+
+  <!-- KB2: BOLA → thu hồi token của user đang dò -->
+  <active-response>
+    <command>revoke-session</command>
+    <location>local</location>
+    <rules_id>100220</rules_id>
+  </active-response>
+
+  <!-- KB4: leo quyền → khóa tài khoản (kèm thu hồi token) -->
+  <active-response>
+    <command>revoke-session</command>
+    <location>local</location>
+    <rules_id>100261</rules_id>
+  </active-response>
+</ossec_config>

@@ -18,7 +18,7 @@ Hoàn thành mảng **active response** (đề cương tuần 7, Thiện phụ t
 
 ### E. Active response (điểm 8, Thiện)
 
-- [x] E1. Script `block_ip.sh`: rule 100210 (stuffing) / 100241 (hammering) → ghi IP vào `blocklist.map` + `nginx -s reload`, hẹn giờ tự gỡ sau 15 phút (cơ chế có; lần tự gỡ ở đúng 900 s chưa chụp được, xem T1).
+- [x] E1. Script `block_ip.sh`: rule 100210 (stuffing) / 100241 (hammering) → ghi IP vào `blocklist.map` + `nginx -s reload`, hẹn giờ tự gỡ sau 15 phút (tự gỡ đúng 900 s đã quan sát 2026-11-27, xem T1, §4.8).
 - [x] E2. Script `revoke_session.sh`: rule 100220 (BOLA) / 100261 (leo quyền) → gọi `/internal/revoke` (thu hồi token) và `/internal/lock` (khóa tài khoản).
 - [x] E3. Cấu hình `ossec.conf` active response gắn `<rules_id>` (100210, 100241 cho E1; 100220, 100261 cho E2).
 - [x] E4. Import `minishop_rules.xml` vào `local_rules.xml` trên Wazuh Server (rules 100100–100261).
@@ -38,7 +38,7 @@ Hoàn thành mảng **active response** (đề cương tuần 7, Thiện phụ t
 
 ## 3. Tiêu chí hoàn thành tuần 7
 
-- [~] **T1.** Active response E1 (block IP) chạy đầu-cuối: KB1 After → Wazuh alert 100210 → `block_ip.sh` ADD → IP bị chặn (403). **Phần ADD + chặn 403 đã đạt** (§4.2, lượt 2026-11-15); **phần tự gỡ ở đúng 900 s thì CHƯA quan sát được** — mọi dòng `REMOVE` trong log đều do gỡ tay (§4.8). Còn thiếu một lượt để nguyên 15 phút cho bộ hẹn giờ tự gỡ.
+- [x] **T1.** Active response E1 (block IP) chạy đầu-cuối: KB1 After → Wazuh alert 100210 → `block_ip.sh` ADD → IP bị chặn (403) → **tự gỡ sau đúng 900 s** → 200. ADD + chặn 403 đạt từ lượt 2026-11-15 (§4.2); **phần tự gỡ đạt 2026-11-27** (lượt để nguyên 15 phút, không gỡ tay): `ADD` 12:57:46Z, `REMOVE` 13:12:46Z (§4.8).
 - [x] **T2.** Active response E2 (revoke/lock) chạy đầu-cuối: KB2 After → Wazuh alert 100220 → `revoke_session.sh` → token bị thu hồi (401).
   Đạt **2026-11-15 00:13** (giờ lab), sau khi sửa hai lỗi script (§6 mục 6, 7) — không phải ngày 2026-11-14 như bản
   đầu của báo cáo này ghi: lúc đó `revoke_session.sh` bị cắt cụt và chưa chạy lần nào.
@@ -63,9 +63,10 @@ sudo systemctl restart wazuh-manager
 
 Sau khi sửa, toàn bộ rules 100100–100261 đều hoạt động trên Wazuh. Dashboard hiện đầy đủ alerts.
 
-> **Lưu ý mâu thuẫn mốc thời gian (§6 mục 9, chờ Thiện xác nhận):** mô tả "rules chưa được include" ở trên nghịch
-> với log — `block_ip.sh` đã `ADD` từ 15:43 và rule 100261 đã nổ lúc 16:19, tức luật phải được nạp trước các mốc đó.
-> Trình tự thao tác thật trong ngày cần Thiện xác nhận lại trước khi đưa vào báo cáo cuối.
+> **Đính chính (2026-11-27, §6 mục 9):** mô tả "rules chưa được include" ở trên **không đúng**. `minishop_rules.xml`
+> đã nằm trong `/var/ossec/etc/rules/` từ 2026-11-10 và Wazuh tự nạp mọi file trong thư mục đó, nên luật chạy từ
+> trước (khớp log: `ADD` lúc 15:43, 100261 lúc 16:19). Lệnh `cp` lúc 2026-11-14 10:16:19Z chỉ tạo bản trùng trong
+> `local_rules.xml`. Việc Dashboard "chỉ thấy level 3" nhiều khả năng do bộ lọc/khoảng thời gian, không phải do luật.
 
 **Script đã deploy:**
 
@@ -122,9 +123,9 @@ Ràng buộc: khối `<active-response>` gắn theo `<rules_id>`, KHÔNG theo `<
 - Sau 5 đơn lạ, module phát `bola_suspect` (17:13:55.449Z) → Wazuh 100220 → `revoke_session.sh` ghi `REVOKE` lúc 17:13:55Z. Trên Kali thấy 401 + đăng nhập lại ngay sau ID 6. Có thêm một lần 401 ở ID 8: mốc thu hồi tính theo giây, token cấp trong cùng giây với mốc cũng bị coi là cũ.
 - Thu hồi token **không chặn** kẻ tấn công đăng nhập lại (script tự đăng nhập lại và quét tiếp); nó chỉ vô hiệu token đang có. Thứ giữ thiệt hại ở 0 là `OBJECT_AUTHZ`.
 - **`/invoice` vẫn lộ 20/20 ở After**: đúng thiết kế (minh họa "quên một endpoint"), không phải lỗi của lượt chạy.
-- Ảnh `KB2_after_orders_401.png` (2026-11-14 16:17, mọi ID trả 401) **không** phải bằng chứng của `OBJECT_AUTHZ` và chưa giải thích được nguyên nhân; bảng trên không dùng nó. Bản đầu của báo cáo ghi "Invoice 20 → 0" dựa trên ảnh này là sai.
+- Ảnh `y_KB2_after_orders_401.png` (2026-11-14 16:17, mọi ID trả 401) **không** phải bằng chứng của `OBJECT_AUTHZ` và chưa giải thích được nguyên nhân; bảng trên không dùng nó. Bản đầu của báo cáo ghi "Invoice 20 → 0" dựa trên ảnh này là sai.
 
-**Ảnh:** `KB2_before_invoice_leak20.png` (Before: 20 invoice), `KB2_after_ar_kali_1_orders_404.png` + `KB2_after_ar_kali_2_invoice_20.png` (After: 19 × 404, invoice vẫn 20), `KB2_after_ar_fixed_kali.png` + `KB2_after_ar_fixed_server.png` (After: 401 giữa lượt quét, `bola_suspect` và `REVOKE` cùng giây), `KB2_after_ar_wazuh_100220.png`, `KB2_login_403_ipblocked.png` (login 403 do IP Kali còn trong blocklist từ KB1 — xem §6), `KB2_after_orders_401.png` (không dùng, xem trên).
+**Ảnh:** `KB2_before_invoice_leak20.png` (Before: 20 invoice), `KB2_after_ar_kali_1_orders_404.png` + `KB2_after_ar_kali_2_invoice_20.png` (After: 19 × 404, invoice vẫn 20), `KB2_after_ar_fixed_kali.png` + `KB2_after_ar_fixed_server.png` (After: 401 giữa lượt quét, `bola_suspect` và `REVOKE` cùng giây), `KB2_after_ar_wazuh_100220.png`, `KB2_login_403_ipblocked.png` (login 403 do IP Kali còn trong blocklist từ KB1 — xem §6), `y_KB2_after_orders_401.png` (không dùng, xem trên).
 
 ### 4.4. Kết quả kiểm thử KB3a — Token Leak qua Referer Header
 
@@ -150,7 +151,7 @@ Server), không phải Client `.20`. Điều đó không ảnh hưởng kết lu
 
 **Ảnh (lượt trình duyệt thật 2026-11-15):** `KB3a_before_nginx_header.png` (`referrer-policy: unsafe-url`), `KB3a_before_browser_victim.png` (trang nạn nhân, token trên URL), `KB3a_before_browser_collector.png` (collector bắt token + replay `GET /api/me -> 200`), `KB3a_after_browser_collector.png` (Referer chỉ còn origin, không replay), `KB3a_collector_direct_test.png` (mở thẳng `p.png` để nhận cert — Referer trống, không phải bằng chứng rò rỉ).
 
-> Các ảnh ngày 2026-11-14 (`KB3a_before_token_leaked*.png`, `KB3a_curl_referer.png`, `KB3a_after_referer_empty.png`, `KB3a_victim_page.png`, `KB3a_collector_setup*.png`) là lượt **giả lập bằng curl từ chính Kali** — không chứng minh được tác dụng của cờ server, đã được thay bằng lượt trình duyệt thật ở trên, nên **không dùng** trong báo cáo cuối.
+> Các ảnh ngày 2026-11-14 (`KB3a_before_token_leaked*.png`, `y_KB3a_curl_referer.png`, `y_KB3a_after_referer_empty.png`, `y_KB3a_victim_page.png`, `KB3a_collector_setup*.png`) là lượt **giả lập bằng curl từ chính Kali** — không chứng minh được tác dụng của cờ server, đã được thay bằng lượt trình duyệt thật ở trên, nên **không dùng** trong báo cáo cuối.
 
 ### 4.5. Kết quả kiểm thử KB3b — Refresh Token Reuse
 
@@ -233,9 +234,9 @@ chặn/gỡ IP tự động. Blocklist hiện tại: `192.168.50.10 1;` (Kali đ
 
 - Trong log ngày 2026-11-14 **không có dòng `revoke_session.sh` nào**, dù 100220 nổ 3 lần và 100261 nổ 1 lần:
   script bị cắt cụt nên bash từ chối chạy (§6 mục 6).
-- **Chưa có lượt tự gỡ chặn nào ở đúng 900 s.** Hai dòng `REMOVE` (08:48:46Z, 09:12:57Z) đến sau 294 s và 690 s kể
-  từ `ADD`, tức do gỡ tay; đến đúng 900 s thì bộ hẹn giờ chỉ ghi "không có trong blocklist". Cơ chế hẹn giờ có
-  chạy, nhưng cần một lượt để nguyên cho nó tự gỡ thì mới có bằng chứng.
+- **Trong log 2026-11-14 chưa có lượt tự gỡ chặn nào ở đúng 900 s.** Hai dòng `REMOVE` (08:48:46Z, 09:12:57Z) đến
+  sau 294 s và 690 s kể từ `ADD`, tức do gỡ tay; đến đúng 900 s thì bộ hẹn giờ chỉ ghi "không có trong blocklist".
+  Bằng chứng tự gỡ có ở lượt 2026-11-27 bên dưới.
 - Dòng `ADD` lúc 10:36:36Z là phản ứng cho cảnh báo 100210 lúc 10:31:35Z, **bị kẹt 5 phút** sau bộ hẹn giờ của
   lượt `ADD` 10:21:36Z (§6 mục 7).
 
@@ -252,6 +253,29 @@ Log sau khi sửa hai script (2026-11-14T16:54Z trở đi, tức 23:54 giờ lab
 2026-11-14T17:13:35Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công                           (gỡ tay)
 2026-11-14T17:13:55Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công       (cùng giây với sự kiện)
 ```
+
+**Lượt tự gỡ chặn 2026-11-27 (T1).** Trạng thái After, trước khi chạy đã dọn `blocklist.map`, `/tmp/minishop-block/`
+và kiểm không còn tiến trình `sleep 900` cũ. Kali chạy `kb1_stuffing.py --target https://192.168.50.30 --insecure
+--dpop`, sau đó **để nguyên 15 phút, không gỡ tay, không chạy kịch bản khác**:
+
+```
+2026-11-27T12:57:46Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T13:12:46Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công
+```
+
+| Mốc (UTC) | Sự kiện |
+|---|---|
+| 12:57:46 | Wazuh cảnh báo 100210 (level 10, "8 username không tồn tại khác nhau") — Dashboard 19:57:46 giờ VN |
+| 12:57:46 | `block_ip.sh` `ADD` 192.168.50.10 (cùng giây với cảnh báo) |
+| — | Lượt KB1 kết thúc: 1 thành công / 499 thất bại, 29,1 s; `curl /health` từ Kali → **403** |
+| 13:12:46 | `block_ip.sh` `REMOVE` — **đúng 900 s** sau `ADD`, do bộ hẹn giờ; `curl /health` từ Kali → **200** |
+
+Giới hạn còn lại: nếu IP bị bắt lại khi đang bị chặn, script ghi "gia hạn" nhưng bộ hẹn giờ của lần chặn đầu vẫn gỡ
+ở mốc 900 s cũ — thời gian chặn không được kéo dài.
+
+**Ảnh lượt T1:** `T1_KB1_after_ar_1_log_add.png`, `T1_KB1_after_ar_2_kali_result_403.png`,
+`T1_KB1_after_ar_3_kali_403_to_200.png`, `T1_KB1_after_ar_4_log_add_remove_900s.png`,
+`T1_KB1_after_ar_5_wazuh_100210.png`.
 
 **Ảnh:** `AR_log_blockip_1.png` (active response log ban đầu), `AR_log_blockip_2_blocklist.png` (active response log đầy đủ + blocklist.map), `AR_log_revoke_and_lock.png`, `KB2_after_ar_fixed_server.png`.
 
@@ -280,7 +304,7 @@ cuộc tấn công là phát hiện + chặn IP, và nó vẫn mất các tài k
 | 6 | E2 không chạy lần nào ngày 2026-11-14 (log không có dòng `revoke_session.sh`) | `revoke_session.sh` trong repo và trên lab bị **cắt cụt ở dòng 75**, giữa một chuỗi → `bash -n` báo lỗi, script không chạy. Bản cũ còn `eval` chuỗi dựng từ alert | Viết lại đủ 2 nhánh (100220 → revoke, 100261 → lock), bỏ `eval`, chỉ nhận chữ số; thêm test `bash -n` (2026-11-15) |
 | 7 | Sau một lần chặn IP, active response kế tiếp bị trễ tới 15 phút (đo được: 188 s và 5 phút) | Tiến trình nền `sleep 900` trong `block_ip.sh` giữ stdin/stdout/stderr thừa kế từ `wazuh-execd`; execd chờ các ống này đóng. Cơ chế tái hiện được trên máy dev; trên lab mới xác nhận gián tiếp qua mốc thời gian | Cho tiến trình hẹn giờ đóng ba ống (`</dev/null >/dev/null 2>&1`). Kiểm lại 2026-11-15: `REVOKE` cùng giây với `bola_suspect` dù bộ hẹn giờ của lượt chặn trước còn chạy |
 | 8 | 5 ảnh KB3a/KB3b đặt nhầm tên so với nội dung | Đổi tên hàng loạt từ tên theo giờ chụp | Đã đổi lại theo nội dung (2026-11-15) |
-| 9 | Mốc "import rules" ở §4.1 và §4.7 mâu thuẫn với log: `block_ip.sh` đã `ADD` từ 15:43 và 100261 nổ lúc 16:19, tức luật đã được nạp trước đó | Chưa rõ; cần Thiện xác nhận lại trình tự thao tác | Chưa sửa nội dung §4.1/§4.7 |
+| 9 | Mốc "import rules" ở §4.1 và §4.7 mâu thuẫn với log: `block_ip.sh` đã `ADD` từ 15:43 và 100261 nổ lúc 16:19, tức luật đã được nạp trước đó | **Đã rõ (2026-11-27, ảnh `wazuh_rules_dir_mtime.png`):** `minishop_rules.xml` nằm trong `/var/ossec/etc/rules/` từ 2026-11-10 14:58Z, và Wazuh mặc định nạp mọi file trong thư mục này (`<rule_dir>etc/rules</rule_dir>`) — nên luật đã chạy từ trước. Lệnh `cp` sang `local_rules.xml` lúc 2026-11-14 10:16:19Z (17:16 giờ lab) không phải bước "bật luật" mà tạo **bản trùng** (cùng 14235 byte, cùng rule ID) | Sửa mô tả §4.1; kiểm `ossec.log` có cảnh báo trùng rule ID không, **Đã dọn 2026-11-27:** `wazuh-analysisd -t` báo `Rule ID ... is duplicated` cho mọi rule 1001xx–1002xx → trả `local_rules.xml` về bản `.bak-before-merge` (lưu bản trùng thành `.bak-dup-2026-11-27`), restart manager |
 
 ## 7. Danh sách ảnh chụp
 
@@ -291,25 +315,25 @@ cuộc tấn công là phát hiện + chặn IP, và nó vẫn mất các tài k
 | 3 | `KB1_after_result_1of5_ipblocked.png` | KB1 After — kết quả: 1 thành công, 499 thất bại (IP blocked) | KB1 After |
 | 4 | `KB2_login_403_ipblocked.png` | KB2 — login 403 do IP Kali còn trong blocklist từ KB1 (xem §6) | Lỗi vận hành |
 | 5 | `KB2_before_invoice_leak20.png` | KB2 Before — Invoice lấy được: 20 (thành công) | KB2 Before |
-| 6 | `KB2_after_orders_401.png` | KB2 After — Invoice lấy được: 0 (toàn 401) | KB2 After |
+| 6 | `y_KB2_after_orders_401.png` | KB2 After — Invoice lấy được: 0 (toàn 401) | KB2 After |
 | 7 | `KB4_before_privesc.png` | KB4 Before — Leo quyền THÀNH CÔNG, customer → admin, đọc 5 đơn | KB4 Before |
 | 8 | `KB4_before_privesc_alt.png` | KB4 Before — (cùng nội dung, góc khác) | KB4 Before |
 | 9 | `KB4_after_blocked_422.png` | KB4 After — 422 Unprocessable, BỊ CHẶN, role giữ nguyên customer | KB4 After |
 | 10 | `AR_log_blockip_1.png` | Active response log ban đầu (block_ip.sh ADD/REMOVE) | AR Log |
-| 11 | `KB3a_collector_setup.png` | KB3a — Tạo cert Kali + chạy collector HTTPS 8443 | KB3a Setup |
-| 12 | `KB3a_collector_setup_alt.png` | KB3a — (cùng nội dung collector setup) | KB3a Setup |
-| 13 | `KB3a_victim_page.png` | KB3a Before — Client VM browser mở trang kb3a, token trên URL | KB3a Before |
-| 14 | `KB3a_before_token_leaked.png` | KB3a Before — Collector bắt token từ Referer, replay /api/me → 200 | KB3a Before |
-| 15 | `KB3a_before_token_leaked_alt.png` | KB3a Before — Collector bắt token (ảnh crop) | KB3a Before |
-| 16 | `KB3a_after_referer_empty.png` | KB3a After — Referer: `access_token=` rỗng, không lấy được token | KB3a After |
-| 17 | `KB3a_curl_referer.png` | KB3a — curl giả lập Referer header (xem §6 issue 3) | KB3a |
+| 11 | `y_KB3a_collector_setup.png` | KB3a — Tạo cert Kali + chạy collector HTTPS 8443 | KB3a Setup |
+| 12 | `y_KB3a_collector_setup_alt.png` | KB3a — (cùng nội dung collector setup) | KB3a Setup |
+| 13 | `y_KB3a_victim_page.png` | KB3a Before — Client VM browser mở trang kb3a, token trên URL | KB3a Before |
+| 14 | `y_KB3a_before_token_leaked.png` | KB3a Before — Collector bắt token từ Referer, replay /api/me → 200 | KB3a Before |
+| 15 | `y_KB3a_before_token_leaked_alt.png` | KB3a Before — Collector bắt token (ảnh crop) | KB3a Before |
+| 16 | `y_KB3a_after_referer_empty.png` | KB3a After — Referer: `access_token=` rỗng, không lấy được token | KB3a After |
+| 17 | `y_KB3a_curl_referer.png` | KB3a — curl giả lập Referer header (xem §6 issue 3) | KB3a |
 | 18 | `KB3b_before_reuse_success.png` | KB3b Before — Tấn công THÀNH CÔNG (refresh token reuse) | KB3b Before |
 | 19 | `KB3b_after_dpop_blocked.png` | KB3b After — DPoP chặn, 401, family KHÔNG bị khai tử | KB3b After |
 | 20 | `wazuh_alerts_level10.png` | Wazuh Dashboard — 6 alerts level ≥ 10 (100210, 100211, 100220) | Dashboard |
 | 21 | `wazuh_kb4_100261.png` | Wazuh Dashboard — rule 100261 (KB4 leo quyền, level 12) | Dashboard |
 | 22 | `AR_log_blockip_2_blocklist.png` | Active response log đầy đủ + blocklist.map content | AR Log |
-| 23 | `AR_block_ip_script.png` | Source code block_ip.sh trong nano | AR Code |
-| 24 | `AR_revoke_session_script.png` | Source code revoke_session.sh trong nano — **bản cắt cụt 75 dòng**, cần chụp lại bản 118 dòng | AR Code |
+| 23 | `y_AR_block_ip_script.png` | (không dùng) Source code block_ip.sh trong nano — bản trước khi sửa §6 mục 7; thay bằng ảnh 42–45 | AR Code |
+| 24 | `y_AR_revoke_session_script.png` | Source code revoke_session.sh trong nano — **bản cắt cụt 75 dòng** (không dùng); thay bằng ảnh 46–48 | AR Code |
 | 25 | `KB2_after_ar_kali_1_orders_404.png` | KB2 After — 19 đơn lạ trả 404, 1 đơn của mình 200 | KB2 After |
 | 26 | `KB2_after_ar_kali_2_invoice_20.png` | KB2 After — `/invoice` vẫn lấy được 20 (cố ý) | KB2 After |
 | 27 | `KB2_after_ar_server_bola_event.png` | KB2 After — dòng `bola_suspect`; lúc chụp `REVOKE` chưa tới (lỗi §6 mục 7) | KB2 After |
@@ -322,17 +346,25 @@ cuộc tấn công là phát hiện + chặn IP, và nó vẫn mất các tài k
 | 34 | `KB1_after_ar_fixed_kali_2_result.png` | KB1 After (lặp lại) — 1 thành công, 499 thất bại, 28,6 s | KB1 After |
 | 35 | `KB2_after_ar_fixed_kali.png` | KB2 After sau khi sửa `block_ip.sh` — 401 + đăng nhập lại giữa lượt quét | KB2 After |
 | 36 | `KB2_after_ar_fixed_server.png` | Log: `bola_suspect` 17:13:55.449Z và `REVOKE` 17:13:55Z | AR Log |
+| 37 | `T1_KB1_after_ar_1_log_add.png` | Log: `ADD` 192.168.50.10 lúc 12:57:46Z (2026-11-27) | T1 |
+| 38 | `T1_KB1_after_ar_2_kali_result_403.png` | KB1 After — 1 thành công, 499 thất bại, 29,1 s; `/health` → 403 | T1 |
+| 39 | `T1_KB1_after_ar_3_kali_403_to_200.png` | Kali: `/health` 403 khi bị chặn → 200 sau khi tự gỡ | T1 |
+| 40 | `T1_KB1_after_ar_4_log_add_remove_900s.png` | Log: `ADD` 12:57:46Z và `REMOVE` 13:12:46Z — đúng 900 s | T1 |
+| 41 | `T1_KB1_after_ar_5_wazuh_100210.png` | Wazuh — cảnh báo 100210 lúc 19:57:46 (giờ VN) | Dashboard |
+| 42–45 | `AR_block_ip_script_v2_1.png` … `_4.png` | `cat -n` `block_ip.sh` bản đã sửa (140 dòng), chụp 2026-11-27 | AR Code |
+| 46–48 | `AR_revoke_session_script_v2_1.png` … `_3.png` | `cat -n` `revoke_session.sh` bản đầy đủ (118 dòng), chụp 2026-11-27 | AR Code |
+| 49 | `wazuh_rules_dir_mtime.png` | `/var/ossec/etc/rules/`: `minishop_rules.xml` từ 2026-11-10, `local_rules.xml` ghi đè 2026-11-14 10:16:19Z (§6 mục 9) | Wazuh |
 
-Ghi chú: ảnh số 6 (`KB2_after_orders_401.png`) không dùng làm bằng chứng (§4.3); ảnh 14–17 của KB3a là giả lập
+Ghi chú: ảnh số 6 (`y_KB2_after_orders_401.png`) không dùng làm bằng chứng (§4.3); ảnh 14–17 của KB3a là giả lập
 bằng curl (§4.4).
 
 ## 8. Việc còn lại
 
 - [ ] **KB3a làm lại bằng trình duyệt thật** trên Client (`192.168.50.20`), mỗi trạng thái đều
   `up -d --force-recreate nginx api`; collector phải ghi request từ `.20` (F3, T4).
-- [ ] Một lượt chặn IP **để nguyên cho tự gỡ** → có dòng `REMOVE` ở đúng 900 s (T1 mới có đủ bằng chứng).
-- [ ] Chụp lại `AR_revoke_session_script.png` và `AR_block_ip_script.png` theo bản script đã sửa.
-- [ ] Thiện xác nhận lại trình tự "import rules" (§6 mục 9) và nguyên nhân ảnh `KB2_after_orders_401.png`.
+- [x] Một lượt chặn IP **để nguyên cho tự gỡ** → có dòng `REMOVE` ở đúng 900 s. **Xong 2026-11-27** (§4.8, ảnh 37–41).
+- [x] Chụp lại ảnh source hai script theo bản đã sửa (2026-11-27, ảnh 42–48).
+- [x] Trình tự "import rules" (§6 mục 9) — đã làm rõ bằng mốc file 2026-11-27. Còn: Thiện xác nhận nguyên nhân ảnh `y_KB2_after_orders_401.png`.
 - [x] C2, C3, C4 — đã chốt 2026-11-27 (§9). Mục C2 *riêng của tuần 6* (cảnh báo cho lần thử bị chặn ở After) vẫn mở.
 - [x] D1–D3 — đã chạy 10 lượt/ô Before+After trên lab (§11, `attacks/measure.py`); còn p95 là tuần 8–9.
 - [ ] Viết báo cáo cuối kỳ (chương kết quả thực nghiệm, dùng ảnh và bảng ở §4–§5 trên).
