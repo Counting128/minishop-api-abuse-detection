@@ -334,9 +334,9 @@ bằng curl (§4.4).
 - [ ] Chụp lại `AR_revoke_session_script.png` và `AR_block_ip_script.png` theo bản script đã sửa.
 - [ ] Thiện xác nhận lại trình tự "import rules" (§6 mục 9) và nguyên nhân ảnh `KB2_after_orders_401.png`.
 - [x] C2, C3, C4 — đã chốt 2026-11-27 (§9). Mục C2 *riêng của tuần 6* (cảnh báo cho lần thử bị chặn ở After) vẫn mở.
-- [~] D1–D3 — script tự chạy N lượt + thu mốc thời gian đã viết (`attacks/measure.py`, D2); chạy đủ 10 lượt/ô trên lab và p95 là tuần 8–9 (D1, D3).
+- [x] D1–D3 — đã chạy 10 lượt/ô Before+After trên lab (§11, `attacks/measure.py`); còn p95 là tuần 8–9.
 - [ ] Viết báo cáo cuối kỳ (chương kết quả thực nghiệm, dùng ảnh và bảng ở §4–§5 trên).
-- [x] KB3a: đổi trang nạn nhân sang **quảng cáo pop-up** (GVHD G3c, §10), `frontend/public/kb3a/index.html` — cần bake lại image Nginx + chụp lại ảnh.
+- [x] KB3a: đổi sang **quảng cáo pop-up** (GVHD G3c), đã bake lại image Nginx + chụp ảnh thật (§11).
 - [ ] Video demo.
 
 ## 9. Chốt ba quyết định mở C2/C3/C4 (2026-11-27, Thiện)
@@ -471,3 +471,34 @@ khớp `PUBLIC_BASE_URL + path` (dựng từ địa chỉ thật, không từ Ho
 `verify_proof` với `cnf.jkt`/`jkt` của token — **kiểm TRƯỚC bước rotation**. Nên ở KB3b After: kẻ tấn công có cookie
 refresh nhưng **không** có khóa riêng → bị chặn ở bước proof (401) **trước** khi family bị khai tử → **nạn nhân không
 mất phiên** (khác rotation-only, nơi replay làm khai tử cả family, rule 100230 level 12).
+
+## 11. Kết quả đo định lượng 10 lượt (2026-11-27)
+
+Công cụ `attacks/measure.py` chạy **từ Kali** (192.168.50.10) nhắm `https://192.168.50.30`, mỗi kịch bản **10
+lượt/trạng thái**, báo trung vị kèm min/max (đề cương mục 7). Số liệu thô: `reports/Tuan7/measure_before.json`,
+`measure_after.json`, `measure_after_kb1_reset.json` và `*_log.txt`. **Báo cáo đầy đủ kèm ảnh:
+`reports/Tuan7/BaoCao_Tuan7.docx`** (12 ảnh thật).
+
+| KB | Before (thiệt hại · trung vị) | After (thiệt hại · trung vị) | Control quyết định |
+|---|---|---|---|
+| KB1 | 5/5 tài khoản yếu bị chiếm · **65,03 s** | 1 tài khoản rồi IP bị chặn · **28,36 s** | phát hiện + chặn IP (không có control tất định) |
+| KB2 | đọc 20/20 đơn lạ · **4,71 s** | 1 đơn của mình, 19 lạ → 404 · **4,83 s** | `OBJECT_AUTHZ=on` |
+| KB3b | reuse refresh thành công · **2,24 s** | 401 DPoP chặn, nạn nhân giữ phiên · **2,27 s** | `DPOP=on` |
+| KB4 | privesc customer→admin **9/10** · **0,27 s** | 422 bị chặn, role giữ nguyên · **0,27 s** | `PROPERTY_AUTHZ=on` |
+
+KB3a (pop-up, cần trình duyệt thật nên không có cột thời gian): Before token lộ qua Referer → replay `/api/me`
+= 200; After Referer chỉ còn origin, token không lộ. Ảnh: `reports/Tuan7/screenshots/kb3a_popup_before.png`,
+`kb3a_popup_after.png` (đã đổi sang **quảng cáo pop-up** theo GVHD G3c, bake lại image Nginx 2026-11-27).
+
+**Ghi chú phương pháp (minh bạch, ghi trong `meta` của file JSON):**
+
+- **KB1-After** chạy với `--reset-behavior` (flush `behavior:*` trong Redis trước mỗi lượt): `stuffing_suspect`
+  (rule 100210, điều khiển chặn IP) chỉ phát tối đa **1 lần/cửa sổ 600s/IP**; không reset thì chỉ lượt đầu trong
+  cửa sổ bị chặn (các lượt sau chiếm trọn 5 tài khoản). Dữ liệu 10 lượt **không** reset lưu ở
+  `data.kb1.after_no_reset_raw` để đối chiếu.
+- **KB4-Before** chạy với `--reset-account` (mở khoá + hạ role `trang` về customer trước mỗi lượt): mỗi lần
+  privesc thành công, audit `role_change` → Wazuh **100261** → `revoke_session.sh` **khoá tài khoản** — lớp
+  Wazuh/active response chạy **độc lập** với cờ Before của app (phát hiện khi đo). 1/10 lượt lỗi do đua thời gian
+  với lệnh khoá của lượt trước.
+- `ar_log_*.txt` (active-responses.log) cần quyền root nên thu bằng sudo tay; `wazuh_rules.json` cần đăng nhập
+  Wazuh API — luật nguồn nằm ở `deploy/wazuh/minishop_rules.xml`. Minh chứng AR/Wazuh dùng ảnh trong docx (mục 6).

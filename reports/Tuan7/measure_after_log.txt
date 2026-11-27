@@ -1,0 +1,63 @@
+================================================================
+Đo định lượng — 10 lượt × 4 KB × 1 trạng thái
+Target: https://192.168.50.30   Web SSH: mini-shop-vm@192.168.2.181
+NHẮC: đổi .env Before/After trên Web Server TRƯỚC khi đo mỗi trạng thái (huong-dan tuần 7).
+================================================================
+
+### KB1 — after ###
+  [kb1/after] lượt 1/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 2/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 3/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 4/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 5/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 6/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 7/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 8/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 9/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/after] lượt 10/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --dpop --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+
+### KB2 — after ###
+  [kb2/after] lượt 1/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 2/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 3/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 4/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 5/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 6/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 7/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 8/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 9/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+  [kb2/after] lượt 10/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure --dpop
+
+### KB3B — after ###
+  [kb3b/after] lượt 1/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 2/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 3/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 4/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 5/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 6/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 7/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 8/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 9/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+  [kb3b/after] lượt 10/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure --dpop
+
+### KB4 — after ###
+  [kb4/after] lượt 1/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 2/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 3/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 4/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 5/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 6/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 7/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 8/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 9/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+  [kb4/after] lượt 10/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure --dpop
+
+================================================================
+KB    State     n    median     min     max  (giây/lượt)
+----------------------------------------------------------------
+kb1   after    10     66.96   51.99   74.57
+kb2   after    10      4.83    4.75    5.09
+kb3b  after    10      2.27    2.26    2.29
+kb4   after    10      0.27    0.25    0.28
+================================================================
+Chi tiết (gồm số tài khoản/đơn/chặn + mốc log) đã ghi: reports/Tuan7/measure_after.json

@@ -1,0 +1,63 @@
+================================================================
+Đo định lượng — 10 lượt × 4 KB × 1 trạng thái
+Target: https://192.168.50.30   Web SSH: mini-shop-vm@192.168.2.181
+NHẮC: đổi .env Before/After trên Web Server TRƯỚC khi đo mỗi trạng thái (huong-dan tuần 7).
+================================================================
+
+### KB1 — before ###
+  [kb1/before] lượt 1/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 2/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 3/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 4/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 5/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 6/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 7/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 8/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 9/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+  [kb1/before] lượt 10/10: /home/kali/DoAnCN/attacks/kb1_stuffing.py --target https://192.168.50.30 --insecure --combo /home/kali/DoAnCN/attacks/kb1_combos.txt
+
+### KB2 — before ###
+  [kb2/before] lượt 1/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 2/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 3/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 4/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 5/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 6/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 7/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 8/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 9/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+  [kb2/before] lượt 10/10: /home/kali/DoAnCN/attacks/kb2_bola.py --target https://192.168.50.30 --insecure
+
+### KB3B — before ###
+  [kb3b/before] lượt 1/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 2/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 3/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 4/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 5/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 6/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 7/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 8/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 9/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+  [kb3b/before] lượt 10/10: /home/kali/DoAnCN/attacks/kb3b_refresh_reuse.py --target https://192.168.50.30 --insecure
+
+### KB4 — before ###
+  [kb4/before] lượt 1/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 2/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 3/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 4/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 5/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 6/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 7/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 8/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 9/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+  [kb4/before] lượt 10/10: /home/kali/DoAnCN/attacks/kb4_mass_assignment.py --target https://192.168.50.30 --insecure
+
+================================================================
+KB    State     n    median     min     max  (giây/lượt)
+----------------------------------------------------------------
+kb1   before   10     65.03   64.54    65.8
+kb2   before   10      4.71    4.68    5.14
+kb3b  before   10      2.24    2.22    2.39
+kb4   before   10      0.27    0.25    0.33
+================================================================
+Chi tiết (gồm số tài khoản/đơn/chặn + mốc log) đã ghi: reports/Tuan7/measure_before.json

@@ -1,0 +1,1 @@
+ar_log_after: /var/ossec/logs/active-responses.log cần quyền root; thu thủ công bằng sudo trên Web Server.

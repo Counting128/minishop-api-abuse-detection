@@ -1,0 +1,628 @@
+{
+  "meta": {
+    "target": "https://192.168.50.30",
+    "runs": 10,
+    "generated_utc": "2026-11-27T10:09:05.460281+00:00",
+    "notes": "kb1.after đo với --reset-behavior (flush behavior:* mỗi lượt) vì stuffing_suspect phát tối đa 1 lần/cửa sổ 600s; dữ liệu 10 lượt liền mạch không reset lưu ở data.kb1.after_no_reset_raw. kb2/kb3b/kb4 đo liền mạch 10 lượt (control tất định, không phụ thuộc reset)."
+  },
+  "data": {
+    "kb1": {
+      "after": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T10:33:59.772040+00:00",
+            "duration_s": 28.3,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.8
+            },
+            "behavior_log_ts": "2026-11-27T10:34:01.207Z"
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T10:34:29.864690+00:00",
+            "duration_s": 28.27,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.8
+            },
+            "behavior_log_ts": "2026-11-27T10:34:31.308Z"
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T10:35:00.024873+00:00",
+            "duration_s": 29.34,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.1
+            },
+            "behavior_log_ts": "2026-11-27T10:35:01.504Z"
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T10:35:31.126142+00:00",
+            "duration_s": 28.65,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.5
+            },
+            "behavior_log_ts": "2026-11-27T10:35:32.517Z"
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T10:36:01.524867+00:00",
+            "duration_s": 28.37,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.7
+            },
+            "behavior_log_ts": "2026-11-27T10:36:02.915Z"
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T10:36:31.661591+00:00",
+            "duration_s": 28.32,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.7
+            },
+            "behavior_log_ts": "2026-11-27T10:36:33.088Z"
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T10:37:01.744979+00:00",
+            "duration_s": 28.18,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.8
+            },
+            "behavior_log_ts": "2026-11-27T10:37:03.151Z"
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T10:37:31.730759+00:00",
+            "duration_s": 28.35,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.7
+            },
+            "behavior_log_ts": "2026-11-27T10:37:33.356Z"
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T10:38:01.882147+00:00",
+            "duration_s": 29.61,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.0
+            },
+            "behavior_log_ts": "2026-11-27T10:38:03.473Z"
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T10:38:33.250032+00:00",
+            "duration_s": 28.48,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.6
+            },
+            "behavior_log_ts": "2026-11-27T10:38:34.644Z"
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 28.36,
+          "min": 28.18,
+          "max": 29.61
+        }
+      },
+      "after_no_reset_raw": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T10:09:06.724073+00:00",
+            "duration_s": 74.57,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 6.7
+            },
+            "behavior_log_ts": "2026-11-27T10:07:57.180Z"
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T10:10:22.779765+00:00",
+            "duration_s": 66.8,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.5
+            },
+            "behavior_log_ts": "2026-11-27T10:07:57.180Z"
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T10:11:31.061082+00:00",
+            "duration_s": 67.47,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.4
+            },
+            "behavior_log_ts": "2026-11-27T10:07:57.180Z"
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T10:12:40.009646+00:00",
+            "duration_s": 69.52,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.2
+            },
+            "behavior_log_ts": "2026-11-27T10:07:57.180Z"
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T10:13:51.019267+00:00",
+            "duration_s": 66.87,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.5
+            },
+            "behavior_log_ts": "2026-11-27T10:07:57.180Z"
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T10:14:59.369523+00:00",
+            "duration_s": 67.05,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.5
+            },
+            "behavior_log_ts": "2026-11-27T10:07:57.180Z"
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T10:16:07.906570+00:00",
+            "duration_s": 67.45,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.4
+            },
+            "behavior_log_ts": "2026-11-27T10:07:57.180Z"
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T10:17:16.844143+00:00",
+            "duration_s": 51.99,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 4,
+              "failures": 496,
+              "req_per_s": 9.6
+            },
+            "behavior_log_ts": "2026-11-27T10:17:57.209Z"
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T10:18:10.313511+00:00",
+            "duration_s": 66.54,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.5
+            },
+            "behavior_log_ts": "2026-11-27T10:17:57.209Z"
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T10:19:18.335578+00:00",
+            "duration_s": 66.2,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.6
+            },
+            "behavior_log_ts": "2026-11-27T10:17:57.209Z"
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 66.96,
+          "min": 51.99,
+          "max": 74.57
+        }
+      }
+    },
+    "kb2": {
+      "after": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T10:20:26.028081+00:00",
+            "duration_s": 5.09,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T10:20:32.616002+00:00",
+            "duration_s": 4.87,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T10:20:38.997866+00:00",
+            "duration_s": 4.82,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T10:20:45.324403+00:00",
+            "duration_s": 4.8,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T10:20:51.617972+00:00",
+            "duration_s": 4.8,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T10:20:57.905806+00:00",
+            "duration_s": 4.75,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T10:21:04.156465+00:00",
+            "duration_s": 4.88,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T10:21:10.533480+00:00",
+            "duration_s": 4.8,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T10:21:16.823616+00:00",
+            "duration_s": 4.9,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T10:21:23.212213+00:00",
+            "duration_s": 4.85,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": "2026-11-27T10:20:26.717Z"
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 4.83,
+          "min": 4.75,
+          "max": 5.09
+        }
+      }
+    },
+    "kb3b": {
+      "after": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T10:21:29.552547+00:00",
+            "duration_s": 2.26,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T10:21:33.087009+00:00",
+            "duration_s": 2.29,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T10:21:36.657224+00:00",
+            "duration_s": 2.28,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T10:21:40.208255+00:00",
+            "duration_s": 2.29,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T10:21:43.753571+00:00",
+            "duration_s": 2.27,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T10:21:47.281013+00:00",
+            "duration_s": 2.27,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T10:21:50.810729+00:00",
+            "duration_s": 2.26,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T10:21:54.335834+00:00",
+            "duration_s": 2.26,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T10:21:57.892155+00:00",
+            "duration_s": 2.26,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T10:22:01.420865+00:00",
+            "duration_s": 2.27,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": true
+            },
+            "behavior_log_ts": null
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 2.27,
+          "min": 2.26,
+          "max": 2.29
+        }
+      }
+    },
+    "kb4": {
+      "after": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T10:22:04.948264+00:00",
+            "duration_s": 0.28,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T10:22:06.488102+00:00",
+            "duration_s": 0.28,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T10:22:08.029067+00:00",
+            "duration_s": 0.27,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T10:22:09.557529+00:00",
+            "duration_s": 0.27,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T10:22:11.085037+00:00",
+            "duration_s": 0.25,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T10:22:12.600070+00:00",
+            "duration_s": 0.25,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T10:22:14.115911+00:00",
+            "duration_s": 0.28,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T10:22:15.679041+00:00",
+            "duration_s": 0.26,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T10:22:17.198009+00:00",
+            "duration_s": 0.26,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T10:22:18.714795+00:00",
+            "duration_s": 0.28,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": true
+            },
+            "behavior_log_ts": null
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 0.27,
+          "min": 0.25,
+          "max": 0.28
+        }
+      }
+    }
+  }
+}

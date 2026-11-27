@@ -1,0 +1,499 @@
+{
+  "meta": {
+    "target": "https://192.168.50.30",
+    "runs": 10,
+    "reset_behavior": false,
+    "reset_account": true,
+    "generated_utc": "2026-11-27T11:04:04.760300+00:00"
+  },
+  "data": {
+    "kb1": {
+      "before": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T11:04:06.483401+00:00",
+            "duration_s": 65.32,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T11:05:13.512653+00:00",
+            "duration_s": 64.98,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T11:06:20.199527+00:00",
+            "duration_s": 64.54,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.8
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T11:07:26.436734+00:00",
+            "duration_s": 65.31,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T11:08:33.449770+00:00",
+            "duration_s": 64.72,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T11:09:39.911759+00:00",
+            "duration_s": 65.8,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.6
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T11:10:47.445575+00:00",
+            "duration_s": 65.24,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T11:11:54.402880+00:00",
+            "duration_s": 65.0,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T11:13:01.158780+00:00",
+            "duration_s": 65.05,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T11:14:07.919723+00:00",
+            "duration_s": 65.01,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 5,
+              "failures": 495,
+              "req_per_s": 7.7
+            },
+            "behavior_log_ts": null
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 65.03,
+          "min": 64.54,
+          "max": 65.8
+        }
+      }
+    },
+    "kb2": {
+      "before": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T11:15:14.640146+00:00",
+            "duration_s": 4.82,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T11:15:21.183178+00:00",
+            "duration_s": 4.69,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T11:15:27.569348+00:00",
+            "duration_s": 4.68,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T11:15:34.370762+00:00",
+            "duration_s": 5.14,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T11:15:41.215075+00:00",
+            "duration_s": 4.71,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T11:15:47.616651+00:00",
+            "duration_s": 4.7,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T11:15:54.069909+00:00",
+            "duration_s": 4.7,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T11:16:00.470759+00:00",
+            "duration_s": 5.08,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T11:16:07.273137+00:00",
+            "duration_s": 4.7,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T11:16:13.666757+00:00",
+            "duration_s": 4.75,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 20,
+              "invoices_leaked": 20
+            },
+            "behavior_log_ts": null
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 4.71,
+          "min": 4.68,
+          "max": 5.14
+        }
+      }
+    },
+    "kb3b": {
+      "before": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T11:16:20.118696+00:00",
+            "duration_s": 2.25,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T11:16:24.070236+00:00",
+            "duration_s": 2.25,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T11:16:28.020882+00:00",
+            "duration_s": 2.23,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T11:16:31.938629+00:00",
+            "duration_s": 2.39,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T11:16:36.048274+00:00",
+            "duration_s": 2.24,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T11:16:39.991080+00:00",
+            "duration_s": 2.23,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T11:16:43.978349+00:00",
+            "duration_s": 2.23,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T11:16:47.919230+00:00",
+            "duration_s": 2.28,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T11:16:51.888785+00:00",
+            "duration_s": 2.22,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T11:16:55.804534+00:00",
+            "duration_s": 2.22,
+            "returncode": 0,
+            "metrics": {
+              "attacker_blocked": false
+            },
+            "behavior_log_ts": null
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 2.24,
+          "min": 2.22,
+          "max": 2.39
+        }
+      }
+    },
+    "kb4": {
+      "before": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T11:16:59.731389+00:00",
+            "duration_s": 0.28,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T11:17:01.706249+00:00",
+            "duration_s": 0.25,
+            "returncode": 1,
+            "metrics": {
+              "privesc_succeeded": false,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T11:17:03.656643+00:00",
+            "duration_s": 0.27,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T11:17:05.632619+00:00",
+            "duration_s": 0.27,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T11:17:07.642604+00:00",
+            "duration_s": 0.27,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T11:17:09.650392+00:00",
+            "duration_s": 0.33,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T11:17:11.684891+00:00",
+            "duration_s": 0.27,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T11:17:13.659551+00:00",
+            "duration_s": 0.27,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T11:17:15.619319+00:00",
+            "duration_s": 0.3,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T11:17:17.603408+00:00",
+            "duration_s": 0.28,
+            "returncode": 0,
+            "metrics": {
+              "privesc_succeeded": true,
+              "blocked_422": false
+            },
+            "behavior_log_ts": null
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 0.27,
+          "min": 0.25,
+          "max": 0.33
+        }
+      }
+    }
+  }
+}

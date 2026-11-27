@@ -45,6 +45,26 @@ UNBLOCK_CMD = (
 BEHAVIOR_LOG = "/var/log/minishop/app.json"
 AR_LOG = "/var/ossec/logs/active-responses.log"
 
+# Xoá state module hành vi trong Redis — CHỈ behavior:* (KHÔNG đụng token rt:/family:/dpop_jti:). Dùng với
+# --reset-behavior để mỗi lượt KB1-After kích hoạt lại phát hiện từ đầu: stuffing_suspect phát tối đa 1
+# lần/cửa sổ 600s/khóa, nên nếu không reset thì các lượt lặp trong cùng cửa sổ không bị chặn lại.
+RESET_BEHAVIOR_CMD = (
+    "docker exec minishop-redis-1 sh -c "
+    "'redis-cli --scan --pattern \"behavior:*\" | xargs -r redis-cli del >/dev/null; echo reset-ok'"
+)
+
+# Reset tài khoản thử KB4 (user 'trang'): mở khoá (xoá user:locked:<id> trong Redis) + hạ role về customer.
+# Cần cho KB4-Before đo lặp: mỗi lần privesc thành công, audit role_change -> Wazuh 100261 -> revoke_session.sh
+# KHOÁ trang (TTL 900s) và đổi role; nếu không reset thì chỉ lượt đầu leo quyền được, các lượt sau login 401.
+RESET_ACCOUNT_CMD = (
+    "TRANG_ID=$(docker exec minishop-db-1 psql -U minishop -d minishop -t -A -c "
+    "\"select id from users where username='trang'\"); "
+    "docker exec minishop-redis-1 redis-cli del user:locked:$TRANG_ID >/dev/null; "
+    "docker exec minishop-db-1 psql -U minishop -d minishop -c "
+    "\"update users set role='customer' where username='trang'\" >/dev/null 2>&1; "
+    "echo reset-acct-ok"
+)
+
 
 def strip_ansi(s: str) -> str:
     return ANSI.sub("", s)
@@ -95,12 +115,40 @@ KB_REGISTRY = {
 # KB3a (rò token qua Referer) cần trình duyệt thật, không tự động hóa bằng script → không đo ở đây.
 
 
-def run_ssh(web_ssh: str, remote_cmd: str, timeout: int = 30) -> subprocess.CompletedProcess:
-    return subprocess.run(
+try:
+    import paramiko  # tùy chọn: cho phép unblock bằng mật khẩu (MEASURE_WEB_PASS) khi không có khóa SSH
+except ImportError:
+    paramiko = None
+
+WEB_PASS = os.environ.get("MEASURE_WEB_PASS")
+
+
+def _ssh_exec(web_ssh: str, remote_cmd: str, timeout: int = 30) -> tuple[int, str, str]:
+    """Chạy remote_cmd trên web_ssh (user@host), trả (returncode, stdout, stderr).
+
+    Dùng paramiko với mật khẩu từ env MEASURE_WEB_PASS nếu có (không cần khóa SSH); nếu không thì
+    gọi ssh hệ thống (dựa vào khóa). Nhờ vậy unblock chạy được mà không phải thêm authorized_keys.
+    """
+    if WEB_PASS and paramiko is not None:
+        user, _, host = web_ssh.partition("@")
+        cli = paramiko.SSHClient()
+        cli.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        cli.connect(host, username=user, password=WEB_PASS, timeout=timeout,
+                    allow_agent=False, look_for_keys=False)
+        try:
+            _in, out, err = cli.exec_command(remote_cmd, timeout=timeout)
+            so = out.read().decode("utf-8", "replace")
+            se = err.read().decode("utf-8", "replace")
+            rc = out.channel.recv_exit_status()
+        finally:
+            cli.close()
+        return rc, so, se
+    cp = subprocess.run(
         ["ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", f"ConnectTimeout={timeout}",
          web_ssh, remote_cmd],
         capture_output=True, text=True, timeout=timeout + 5,
     )
+    return cp.returncode, cp.stdout, cp.stderr
 
 
 def unblock_ip(web_ssh: str | None) -> None:
@@ -108,11 +156,35 @@ def unblock_ip(web_ssh: str | None) -> None:
         print("    [!] Chưa cấu hình --web-ssh: tự gỡ chặn IP Kali trước lượt sau (xem docs/lab-setup.md).")
         return
     try:
-        cp = run_ssh(web_ssh, UNBLOCK_CMD)
-        if cp.returncode != 0:
-            print(f"    [!] Gỡ chặn qua SSH lỗi (rc={cp.returncode}): {cp.stderr.strip()[:200]}")
-    except (subprocess.SubprocessError, OSError) as exc:
+        rc, _out, err = _ssh_exec(web_ssh, UNBLOCK_CMD)
+        if rc != 0:
+            print(f"    [!] Gỡ chặn qua SSH lỗi (rc={rc}): {err.strip()[:200]}")
+    except Exception as exc:  # paramiko/OSError — fail-soft, không làm hỏng lượt đo
         print(f"    [!] Không gỡ chặn được qua SSH: {exc}")
+
+
+def reset_behavior_state(web_ssh: str | None) -> None:
+    if not web_ssh:
+        print("    [!] Chưa cấu hình --web-ssh: không reset được state hành vi.")
+        return
+    try:
+        rc, _out, err = _ssh_exec(web_ssh, RESET_BEHAVIOR_CMD)
+        if rc != 0:
+            print(f"    [!] Reset behavior lỗi (rc={rc}): {err.strip()[:200]}")
+    except Exception as exc:
+        print(f"    [!] Không reset được behavior: {exc}")
+
+
+def reset_account_state(web_ssh: str | None) -> None:
+    if not web_ssh:
+        print("    [!] Chưa cấu hình --web-ssh: không reset được tài khoản thử.")
+        return
+    try:
+        rc, out, err = _ssh_exec(web_ssh, RESET_ACCOUNT_CMD)
+        if rc != 0 or "reset-acct-ok" not in out:
+            print(f"    [!] Reset account lỗi (rc={rc}): {(err or out).strip()[:200]}")
+    except Exception as exc:
+        print(f"    [!] Không reset được account: {exc}")
 
 
 def latest_behavior_ts(web_ssh: str | None, event_type: str, since_epoch: float) -> str | None:
@@ -121,13 +193,13 @@ def latest_behavior_ts(web_ssh: str | None, event_type: str, since_epoch: float)
         return None
     try:
         cmd = f"grep -h {shlex.quote(event_type)} {BEHAVIOR_LOG} 2>/dev/null | tail -1"
-        cp = run_ssh(web_ssh, cmd)
-        line = cp.stdout.strip()
+        _rc, out, _err = _ssh_exec(web_ssh, cmd)
+        line = out.strip()
         if not line:
             return None
         rec = json.loads(line)
         return rec.get("ts") or rec.get("timestamp") or rec.get("time")
-    except (subprocess.SubprocessError, OSError, ValueError):
+    except Exception:
         return None
 
 
@@ -143,13 +215,21 @@ def summarize(values: list[float]) -> dict | None:
     }
 
 
-def run_one(kb: str, state: str, base_args: list[str], web_ssh: str | None, idx: int, total: int) -> dict:
+def run_one(kb: str, state: str, base_args: list[str], web_ssh: str | None, idx: int, total: int,
+            do_reset: bool = False, do_reset_account: bool = False) -> dict:
     spec = KB_REGISTRY[kb]
     script = os.path.join(SCRIPT_DIR, spec["script"])
     args = [sys.executable, script] + base_args + spec[state]
+    if kb == "kb1":
+        # kb1_combos.txt mở theo cwd; truyền đường dẫn tuyệt đối (cạnh script) để không phụ thuộc cwd.
+        args += ["--combo", os.path.join(SCRIPT_DIR, "kb1_combos.txt")]
     print(f"  [{kb}/{state}] lượt {idx}/{total}: {' '.join(shlex.quote(a) for a in args[1:])}")
 
     unblock_ip(web_ssh)
+    if do_reset:
+        reset_behavior_state(web_ssh)
+    if do_reset_account:
+        reset_account_state(web_ssh)
     time.sleep(1)  # cho nginx reload xong
 
     t0 = time.time()
@@ -181,6 +261,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kb", default="all", help="all | kb1,kb2,... (bỏ qua KB3a — cần trình duyệt)")
     p.add_argument("--state", default="both", choices=["before", "after", "both"])
     p.add_argument("--web-ssh", default=None, help="user@host Web Server để tự gỡ chặn IP + đọc mốc log")
+    p.add_argument("--reset-behavior", action="store_true",
+                   help="flush behavior:* trong Redis trước MỖI lượt (đo control khi phát hiện được kích "
+                        "hoạt lại mỗi lượt; cần cho KB1-After vì stuffing_suspect chỉ phát 1 lần/cửa sổ)")
+    p.add_argument("--reset-account", action="store_true",
+                   help="mở khoá + hạ role 'trang' về customer trước MỖI lượt (cần cho KB4-Before: mỗi lần "
+                        "privesc làm Wazuh khoá tài khoản, không reset thì chỉ lượt đầu leo quyền được)")
     p.add_argument("--out", default=None, help="file JSON kết quả (mặc định: measure_<ts>.json)")
     a = p.parse_args(argv)
 
@@ -199,14 +285,17 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 64)
 
     results: dict = {
-        "meta": {"target": a.target, "runs": a.runs, "generated_utc": datetime.now(timezone.utc).isoformat()},
+        "meta": {"target": a.target, "runs": a.runs, "reset_behavior": a.reset_behavior,
+                 "reset_account": a.reset_account,
+                 "generated_utc": datetime.now(timezone.utc).isoformat()},
         "data": {},
     }
     for kb in kbs:
         results["data"][kb] = {}
         for state in states:
             print(f"\n### {kb.upper()} — {state} ###")
-            runs = [run_one(kb, state, base_args, a.web_ssh, i, a.runs) for i in range(1, a.runs + 1)]
+            runs = [run_one(kb, state, base_args, a.web_ssh, i, a.runs, a.reset_behavior, a.reset_account)
+                    for i in range(1, a.runs + 1)]
             durations = [r["duration_s"] for r in runs]
             results["data"][kb][state] = {"runs": runs, "duration_summary": summarize(durations)}
 

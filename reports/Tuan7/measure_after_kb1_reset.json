@@ -1,0 +1,142 @@
+{
+  "meta": {
+    "target": "https://192.168.50.30",
+    "runs": 10,
+    "reset_behavior": true,
+    "generated_utc": "2026-11-27T10:33:58.233710+00:00"
+  },
+  "data": {
+    "kb1": {
+      "after": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-11-27T10:33:59.772040+00:00",
+            "duration_s": 28.3,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.8
+            },
+            "behavior_log_ts": "2026-11-27T10:34:01.207Z"
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-11-27T10:34:29.864690+00:00",
+            "duration_s": 28.27,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.8
+            },
+            "behavior_log_ts": "2026-11-27T10:34:31.308Z"
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-11-27T10:35:00.024873+00:00",
+            "duration_s": 29.34,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.1
+            },
+            "behavior_log_ts": "2026-11-27T10:35:01.504Z"
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-11-27T10:35:31.126142+00:00",
+            "duration_s": 28.65,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.5
+            },
+            "behavior_log_ts": "2026-11-27T10:35:32.517Z"
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-11-27T10:36:01.524867+00:00",
+            "duration_s": 28.37,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.7
+            },
+            "behavior_log_ts": "2026-11-27T10:36:02.915Z"
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-11-27T10:36:31.661591+00:00",
+            "duration_s": 28.32,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.7
+            },
+            "behavior_log_ts": "2026-11-27T10:36:33.088Z"
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-11-27T10:37:01.744979+00:00",
+            "duration_s": 28.18,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.8
+            },
+            "behavior_log_ts": "2026-11-27T10:37:03.151Z"
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-11-27T10:37:31.730759+00:00",
+            "duration_s": 28.35,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.7
+            },
+            "behavior_log_ts": "2026-11-27T10:37:33.356Z"
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-11-27T10:38:01.882147+00:00",
+            "duration_s": 29.61,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.0
+            },
+            "behavior_log_ts": "2026-11-27T10:38:03.473Z"
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-11-27T10:38:33.250032+00:00",
+            "duration_s": 28.48,
+            "returncode": 0,
+            "metrics": {
+              "accounts_compromised": 1,
+              "failures": 499,
+              "req_per_s": 17.6
+            },
+            "behavior_log_ts": "2026-11-27T10:38:34.644Z"
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 28.36,
+          "min": 28.18,
+          "max": 29.61
+        }
+      }
+    }
+  }
+}
