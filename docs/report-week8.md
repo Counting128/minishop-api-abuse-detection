@@ -44,8 +44,8 @@ H6–H9 làm song song trên giấy.
 ### 2.1. Code đo đã viết (2026-11-28)
 
 - [x] `attacks/eval_wazuh.py` — đọc lại log thật sau khi đo, chỉ dùng thư viện chuẩn, không SSH:
-  - `timing` (H1, H2): với mỗi lượt trong file JSON của `measure.py`, lấy **t0** = request đầu tiên trong
-    `nginx.json` kể từ lúc lượt bắt đầu; **cảnh báo** = cảnh báo đầu tiên mức ≥ 10 thuộc luật của KB đó trong
+  - `timing` (H1, H2): với mỗi lượt trong file JSON của `measure.py`, lấy **t0** = lúc lượt bắt đầu
+    (`started_utc`, mili giây; `nginx.json` chỉ dùng để xác nhận có request của lượt đó); **cảnh báo** = cảnh báo đầu tiên mức ≥ 10 thuộc luật của KB đó trong
     `alerts.json`; **phản ứng** = dòng `ADD`/`REVOKE`/`LOCK` đầu tiên trong `active-responses.log`. Cửa sổ là 300 s
     kể từ t0 (đề cương mục 7), dừng sớm khi lượt kế tiếp bắt đầu để không tính nhầm cảnh báo của lượt sau. In tỷ
     lệ phát hiện x/10 và trung vị (min–max) của t0→cảnh báo, t0→phản ứng, cảnh báo→phản ứng.
@@ -59,8 +59,14 @@ H6–H9 làm song song trên giấy.
   Wazuh, file `.json.gz` đã xoay vòng, dòng bị cắt, IP Locust chạy nền, cảnh báo rơi vào lượt sau). Chạy:
   `cd backend && pytest tests/test_eval_scripts.py`.
 
-Lưu ý khi đọc số: `active-responses.log` chỉ ghi tới giây còn `alerts.json` ghi tới mili giây, nên
-cảnh báo→phản ứng có thể ra số âm nhỏ (vd −0,2 s), nghĩa là "cùng giây".
+Lưu ý khi đọc số: `nginx.json` và `active-responses.log` chỉ ghi tới giây, còn `alerts.json` và `started_utc` ghi tới
+mili giây. Vì vậy t0 lấy từ `started_utc` chứ không từ `nginx.json`, và cảnh báo→phản ứng tính theo giây chẵn
+(0 = cùng giây).
+
+- [x] **Sửa 2026-11-28 sau lượt đo đầu tiên:** bản đầu lấy t0 từ `nginx.json` (chỉ ghi tới giây). Với KB4 (các lượt
+  cách nhau ~2 s) request cuối của lượt trước rơi cùng giây với lượt sau, nên cảnh báo bị tính trùng cho hai lượt
+  (KB4-Before ra 10/10 trong khi chỉ có 9 cảnh báo 100261). Đã đổi sang t0 = `started_utc`, phản ứng tìm từ giây của
+  cảnh báo, thêm test lặp lại đúng tình huống này (`test_timing_back_to_back_runs`, 8/8 test đạt).
 
 ### 2.2. Cách chạy trên lab
 
@@ -137,10 +143,10 @@ cảnh báo→phản ứng có thể ra số âm nhỏ (vd −0,2 s), nghĩa là
 
 ## 3. Tiêu chí hoàn thành tuần 8
 
-- [ ] **T1.** Có tỷ lệ phát hiện (H1) cho KB1, KB2, KB3b, KB4 ở cả Before/After, 10 lượt/ô.
-- [ ] **T2.** Có thời gian request đầu → cảnh báo → phản ứng (H2), trung vị + min/max.
-- [ ] **T3.** Có bảng false positive khi bật active response (H4).
-- [ ] **T4.** Có p95 Before/After đo trên client-vm (H5).
+- [x] **T1.** Có tỷ lệ phát hiện (H1) cho KB1, KB2, KB3b, KB4 ở cả Before/After, 10 lượt/ô. Đạt 2026-11-28 (§5.1).
+- [x] **T2.** Có thời gian request đầu → cảnh báo → phản ứng (H2), trung vị + min/max. Đạt 2026-11-28 (§5.1).
+- [x] **T3.** Có bảng false positive khi bật active response (H4). Đạt 2026-11-28 (§5.2).
+- [x] **T4.** Có p95 Before/After đo trên client-vm (H5). Đạt 2026-11-28 (§5.3).
 - [ ] **T5.** Có video demo hoàn chỉnh (H10).
 
 ## 4. Kịch bản video demo (khoảng 14 phút)
@@ -223,12 +229,113 @@ Tổng khoảng 14 phút 15 giây. Nếu cần rút còn 10 phút: bỏ cảnh 2
 
 ## 5. Kết quả đã có
 
-Chưa có (bản đầu 2026-11-28 chỉ có kế hoạch).
+Đo trên lab ngày 2026-11-28, tối thứ Bảy (giờ VN). Số liệu thô và file kết quả ở `reports/Tuan8/`:
+`measure_before.json`, `measure_after.json` (+ `*_log.txt`), `nginx.json.gz`, `alerts_minishop.json` (chỉ luật 1002xx),
+`ar_log.txt`, `*_stats.csv` (Locust), và kết quả tính: `timing.json`, `fp_after.json`, `p95.json`. Thứ tự chạy: After
+(đợt 1) → false positive (đợt 2) → Before (đợt 1) → p95 Before → p95 After (đợt 3). Một lượt chạy nhầm `--state before`
+trên cấu hình After đã bị hủy, không dùng (§6).
+
+### 5.1. Thiệt hại, tỷ lệ phát hiện và thời gian (H1, H2)
+
+10 lượt mỗi ô. Thời gian ghi trung vị (min–max), đơn vị giây. "Phát hiện" = có cảnh báo mức ≥ 10 của luật thuộc KB đó
+trong 5 phút kể từ lúc lượt bắt đầu.
+
+| KB | Trạng thái | Thiệt hại (10 lượt) | Thời gian lượt | Phát hiện | t0 → cảnh báo | t0 → phản ứng | Cảnh báo → phản ứng |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| KB1 | Before | 5/5 tài khoản bị chiếm mỗi lượt | 64,69 (64,46–65,19) | 0/10 | — | — | — |
+| KB1 | After | 1 tài khoản mỗi lượt, rồi IP bị chặn | 28,7 (28,08–29,25) | **10/10** (100210) | 2,45 (1,5–3,21) | 2,16 (1,2–2,96) `ADD` | 0 (cùng giây) |
+| KB2 | Before | 20/20 đơn lạ đọc được | 4,72 (4,69–4,8) | 0/10 | — | — | — |
+| KB2 | After | 0 đơn lạ (19 × 404); `/invoice` vẫn lộ 17–20 (cố ý) | 5,12 (5,08–5,21) | **10/10** (100220) | 1,51 (1,02–2,61) | 1,2 (0,72–2,33) `REVOKE` | 0 (cùng giây) |
+| KB3b | Before | dùng lại refresh token thành công 10/10 | 2,23 (2,22–2,29) | 0/10 | — | — | — |
+| KB3b | After | 401 (DPoP) 10/10, nạn nhân giữ phiên | 2,28 (2,26–2,34) | 0/10 | — | — | — |
+| KB4 | Before | leo quyền customer→admin 9/10 | 0,32 (0,19–0,41) | **9/10** (100261) | 0,57 (0,26–2,03) | 0,07 (−0,34–1,53) `LOCK` | 0 (cùng giây) |
+| KB4 | After | 422 10/10, role giữ nguyên | 0,26 (0,25–0,28) | 0/10 | — | — | — |
+
+Đọc bảng:
+
+- **KB1, KB2 After phát hiện 10/10**, cảnh báo đến sau khoảng 1,5–2,5 s và active response chạy **cùng giây** với
+  cảnh báo. Before 0/10 vì module hành vi tắt (`BEHAVIOR_MODULE=off`) nên không có sự kiện để Wazuh tương quan.
+- **KB4 Before 9/10 = mọi lần leo quyền thành công đều bị phát hiện.** Lượt thứ 10 không leo quyền được vì tài khoản
+  còn bị khóa từ lượt 9 (đua thời gian với lệnh `LOCK`, giống tuần 7), nên không có `role_change` để cảnh báo. Lớp
+  Wazuh chạy độc lập với cờ Before của app. "t0 → phản ứng" có giá trị âm nhỏ vì `active-responses.log` chỉ ghi tới
+  giây (dòng `LOCK` ghi giây chẵn trước mili giây của t0).
+- **KB3b, KB4 After 0/10 là đúng thiết kế nhưng là điểm cần nêu:** control chặn ngay từ đầu (401 ở bước DPoP, 422 ở
+  whitelist), nên không còn sự kiện mức ≥ 10. Người vận hành không thấy có người đang thử (điểm mở H6).
+- KB1 After vẫn mất 1 tài khoản mỗi lượt: tài khoản đó nằm trước ngưỡng 8 username không tồn tại (giới hạn của phát
+  hiện theo ngưỡng, giống tuần 7).
+
+### 5.2. False positive khi bật đủ After + active response (H4)
+
+Locust trên client-vm (192.168.50.20), 50 user, 11 phút, có gõ sai mật khẩu (`--typo-rate 0.1`) và đăng nhập lại
+(`--relogin-weight 1`); Kali không chạy gì. Khoảng đo 14:47:06Z → 14:59:36Z.
+
+| Chỉ số | Kết quả |
+| --- | --- |
+| Request hợp lệ (nginx.json) | 12.007 (Locust: 11.788, 0 lỗi) |
+| Bị chặn 403 (chặn IP) | **0** |
+| Bị 429 (rate limit) | **0** |
+| Cảnh báo mức ≥ 10 (báo nhầm) | **0** |
+| Active response chạy nhầm (ADD/REVOKE/LOCK) | **0** |
+| Cảnh báo mức thấp hơn | 8 × 100202 (level 8, "10+ login sai trong 2 phút từ một IP") |
+
+8 lần 100202 là báo nhầm sau NAT đã biết (C4 tuần 7): 50 user chung một IP gõ sai đủ 10 lần trong 2 phút. Vì đã chốt
+**không** gắn active response cho 100202 nên không có request hợp lệ nào bị chặn. Nếu gắn, cả client-vm đã bị chặn
+15 phút.
+
+### 5.3. Độ trễ p95 Before/After (H5)
+
+Locust trên client-vm, 50 user, `-r 5`, 5 phút/lượt, 3 lượt mỗi trạng thái, không có tấn công song song. p95 (ms),
+trung vị (min–max) qua 3 lượt. 0 lỗi ở cả 6 lượt.
+
+| Endpoint | Before | After | Chênh |
+| --- | --- | --- | --- |
+| **Toàn bộ (Aggregated)** | 19 (17–20) | 22 (18–23) | **+3 ms (+15,8%)** |
+| GET /api/products | 8 (8–9) | 9 (9–9) | +1 ms |
+| GET /api/me | 10 (10–11) | 13 (13–15) | +3 ms |
+| GET /api/orders/{id} | 16 (15–19) | 20 (19–21) | +4 ms |
+| GET /api/me/orders | 19 (18–20) | 23 (22–24) | +4 ms |
+| POST /auth/refresh | 35 (29–50) | 16 (15–21) | −19 ms |
+| POST /auth/logout | 205 (160–250) | 290 (240–320) | +85 ms |
+| POST /auth/login | 630 (570–700) | 790 (640–930) | +160 ms (+25,4%) |
+
+- Các API đọc dữ liệu chậm thêm **1–4 ms** ở p95: chi phí kiểm DPoP proof (ES256), kiểm quyền sở hữu và ghi sự kiện
+  hành vi vào Redis.
+- `/auth/login` chậm thêm khoảng 160 ms nhưng chỉ có 50 request/lượt (p95 ≈ request thứ 48), khoảng min–max hai bên
+  chồng nhau (570–700 và 640–930), nên con số này **nhiễu**; login vốn chậm (~0,5 s) vì băm mật khẩu.
+- `/auth/refresh` After nhanh hơn: chưa giải thích được, cần xem lại (có thể do khác đường xử lý khi bật rotation).
+- `/auth/logout` Before chỉ có 2 lượt: CSV lượt `before_1` được ghi trước khi user đăng xuất lúc dừng, nên thiếu dòng
+  logout.
+
+### 5.4. Ảnh (`reports/Tuan8/screenshots/`)
+
+| Ảnh | Nội dung |
+| --- | --- |
+| `D1_before_measure_summary.png` | Bảng thời gian 10 lượt Before |
+| `D1_after_measure_summary.png` | Bảng thời gian 10 lượt After |
+| `D1_after_measure_metrics.png` | Thiệt hại từng lượt After |
+| `D2_fp_after_locust_percentiles.png` | Locust đợt false positive (cắt dòng `date -u` khi đưa vào báo cáo gửi cô) |
+| `D3_p95_before_3_locust.png` | Locust p95 lượt Before thứ 3 |
+| `D3_p95_after_3_locust.png` | Locust p95 lượt After thứ 3 |
+| `y_D2_fp_start_time.png` | Chỉ có mốc giờ bắt đầu đợt 2 (không dùng) |
+
+Số trong ảnh Locust lệch nhẹ so với `*_stats.csv` (ảnh tính cả request đăng xuất lúc dừng); bảng §5.3 lấy từ CSV.
 
 ## 6. Vấn đề gặp phải và cách xử lý
 
-Chưa có.
+| # | Vấn đề | Nguyên nhân | Cách xử lý |
+| --- | --- | --- | --- |
+| 1 | Chạy `measure.py --state before` khi `.env` đang là After | Chưa đổi cờ trước khi chạy | Hủy lượt đó, cất file vào `reports/Tuan8/_sai/`, chạy After trước rồi đổi sang Before. Không dùng được làm After vì thiếu `--dpop` (mọi login 401 ngay, không kiểm được control nào) |
+| 2 | measure.py hỏi mật khẩu SSH mỗi lượt | Kali chưa có khóa SSH sang mini-shop-vm | `ssh-copy-id mini-shop-vm@192.168.2.181` |
+| 3 | `sudo: a terminal is required` khi lấy `active-responses.log` | `ssh` không có `-t` | Dùng `ssh -t` |
+| 4 | `locust/results/` và `ar.log` không lên Git | `.gitignore` bỏ qua `locust/results/` và `*.log` | Chép CSV vào `reports/Tuan8/`, đổi tên `ar.log` → `ar_log.txt` |
+| 5 | `nginx.json` 56 MB | Log toàn bộ request của các đợt đo | Chỉ commit `nginx.json.gz` (1,5 MB). Commit "Tuần 8: đo after" đã lỡ đẩy bản chưa nén, file vẫn nằm trong lịch sử Git (không ảnh hưởng chạy, chỉ làm repo nặng hơn) |
+| 6 | KB4-Before bị tính 10/10 trong khi chỉ có 9 cảnh báo | t0 lấy từ nginx.json (chỉ ghi tới giây), các lượt KB4 cách nhau ~2 s | Sửa `eval_wazuh.py` (§2.1) |
 
 ## 7. Việc còn lại
 
-Xem bảng §2 và tiêu chí §3.
+- [ ] H6: chốt cách xử lý KB3b/KB4 After không có cảnh báo mức cao (§5.1) — nâng mức luật hay ghi là đánh đổi.
+- [ ] Xem lại vì sao `/auth/refresh` After nhanh hơn Before (§5.3).
+- [ ] H3: incident timeline từng KB (lấy từ `timing.json`, chọn một lượt tiêu biểu).
+- [ ] H7, H8: hỏi lại cô G3(a); Thiện xác nhận ảnh `y_KB2_after_orders_401.png`.
+- [ ] H9: bảng Before/After cuối cùng cho báo cáo gửi cô (bỏ ngày).
+- [ ] H10: quay video demo theo §4.

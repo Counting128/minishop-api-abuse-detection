@@ -1,0 +1,230 @@
+{
+  "before_files": [
+    "reports/Tuan8/before_1_stats.csv",
+    "reports/Tuan8/before_2_stats.csv",
+    "reports/Tuan8/before_3_stats.csv"
+  ],
+  "after_files": [
+    "reports/Tuan8/after_1_stats.csv",
+    "reports/Tuan8/after_2_stats.csv",
+    "reports/Tuan8/after_3_stats.csv"
+  ],
+  "rows": [
+    {
+      "endpoint": "GET /api/me",
+      "before": {
+        "p95": {
+          "n": 3,
+          "median": 10.0,
+          "min": 10.0,
+          "max": 11.0
+        },
+        "requests": 2104,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 13.0,
+          "min": 13.0,
+          "max": 15.0
+        },
+        "requests": 2129,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": 3.0,
+      "delta_pct": 30.0
+    },
+    {
+      "endpoint": "GET /api/me/orders",
+      "before": {
+        "p95": {
+          "n": 3,
+          "median": 19.0,
+          "min": 18.0,
+          "max": 20.0
+        },
+        "requests": 3389,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 23.0,
+          "min": 22.0,
+          "max": 24.0
+        },
+        "requests": 3298,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": 4.0,
+      "delta_pct": 21.1
+    },
+    {
+      "endpoint": "GET /api/orders/{id}",
+      "before": {
+        "p95": {
+          "n": 3,
+          "median": 16.0,
+          "min": 15.0,
+          "max": 19.0
+        },
+        "requests": 2090,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 20.0,
+          "min": 19.0,
+          "max": 21.0
+        },
+        "requests": 2140,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": 4.0,
+      "delta_pct": 25.0
+    },
+    {
+      "endpoint": "GET /api/products",
+      "before": {
+        "p95": {
+          "n": 3,
+          "median": 8.0,
+          "min": 8.0,
+          "max": 9.0
+        },
+        "requests": 5200,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 9.0,
+          "min": 9.0,
+          "max": 9.0
+        },
+        "requests": 5216,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": 1.0,
+      "delta_pct": 12.5
+    },
+    {
+      "endpoint": "POST /auth/login",
+      "before": {
+        "p95": {
+          "n": 3,
+          "median": 630.0,
+          "min": 570.0,
+          "max": 700.0
+        },
+        "requests": 150,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 790.0,
+          "min": 640.0,
+          "max": 930.0
+        },
+        "requests": 150,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": 160.0,
+      "delta_pct": 25.4
+    },
+    {
+      "endpoint": "POST /auth/logout",
+      "before": {
+        "p95": {
+          "n": 2,
+          "median": 205.0,
+          "min": 160.0,
+          "max": 250.0
+        },
+        "requests": 47,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 290.0,
+          "min": 240.0,
+          "max": 320.0
+        },
+        "requests": 89,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": 85.0,
+      "delta_pct": 41.5
+    },
+    {
+      "endpoint": "POST /auth/refresh",
+      "before": {
+        "p95": {
+          "n": 3,
+          "median": 35.0,
+          "min": 29.0,
+          "max": 50.0
+        },
+        "requests": 1060,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 16.0,
+          "min": 15.0,
+          "max": 21.0
+        },
+        "requests": 1076,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": -19.0,
+      "delta_pct": -54.3
+    },
+    {
+      "endpoint": "Aggregated",
+      "before": {
+        "p95": {
+          "n": 3,
+          "median": 19.0,
+          "min": 17.0,
+          "max": 20.0
+        },
+        "requests": 14040,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "after": {
+        "p95": {
+          "n": 3,
+          "median": 22.0,
+          "min": 18.0,
+          "max": 23.0
+        },
+        "requests": 14098,
+        "failures": 0,
+        "fail_pct": 0.0
+      },
+      "delta_ms": 3.0,
+      "delta_pct": 15.8
+    }
+  ]
+}

@@ -9,10 +9,10 @@ Hai lệnh con, cùng đọc ba loại log đã chép về máy (không SSH, kh�
   - active-responses.log  Web Server: /var/ossec/logs/active-responses.log (cần sudo)
 
 1) timing — đọc file JSON do attacks/measure.py ghi (mỗi lượt có started_utc, duration_s) và với mỗi lượt tính:
-     t0       = request đầu tiên trong nginx.json kể từ lúc lượt bắt đầu (không có thì lấy started_utc)
+     t0       = lúc lượt bắt đầu (started_utc, mili giây); nginx.json dùng để xác nhận có request của lượt
      alert    = cảnh báo đầu tiên mức >= 10 thuộc luật của KB đó, trong cửa sổ [t0, t0 + 300 s]
                 (dừng sớm ở lúc lượt kế tiếp bắt đầu, để không tính nhầm cảnh báo của lượt sau)
-     response = dòng ADD/REVOKE/LOCK đầu tiên trong active-responses.log kể từ t0, cùng cửa sổ
+     response = dòng ADD/REVOKE/LOCK đầu tiên trong active-responses.log kể từ giây của cảnh báo, cùng cửa sổ
    "Phát hiện" = có alert trong 5 phút (đề cương mục 7). In tỷ lệ phát hiện và trung vị + min/max của
    t0→alert, t0→response, alert→response cho mỗi KB × trạng thái.
 
@@ -196,23 +196,39 @@ def collect_runs(measure: dict) -> list[dict]:
     return runs
 
 
+def _floor_s(dt: datetime) -> datetime:
+    return dt.replace(microsecond=0)
+
+
 def evaluate_run(run: dict, next_start: datetime | None, nginx: list[dict], alerts: list[dict],
                  ar: list[dict], exclude_ips: set[str], window_s: float = DETECT_WINDOW_S) -> dict:
+    """Một lượt đo -> mốc cảnh báo / phản ứng.
+
+    Độ phân giải: nginx.json và active-responses.log chỉ ghi tới GIÂY, còn started_utc của measure.py và
+    alerts.json ghi tới mili giây. Vì vậy:
+      - t0 = started_utc (mili giây, lúc script tấn công bắt đầu, ngay trước request đầu); nginx.json chỉ dùng
+        để xác nhận có request của lượt đó trong log (tìm từ giây chứa t0, không lấy request của lượt trước).
+      - cảnh báo tìm trong [t0, min(t0 + 300 s, lúc lượt kế tiếp bắt đầu)).
+      - phản ứng tìm từ giây chứa cảnh báo; không có cảnh báo thì từ giây sau t0 (tránh dòng của lượt trước
+        rơi cùng giây). cảnh báo->phản ứng tính theo giây chẵn (0 = cùng giây).
+    """
     spec = KB_RULES.get(run["kb"], {"rules": set(), "actions": set()})
-    # Request đầu tiên của lượt: dòng nginx đầu tiên từ lúc bắt đầu (lệch đồng hồ 2 s) tới lúc lượt kết thúc,
-    # bỏ IP của traffic hợp lệ (Locust) nếu chạy nền.
-    first_req = _first(nginx, run["start"] - timedelta(seconds=2), run["end"],
-                       lambda r: r["src_ip"] not in exclude_ips)
-    t0 = first_req["ts"] if first_req else run["start"]
+    t0 = run["start"]
     end = t0 + timedelta(seconds=window_s)
     if next_start is not None and next_start > t0:
         end = min(end, next_start)
+    first_req = _first(nginx, _floor_s(t0), max(run["end"], _floor_s(t0) + timedelta(seconds=1)),
+                       lambda r: r["src_ip"] not in exclude_ips)
 
     alert = _first(alerts, t0, end, lambda a: a["rule_id"] in spec["rules"])
-    resp = _first(ar, t0, end, lambda x: x["action"] in spec["actions"])
+    if alert:
+        resp_from = _floor_s(alert["ts"])
+    else:
+        resp_from = _floor_s(t0) + timedelta(seconds=1)
+    resp = _first(ar, resp_from, end, lambda x: x["action"] in spec["actions"])
     return {
         "kb": run["kb"], "state": run["state"], "run": run["run"],
-        "t0": _iso(t0), "t0_source": "nginx" if first_req else "measure.started_utc",
+        "t0": _iso(t0), "nginx_first_req": _iso(first_req["ts"]) if first_req else None,
         "alert_ts": _iso(alert["ts"]) if alert else None,
         "alert_rule": alert["rule_id"] if alert else None,
         "response_ts": _iso(resp["ts"]) if resp else None,
@@ -220,7 +236,7 @@ def evaluate_run(run: dict, next_start: datetime | None, nginx: list[dict], aler
         "detected": alert is not None,
         "t0_to_alert_s": _secs(t0, alert["ts"]) if alert else None,
         "t0_to_response_s": _secs(t0, resp["ts"]) if resp else None,
-        "alert_to_response_s": _secs(alert["ts"], resp["ts"]) if alert and resp else None,
+        "alert_to_response_s": _secs(_floor_s(alert["ts"]), resp["ts"]) if alert and resp else None,
     }
 
 
@@ -291,9 +307,10 @@ def print_timing(res: dict) -> None:
         for state, s in states.items():
             print(f"{kb:<6}{state:<8}{s['detected']:>5}/{s['runs']:<5}  {_fmt(s['t0_to_alert_s']):<20}"
                   f"{_fmt(s['t0_to_response_s']):<20}{_fmt(s['alert_to_response_s']):<20}")
-    no_nginx = sum(1 for r in res["runs"] if r["t0_source"] != "nginx")
+    print("\nt0 = lúc lượt bắt đầu (measure.py, mili giây). Phản ứng ghi theo giây: cảnh báo→phản ứng = 0 nghĩa là cùng giây.")
+    no_nginx = sum(1 for r in res["runs"] if r["nginx_first_req"] is None)
     if no_nginx:
-        print(f"\n[!] {no_nginx} lượt không tìm thấy request trong nginx.json, đã lấy started_utc của measure.py làm t0.")
+        print(f"[!] {no_nginx} lượt không thấy request nào trong nginx.json: kiểm lại file nginx có đủ khoảng giờ đo không.")
 
 
 def print_fp(res: dict) -> None:

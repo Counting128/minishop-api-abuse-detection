@@ -70,11 +70,12 @@ def test_timing_detected_and_not(tmp_path):
 
     res = ev.timing(measure, nginx, alerts, ar, {"192.168.50.20"})
     r1, r2 = res["runs"]
-    assert r1["t0"] == "2026-11-27T12:57:41Z" and r1["t0_source"] == "nginx"
+    assert r1["t0"] == "2026-11-27T12:57:40Z"
+    assert r1["nginx_first_req"] == "2026-11-27T12:57:41Z"  # request của Locust bị bỏ qua
     assert r1["detected"] and r1["alert_rule"] == "100210"
-    assert r1["t0_to_alert_s"] == 5.2
-    assert r1["response_action"] == "ADD" and r1["t0_to_response_s"] == 5.0
-    assert r1["alert_to_response_s"] == -0.2  # AR log làm tròn xuống giây
+    assert r1["t0_to_alert_s"] == 6.2
+    assert r1["response_action"] == "ADD" and r1["t0_to_response_s"] == 6.0
+    assert r1["alert_to_response_s"] == 0.0  # cùng giây (AR log chỉ ghi tới giây)
     assert not r2["detected"] and r2["response_ts"] is None
     s = res["summary"]["kb1"]["after"]
     assert (s["runs"], s["detected"], s["detection_rate"]) == (2, 1, 0.5)
@@ -89,7 +90,34 @@ def test_timing_window_stops_at_next_run(tmp_path):
     alerts = ev.load_alerts([_write_lines(tmp_path / "a.json", [_alert("2026-11-27T10:00:12Z", "100220", 10)])])
     res = ev.timing(measure, [], alerts, [], set())
     assert [r["detected"] for r in res["runs"]] == [False, True]
-    assert res["runs"][0]["t0_source"] == "measure.started_utc"
+    assert res["runs"][0]["nginx_first_req"] is None
+
+
+def test_timing_back_to_back_runs(tmp_path):
+    # Lặp lại lượt KB4-Before thật trên lab: các lượt cách nhau ~2 s, nginx/AR chỉ ghi tới giây. Lượt 3 bị khóa
+    # nên không leo quyền, không có cảnh báo; cảnh báo 43.496 của lượt 2 không được tính cho lượt 3, dòng LOCK
+    # cùng giây 43 cũng không.
+    runs = [{"run": 1, "started_utc": "2026-11-28T15:34:39.342Z", "duration_s": 0.35},
+            {"run": 2, "started_utc": "2026-11-28T15:34:41.466Z", "duration_s": 0.32},
+            {"run": 3, "started_utc": "2026-11-28T15:34:43.567Z", "duration_s": 0.19}]
+    measure = {"data": {"kb4": {"before": {"runs": runs}}}}
+    nginx = ev.load_nginx([_write_lines(tmp_path / "n.json", [
+        _nginx("2026-11-28T15:34:39+00:00"), _nginx("2026-11-28T15:34:41+00:00"),
+        _nginx("2026-11-28T15:34:43+00:00"),
+    ])])
+    alerts = ev.load_alerts([_write_lines(tmp_path / "a.json", [
+        _alert("2026-11-28T15:34:39.691+0000", "100261", 12),
+        _alert("2026-11-28T15:34:43.496+0000", "100261", 12),
+    ])])
+    arf = tmp_path / "ar.log"
+    arf.write_text("2026-11-28T15:34:39Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa user=21\n"
+                   "2026-11-28T15:34:43Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa user=21\n",
+                   encoding="utf-8")
+    res = ev.timing(measure, nginx, alerts, ev.load_ar([str(arf)]), set())
+    assert [r["detected"] for r in res["runs"]] == [True, True, False]
+    assert [r["response_ts"] for r in res["runs"]] == ["2026-11-28T15:34:39Z", "2026-11-28T15:34:43Z", None]
+    assert res["runs"][1]["t0_to_alert_s"] == 2.03
+    assert res["summary"]["kb4"]["before"]["detected"] == 2
 
 
 def test_alerts_gz_and_rule_filter(tmp_path):

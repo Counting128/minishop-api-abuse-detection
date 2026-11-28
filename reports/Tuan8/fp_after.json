@@ -1,0 +1,16 @@
+{
+  "since": "2026-11-28T14:47:06Z",
+  "until": "2026-11-28T14:59:36Z",
+  "client_ips": [
+    "192.168.50.20"
+  ],
+  "requests": 12007,
+  "blocked_403": 0,
+  "rate_limited_429": 0,
+  "blocked_pct": 0.0,
+  "alerts_level_ge_10": 0,
+  "alerts_by_rule": {},
+  "ar_actions": 0,
+  "ar_by_action": {},
+  "ar_lines": []
+}
