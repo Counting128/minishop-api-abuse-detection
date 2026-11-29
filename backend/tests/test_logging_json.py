@@ -130,12 +130,21 @@ def test_behavior_type_specific_fields(log_file):
     common = dict(request_id="r", src_ip="10.0.0.1", count=5, window_s=600, threshold=5)
     logging_json.log_behavior(event_type="stuffing_suspect", user_id=None, token_id=None, **common)
     logging_json.log_behavior(event_type="refresh_reuse", user_id=3, token_id=None, family_id="fam-1", **common)
+    logging_json.log_behavior(
+        event_type="refresh_key_mismatch", user_id=3, token_id=None, family_id="fam-2", **common
+    )
+    logging_json.log_behavior(
+        event_type="mass_assignment_attempt", user_id=3, token_id="j", rejected_fields=["username", "role"], **common
+    )
 
-    stuffing, reuse = read_lines(log_file)
+    stuffing, reuse, mismatch, mass = read_lines(log_file)
 
     assert list(stuffing)[4:] == BEHAVIOR_FIELDS
     assert list(reuse)[4:] == BEHAVIOR_FIELDS + ["family_id"]
     assert reuse["family_id"] == "fam-1"
+    assert list(mismatch)[4:] == BEHAVIOR_FIELDS + ["family_id"]
+    assert list(mass)[4:] == BEHAVIOR_FIELDS + ["rejected_fields"]
+    assert mass["rejected_fields"] == "role,username"
 
 
 def test_request_path_strips_query_defensively(log_file):
@@ -176,6 +185,9 @@ def test_request_path_strips_query_defensively(log_file):
         lambda: write_bola(owned_count=None),
         lambda: write_bola(family_id="fam-1"),
         lambda: write_bola(event_type="refresh_reuse", owned_count=None),
+        lambda: write_bola(event_type="refresh_key_mismatch", owned_count=None),
+        lambda: write_bola(event_type="mass_assignment_attempt", owned_count=None),
+        lambda: write_bola(rejected_fields=["role"]),
     ],
 )
 def test_invalid_values_raise(log_file, call):

@@ -337,6 +337,32 @@ def test_kb4_after_rejects_role_field(api_client, env, log_file):
     assert response.json()["detail"][0]["loc"] == ["body", "role"]
     assert api_client.get("/api/me", headers=bearer(token)).json()["role"] == "customer"
     assert audit_lines(log_file) == []
+    # H6 (tuần 8): bị chặn nhưng vẫn để lại sự kiện cho Wazuh (rule 100262).
+    (event,) = mass_assignment_lines(log_file)
+    assert event["rejected_fields"] == "role" and event["count"] == 1
+    assert event["user_id"] == api_client.get("/api/me", headers=bearer(token)).json()["id"]
+
+
+def mass_assignment_lines(path: Path) -> list[dict]:
+    return [r for r in read_lines(path) if r.get("event_type") == "mass_assignment_attempt"]
+
+
+@pytest.mark.parametrize(
+    ("flag", "body", "expected"),
+    [
+        ("on", {"nonsense": 1}, []),  # trường lạ không phải cột: gõ nhầm/rác, không phải leo quyền
+        ("on", {"full_name": ""}, []),  # sai giá trị trường được phép: lỗi nhập liệu bình thường
+        ("on", {"username": "x", "is_weak": False}, ["is_weak,username"]),
+        ("off", {"full_name": "A"}, []),  # Before: không qua whitelist, leo quyền thấy qua audit role_change
+    ],
+)
+def test_kb4_attempt_event_only_for_protected_columns(api_client, env, log_file, flag, body, expected):
+    env(PROPERTY_AUTHZ=flag)
+    token = login(api_client, "alice")
+
+    api_client.patch("/api/me", json=body, headers=bearer(token))
+
+    assert [r["rejected_fields"] for r in mass_assignment_lines(log_file)] == expected
 
 
 @pytest.mark.parametrize("flag", ["off", "on"])

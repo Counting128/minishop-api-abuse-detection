@@ -22,7 +22,12 @@ LOG_FILENAME = "app.json"
 
 AUTH_ACTIONS = frozenset({"login", "refresh", "logout", "register"})
 LOGIN_RESULTS = frozenset({"success", "wrong_password", "unknown_user", "locked", "invalid_dpop"})
-BEHAVIOR_EVENTS = frozenset({"stuffing_suspect", "login_fail_global", "bola_suspect", "refresh_reuse"})
+BEHAVIOR_EVENTS = frozenset(
+    {"stuffing_suspect", "login_fail_global", "bola_suspect", "refresh_reuse", "refresh_key_mismatch",
+     "mass_assignment_attempt"}
+)
+# Sự kiện gắn với một family refresh token (bắt buộc có family_id).
+FAMILY_EVENTS = frozenset({"refresh_reuse", "refresh_key_mismatch"})
 AUDIT_EVENTS = frozenset({"role_change"})
 
 # Cắt các trường do client điều khiển: chặn làm ngập log và giữ mỗi dòng < 4096 byte.
@@ -148,14 +153,18 @@ def log_behavior(
     threshold: int,
     owned_count: int | None = None,
     family_id: str | None = None,
+    rejected_fields: list[str] | None = None,
 ) -> None:
-    """owned_count bắt buộc với bola_suspect, family_id bắt buộc với refresh_reuse (CLAUDE.md §8)."""
+    """owned_count bắt buộc với bola_suspect, family_id bắt buộc với refresh_reuse / refresh_key_mismatch,
+    rejected_fields bắt buộc với mass_assignment_attempt (CLAUDE.md §8, docs/log-format.md)."""
     if event_type not in BEHAVIOR_EVENTS:
         raise ValueError(f"event_type không hợp lệ: {event_type!r}")
     if (owned_count is not None) != (event_type == "bola_suspect"):
         raise ValueError("owned_count bắt buộc với bola_suspect và chỉ dùng cho bola_suspect")
-    if (family_id is not None) != (event_type == "refresh_reuse"):
-        raise ValueError("family_id bắt buộc với refresh_reuse và chỉ dùng cho refresh_reuse")
+    if (family_id is not None) != (event_type in FAMILY_EVENTS):
+        raise ValueError("family_id bắt buộc với refresh_reuse/refresh_key_mismatch và chỉ dùng cho hai loại này")
+    if (rejected_fields is not None) != (event_type == "mass_assignment_attempt"):
+        raise ValueError("rejected_fields bắt buộc với mass_assignment_attempt và chỉ dùng cho mass_assignment_attempt")
 
     fields: dict[str, Any] = {
         "event_type": event_type,
@@ -169,6 +178,10 @@ def log_behavior(
         fields["owned_count"] = owned_count
     if family_id is not None:
         fields["family_id"] = family_id
+    if rejected_fields is not None:
+        # Chuỗi "a,b" thay vì mảng JSON: luật Wazuh so field dạng chuỗi. Chỉ là tên cột (tập hữu hạn của
+        # model User), không phải giá trị client gửi, nên không cần cắt.
+        fields["rejected_fields"] = ",".join(sorted(rejected_fields))
     _write("behavior", request_id, src_ip, fields)
 
 

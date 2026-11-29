@@ -40,7 +40,8 @@
     <group>minishop_auth,</group>
   </rule>
 
-  <!-- app.json, log_type=behavior: stuffing_suspect / login_fail_global / bola_suspect / refresh_reuse (module hành vi + rotation).
+  <!-- app.json, log_type=behavior: stuffing_suspect / login_fail_global / bola_suspect / refresh_reuse (module hành vi + rotation)
+       + refresh_key_mismatch / mass_assignment_attempt (H6 tuần 8: lần thử bị control chặn ở After).
        Log behavior có cả "timestamp" lẫn "event_type" nên rule Suricata gốc 86600 (level 0, kiểm 2 field đó)
        bắt TRƯỚC 100100 -> phải nhận thêm cha 86600, nếu không log behavior không bao giờ ra alert.
        Không sửa rule gốc (bị ghi đè khi nâng cấp Wazuh). Đã kiểm wazuh-logtest 2026-10-21.
@@ -185,6 +186,20 @@
     <group>minishop_behavior,token_theft,attack,</group>
   </rule>
 
+  <!-- H6 (tuần 8): refresh token đã gắn khóa gửi KHÔNG kèm DPoP proof, hoặc kèm proof ký bằng khóa KHÁC khóa đã
+       gắn lúc đăng nhập (auth.py, refresh_key_mismatch). Trình duyệt thật giữ khóa không xuất được -> cookie bị đánh cắp đem dùng
+       từ máy khác (KB3b ở After). DPoP đã chặn (401), family KHÔNG bị khai tử (nạn nhân giữ phiên) -> chỉ cảnh
+       báo, KHÔNG gắn active response. Level 12 như 100230: 1 sự kiện là bằng chứng, không ngưỡng. -->
+  <rule id="100231" level="12">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^refresh_key_mismatch$</field>
+    <description>KB3 CẢNH BÁO: Refresh token bị đánh cắp dùng từ máy khác (không có/sai khóa DPoP) — family=$(family_id) user=$(user_id) từ $(srcip), đã chặn 401</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>minishop_behavior,token_theft,attack,</group>
+  </rule>
+
   <!-- ─── NGINX: Rate limiting ─── -->
 
   <!-- Nginx rate limit rejected (429): request bị chặn bởi limit_req. Tín hiệu hammering —
@@ -253,6 +268,20 @@
       <id>T1098</id>
     </mitre>
     <group>minishop_audit,privilege_escalation,mass_assignment,attack,</group>
+  </rule>
+
+  <!-- H6 (tuần 8): PATCH /api/me có trường bị cấm (role, username, ...) khi PROPERTY_AUTHZ=on -> 422, role KHÔNG
+       đổi nên 100261 không nổ. me.py ghi behavior mass_assignment_attempt để vẫn thấy người đang thử leo quyền.
+       Frontend chỉ gửi full_name/email nên gần như không báo nhầm. Chỉ cảnh báo, KHÔNG gắn active response
+       (đã bị chặn, khóa tài khoản vì một request 422 là quá tay). -->
+  <rule id="100262" level="12">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^mass_assignment_attempt$</field>
+    <description>KB4 CẢNH BÁO: Thử leo quyền (mass assignment) — user=$(user_id) gửi trường bị cấm $(rejected_fields) từ $(srcip), đã chặn 422</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+    <group>minishop_behavior,privilege_escalation,mass_assignment,attack,</group>
   </rule>
 
 </group>

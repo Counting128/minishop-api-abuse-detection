@@ -8,6 +8,9 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import pytest
+
+from app import logging_json
 from app.main import create_app
 
 RULES = Path(__file__).resolve().parents[2] / "deploy" / "wazuh" / "minishop_rules.xml"
@@ -40,6 +43,22 @@ def test_invalid_dpop_rule_is_not_a_login_failure_for_brute_force() -> None:
     assert rules["100204"].findtext("field") == "^invalid_dpop$"
     # 100202 (brute force) đếm theo 100200; invalid_dpop không được lọt vào 100200.
     assert "invalid_dpop" not in rules["100200"].findtext("field")
+
+
+@pytest.mark.parametrize(("rule_id", "event"), [("100231", "refresh_key_mismatch"), ("100262", "mass_assignment_attempt")])
+def test_h6_blocked_attempt_rules(rule_id: str, event: str) -> None:
+    """H6 (tuần 8): lần thử bị control chặn ở After phải ra cảnh báo mức >= 10, khớp đúng event_type app ghi."""
+    rule = _rules()[rule_id]
+    assert int(rule.get("level")) >= 10
+    assert rule.findtext("if_sid") == "100130"
+    assert re.fullmatch(_field(rule, "event_type").text.strip("^$"), event)
+    assert event in logging_json.BEHAVIOR_EVENTS
+
+
+def test_h6_rules_have_no_active_response() -> None:
+    """Hai luật H6 chỉ cảnh báo: đã bị chặn, không chặn IP/khóa thêm (ar-config.xml)."""
+    ar = (RULES.parent / "ar-config.xml").read_text(encoding="utf-8")
+    assert "100231" not in ar and "100262" not in ar
 
 
 def test_parent_rule_accepts_audit() -> None:

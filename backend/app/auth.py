@@ -118,6 +118,25 @@ def _log_refresh_reuse(request: Request, record: security.RefreshRecord) -> None
     )
 
 
+def _log_refresh_key_mismatch(request: Request, record: security.RefreshRecord) -> None:
+    """Sự kiện refresh_key_mismatch (H6, tuần 8): refresh token đã gắn khóa được gửi KHÔNG kèm proof, hoặc kèm proof
+    ký bằng khóa KHÁC khóa đã gắn lúc đăng nhập. Trình duyệt thật luôn giữ khóa của nó (WebCrypto, không xuất được)
+    và luôn gửi proof, nên đây là cookie bị đánh cắp đem dùng từ máy khác (KB3b ở After). DPoP đã chặn (401) nên không khai tử family: nạn nhân giữ
+    phiên. Ghi ở mọi trạng thái BEHAVIOR_MODULE, như refresh_reuse; count/threshold = 1, window_s = 0."""
+    request.state.user_id = record.user_id
+    logging_json.log_behavior(
+        request_id=_request_id(request),
+        src_ip=_src_ip(request),
+        event_type="refresh_key_mismatch",
+        user_id=record.user_id,
+        token_id=None,
+        count=1,
+        window_s=0,
+        threshold=1,
+        family_id=record.family_id,
+    )
+
+
 def _issue_access(request: Request, r: redis.Redis, user_id: int, family_id: str, jkt: str | None) -> TokenResponse:
     token, jti = security.issue_access_token(user_id, jkt)
     security.link_access_token(r, family_id, jti)
@@ -241,8 +260,18 @@ def refresh(
 
     # DPoP: refresh token chỉ đổi được bởi đúng khóa đã đăng nhập. Kiểm TRƯỚC rotation: kẻ có cookie bị lộ
     # mà không có khóa riêng thì không đụng được tới token (không đốt được nó, không kích được khai tử family).
+    # H6 (tuần 8): token ĐÃ gắn khóa mà không được chứng minh bằng đúng khóa đó -> ghi refresh_key_mismatch. Hai
+    # trường hợp: KHÔNG có header DPoP (frontend thật luôn gửi) hoặc proof hợp lệ nhưng ký bằng khóa KHÁC. Proof có
+    # mặt nhưng hỏng (iat lệch giờ, jti lặp khi gửi lại) không ghi: có thể là lỗi của client thật. Token cấp lúc
+    # DPOP=off (record.jkt None) rồi bật DPOP cũng không ghi.
+    key_bound = record.jkt is not None
+    if key_bound and get_settings().dpop and request.headers.get("dpop") is None:
+        _log_refresh_key_mismatch(request, record)
+        raise _unauthorized()
     jkt = _proof_jkt(request, r)
     if jkt is not None and jkt != record.jkt:
+        if key_bound:
+            _log_refresh_key_mismatch(request, record)
         raise _unauthorized()
 
     if get_settings().token_rotation:

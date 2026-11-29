@@ -217,7 +217,7 @@ def test_refresh_requires_same_key(api_client, dpop_on, alice):
 
 def test_stolen_refresh_cookie_useless_and_cannot_burn_token(api_client, dpop_on, alice, log_file):
     # KB3b sau khi bật DPoP: kẻ tấn công có cookie nhưng không có khóa riêng của nạn nhân.
-    logged_in(api_client, alice)
+    alice_id = int(jwt.decode(logged_in(api_client, alice), options={"verify_signature": False})["sub"])
     attacker_client = TestClient(api_client.app, base_url="https://testserver")
     (cookie,) = [c for c in api_client.cookies.jar if c.name == REFRESH_COOKIE]
     attacker_client.cookies.set(cookie.name, cookie.value, domain=cookie.domain, path=cookie.path)
@@ -230,12 +230,38 @@ def test_stolen_refresh_cookie_useless_and_cannot_burn_token(api_client, dpop_on
     victim = api_client.post("/auth/refresh", headers={"DPoP": alice.proof("POST", "/auth/refresh")})
     assert victim.status_code == 200
     assert not [r for r in read_lines(log_file) if r.get("event_type") == "refresh_reuse"]
+    # H6 (tuần 8): lần dùng trộm bị chặn vẫn để lại đúng một sự kiện cho Wazuh (rule 100231).
+    (event,) = [r for r in read_lines(log_file) if r.get("event_type") == "refresh_key_mismatch"]
+    assert event["log_type"] == "behavior" and event["user_id"] == alice_id
+    assert event["family_id"] and (event["count"], event["window_s"], event["threshold"]) == (1, 0, 1)
+    assert cookie.value not in log_file.read_text(encoding="utf-8")
 
 
-def test_refresh_without_proof_rejected(api_client, dpop_on, alice):
+def test_refresh_token_without_key_binding_not_flagged(api_client, env, alice, log_file):
+    # Token cấp lúc DPOP=off (không gắn khóa) rồi bật DPOP: bị từ chối nhưng KHÔNG phải dấu hiệu đánh cắp.
+    env(DPOP="off", TOKEN_ROTATION="on")
+    assert api_client.post("/auth/login", json={"username": "alice", "password": PASSWORDS["alice"]}).status_code == 200
+    env(DPOP="on", TOKEN_ROTATION="on")
+
+    assert api_client.post("/auth/refresh", headers={"DPoP": alice.proof("POST", "/auth/refresh")}).status_code == 401
+    assert not [r for r in read_lines(log_file) if r.get("event_type") == "refresh_key_mismatch"]
+
+
+def test_refresh_without_proof_rejected(api_client, dpop_on, alice, log_file):
     logged_in(api_client, alice)
 
     assert api_client.post("/auth/refresh").status_code == 401
+    # Đúng cách script KB3b --dpop làm (kẻ tấn công không có khóa nên không gửi proof): vẫn là sự kiện 100231.
+    assert len([r for r in read_lines(log_file) if r.get("event_type") == "refresh_key_mismatch"]) == 1
+
+
+def test_refresh_with_broken_proof_not_flagged(api_client, dpop_on, alice, log_file):
+    # Proof có mặt nhưng hỏng (vd iat lệch giờ): có thể là client thật lỗi đồng hồ -> 401 nhưng không cảnh báo.
+    logged_in(api_client, alice)
+    stale = alice.proof("POST", "/auth/refresh", iat=int(time.time()) - 3600)
+
+    assert api_client.post("/auth/refresh", headers={"DPoP": stale}).status_code == 401
+    assert not [r for r in read_lines(log_file) if r.get("event_type") == "refresh_key_mismatch"]
 
 
 # --- DPOP=off (Before) ---

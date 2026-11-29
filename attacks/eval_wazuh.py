@@ -44,12 +44,13 @@ ALERT_MIN_LEVEL = 10
 
 # Luật "phát hiện" của từng KB (deploy/wazuh/minishop_rules.xml, chỉ luật mức >= 10) và hành động active
 # response tương ứng (deploy/wazuh/ar-config.xml: 100210/100241 -> block_ip.sh ADD, 100220 -> REVOKE,
-# 100261 -> LOCK). 100230 (KB3b) không gắn active response: API tự khai tử family.
+# 100261 -> LOCK). 100230 (KB3b) không gắn active response: API tự khai tử family. 100231 (KB3b) và 100262
+# (KB4) thêm tuần 8 (H6) cho lần thử bị control chặn ở After, chỉ cảnh báo.
 KB_RULES = {
     "kb1": {"rules": {"100210", "100211", "100241"}, "actions": {"ADD"}},
     "kb2": {"rules": {"100220"}, "actions": {"REVOKE"}},
-    "kb3b": {"rules": {"100230"}, "actions": set()},
-    "kb4": {"rules": {"100261"}, "actions": {"LOCK"}},
+    "kb3b": {"rules": {"100230", "100231"}, "actions": set()},
+    "kb4": {"rules": {"100261", "100262"}, "actions": {"LOCK"}},
 }
 
 AR_LINE = re.compile(

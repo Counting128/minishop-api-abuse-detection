@@ -87,6 +87,9 @@ def test_attacker_without_key_blocked_victim_unaffected(api_client, dpop_on, kb3
     # Không có sự kiện refresh_reuse (proof chặn trước khi tới nhánh đốt token).
     lines = [json.loads(line) for line in log_file.read_text(encoding="utf-8").splitlines()]
     assert not [r for r in lines if r.get("event_type") == "refresh_reuse"]
+    # H6 (tuần 8): nhưng lần dùng trộm bị chặn vẫn ra đúng một sự kiện refresh_key_mismatch (rule 100231),
+    # nên KB3b ở After không còn "vô hình" với Wazuh.
+    assert len([r for r in lines if r.get("event_type") == "refresh_key_mismatch"]) == 1
 
 
 def test_attacker_with_wrong_key_also_blocked(api_client, dpop_on, kb3b):

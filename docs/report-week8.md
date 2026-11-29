@@ -306,7 +306,30 @@ trung vị (min–max) qua 3 lượt. 0 lỗi ở cả 6 lượt.
 - `/auth/logout` Before chỉ có 2 lượt: CSV lượt `before_1` được ghi trước khi user đăng xuất lúc dừng, nên thiếu dòng
   logout.
 
-### 5.4. Ảnh (`reports/Tuan8/screenshots/`)
+### 5.4. Chốt H6 (2026-11-29): cảnh báo cho lần thử bị control chặn ở After
+
+**Quyết định:** thêm 2 sự kiện "gần như không thể báo nhầm" và 2 luật Wazuh level 12, **chỉ cảnh báo, không gắn active
+response**. Căn cứ: đề cương mục 5, KB3 After ghi "có DPoP thì token bị đánh cắp bị từ chối ngay (401); **đều có cảnh
+báo**", mà §5.1 cho thấy KB3b After 0/10.
+
+| Sự kiện (behavior) | Ghi ở đâu, khi nào | Luật | Vì sao gần như không báo nhầm |
+| --- | --- | --- | --- |
+| `refresh_key_mismatch` | `auth.py` `/auth/refresh`, `DPOP=on`, refresh token **đã gắn khóa** gửi **không kèm** header DPoP hoặc kèm proof ký bằng **khóa khác** | 100231 (level 12, T1550.001) | Trình duyệt thật giữ khóa không xuất được và luôn gửi proof. Proof có mặt nhưng hỏng (lệch giờ, jti lặp) **không** ghi |
+| `mass_assignment_attempt` | `me.py` `PATCH /api/me`, `PROPERTY_AUTHZ=on`, bị 422 vì có **cột của User ngoài whitelist** (`role`, `username`, ...) | 100262 (level 12, T1098) | Frontend chỉ gửi `full_name`, `email`. Trường lạ không phải cột hoặc sai giá trị trường được phép **không** ghi |
+
+Không gắn active response vì control đã chặn rồi: với KB3b, khai tử family sẽ làm nạn nhân mất phiên (đúng điều DPoP
+tránh được); với KB4, khóa tài khoản vì một request 422 là quá tay. Không khai tử, không khóa = không đổi hành vi
+Before/After của app, chỉ thêm dòng log.
+
+**Code (2026-11-29):** `backend/app/auth.py`, `backend/app/routers/me.py`, `backend/app/logging_json.py`,
+`deploy/wazuh/minishop_rules.xml`, `attacks/eval_wazuh.py` (KB3b tính thêm 100231, KB4 tính thêm 100262),
+`docs/log-format.md`. Test: thêm/sửa 5 file test, **322/322 test backend đạt** (trước đó 310).
+
+**Còn lại:** deploy lên lab và đo lại KB3b, KB4 After 10 lượt. Kết quả mong đợi: KB3b After 10/10 (100231), KB4 After
+10/10 (100262), thiệt hại không đổi (vẫn 401, 422). Đo lại p95 không cần: hai sự kiện chỉ ghi khi request đã bị từ chối,
+Locust không bao giờ đi vào hai nhánh này.
+
+### 5.5. Ảnh (`reports/Tuan8/screenshots/`)
 
 | Ảnh | Nội dung |
 | --- | --- |
@@ -333,7 +356,8 @@ Số trong ảnh Locust lệch nhẹ so với `*_stats.csv` (ảnh tính cả re
 
 ## 7. Việc còn lại
 
-- [ ] H6: chốt cách xử lý KB3b/KB4 After không có cảnh báo mức cao (§5.1) — nâng mức luật hay ghi là đánh đổi.
+- [x] H6: đã chốt 2026-11-29 là thêm 2 tín hiệu + 2 luật (§5.4). Code + test xong.
+- [ ] H6: deploy lên lab và đo lại KB3b, KB4 After 10 lượt (§5.4).
 - [ ] Xem lại vì sao `/auth/refresh` After nhanh hơn Before (§5.3).
 - [ ] H3: incident timeline từng KB (lấy từ `timing.json`, chọn một lượt tiêu biểu).
 - [ ] H7, H8: hỏi lại cô G3(a); Thiện xác nhận ảnh `y_KB2_after_orders_401.png`.

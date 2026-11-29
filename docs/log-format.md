@@ -58,6 +58,17 @@ Các trường: `event_type`, `user_id`, `token_id`, `count`, `window_s`, `thres
 - `bola_suspect`: khóa theo `user_id` (vẫn ghi `token_id` của request), thêm `owned_count`.
 - `refresh_reuse`: thêm `family_id`. Ghi bởi rotation (không phụ thuộc `BEHAVIOR_MODULE`), cố định `count=1`,
   `window_s=0`, `threshold=1`, `token_id=null`; mỗi vụ tái sử dụng đúng một dòng (docs/token-design.md §3).
+- `refresh_key_mismatch` (H6, tuần 8): thêm `family_id`, cùng quy ước `count=1, window_s=0, threshold=1, token_id=null`
+  như `refresh_reuse`. Ghi khi `DPOP=on` và refresh token **đã gắn khóa** được gửi **không kèm** header DPoP, hoặc kèm
+  proof hợp lệ nhưng ký bằng **khóa khác** (KB3b ở After). Proof có mặt nhưng hỏng (iat lệch, jti lặp) không ghi vì có
+  thể là lỗi của client thật. Không khai tử family (nạn nhân giữ phiên). Luật Wazuh 100231 (level 12), không gắn active response.
+- `mass_assignment_attempt` (H6, tuần 8): thêm `rejected_fields` (chuỗi tên cột, cách nhau dấu phẩy, vd `"role"`),
+  `count` = số trường bị cấm, `window_s=0`, `threshold=1`. Ghi khi `PROPERTY_AUTHZ=on` và `PATCH /api/me` bị 422 vì có
+  **cột của User ngoài whitelist** (`role`, `username`, ...). Trường lạ không phải cột hoặc giá trị sai của trường được
+  phép thì không ghi. Luật Wazuh 100262 (level 12), không gắn active response.
+
+Hai sự kiện H6 ghi ở mọi trạng thái `BEHAVIOR_MODULE` (giống `refresh_reuse`): chúng là bằng chứng do chính control
+tạo ra, không phải bộ đếm theo ngưỡng.
 
 ### `log_type: "audit"` (§16.6)
 
