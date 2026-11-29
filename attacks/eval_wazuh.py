@@ -127,9 +127,17 @@ def load_alerts(paths: list[str], min_level: int = ALERT_MIN_LEVEL) -> list[dict
         except ValueError:
             continue
         data = rec.get("data") or {}
+        # Mốc của chính sự kiện gây ra cảnh báo (trường timestamp của dòng log gốc, app.json ghi tới mili giây).
+        # Wazuh có thể ra cảnh báo chậm vài giây so với sự kiện, nên gán cảnh báo cho lượt đo theo mốc này.
+        event_ts = None
+        if data.get("timestamp"):
+            try:
+                event_ts = parse_ts(str(data["timestamp"]))
+            except ValueError:
+                event_ts = None
         out.append({"ts": ts, "rule_id": str(rule.get("id")), "level": level,
                     "description": rule.get("description", ""),
-                    "srcip": data.get("srcip") or data.get("src_ip")})
+                    "srcip": data.get("srcip") or data.get("src_ip"), "event_ts": event_ts})
     out.sort(key=lambda r: r["ts"])
     return out
 
@@ -151,6 +159,24 @@ def load_ar(paths: list[str]) -> list[dict]:
                             "msg": m.group("msg")})
     out.sort(key=lambda r: r["ts"])
     return out
+
+
+def load_measures(specs: list[str]) -> dict:
+    """Gộp nhiều file measure.py. "file.json:after_h6" đổi tên trạng thái để không gộp với lượt khác."""
+    measure: dict = {"data": {}}
+    for spec_path in specs:
+        path, label = spec_path, None
+        head, sep, tail = spec_path.rpartition(":")
+        if sep and head and tail and not any(c in tail for c in "/\\."):
+            path, label = head, tail
+        with open(path, encoding="utf-8") as fh:
+            m = json.load(fh)
+        for kb, states in (m.get("data") or {}).items():
+            for state, block in states.items():
+                name = label or state
+                measure["data"].setdefault(kb, {}).setdefault(name, {"runs": []})
+                measure["data"][kb][name]["runs"].extend(block.get("runs", []))
+    return measure
 
 
 # --- Tính toán ---
@@ -209,7 +235,10 @@ def evaluate_run(run: dict, next_start: datetime | None, nginx: list[dict], aler
     alerts.json ghi tới mili giây. Vì vậy:
       - t0 = started_utc (mili giây, lúc script tấn công bắt đầu, ngay trước request đầu); nginx.json chỉ dùng
         để xác nhận có request của lượt đó trong log (tìm từ giây chứa t0, không lấy request của lượt trước).
-      - cảnh báo tìm trong [t0, min(t0 + 300 s, lúc lượt kế tiếp bắt đầu)).
+      - cảnh báo thuộc lượt nếu SỰ KIỆN gây ra nó (data.timestamp trong alerts.json) nằm trong
+        [giây chứa t0, lúc lượt kế tiếp bắt đầu) và cảnh báo đến trong t0 + 300 s. Wazuh có thể ra cảnh báo chậm
+        1–2 s, nên với các lượt cách nhau ~2 s (KB4) không được gán theo mốc cảnh báo. Cảnh báo không có
+        data.timestamp thì gán theo mốc cảnh báo như cũ.
       - phản ứng tìm từ giây chứa cảnh báo; không có cảnh báo thì từ giây sau t0 (tránh dòng của lượt trước
         rơi cùng giây). cảnh báo->phản ứng tính theo giây chẵn (0 = cùng giây).
     """
@@ -221,12 +250,26 @@ def evaluate_run(run: dict, next_start: datetime | None, nginx: list[dict], aler
     first_req = _first(nginx, _floor_s(t0), max(run["end"], _floor_s(t0) + timedelta(seconds=1)),
                        lambda r: r["src_ip"] not in exclude_ips)
 
-    alert = _first(alerts, t0, end, lambda a: a["rule_id"] in spec["rules"])
+    # nginx.json chỉ ghi tới giây nên mốc sự kiện có thể sớm hơn t0 tối đa 1 s.
+    ev_from = _floor_s(t0)
+    ev_to = next_start if (next_start is not None and next_start > t0) else t0 + timedelta(seconds=window_s)
+
+    def _mine(a: dict) -> bool:
+        if a["rule_id"] not in spec["rules"]:
+            return False
+        if a.get("event_ts") is not None:
+            return ev_from <= a["event_ts"] < ev_to
+        return t0 <= a["ts"] < end
+
+    alert = _first(alerts, ev_from, t0 + timedelta(seconds=window_s), _mine)
     if alert:
         resp_from = _floor_s(alert["ts"])
     else:
         resp_from = _floor_s(t0) + timedelta(seconds=1)
-    resp = _first(ar, resp_from, end, lambda x: x["action"] in spec["actions"])
+    resp_end = end
+    if alert and alert["ts"] >= end:  # cảnh báo đến muộn, sau khi lượt kế tiếp đã bắt đầu
+        resp_end = _floor_s(alert["ts"]) + timedelta(seconds=2)
+    resp = _first(ar, resp_from, resp_end, lambda x: x["action"] in spec["actions"])
     return {
         "kb": run["kb"], "state": run["state"], "run": run["run"],
         "t0": _iso(t0), "nginx_first_req": _iso(first_req["ts"]) if first_req else None,
@@ -335,7 +378,9 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--out", default=None, help="ghi kết quả JSON")
 
     t = sub.add_parser("timing", help="tỷ lệ phát hiện + thời gian cho các lượt của measure.py")
-    t.add_argument("--measure", nargs="+", required=True, help="file JSON do attacks/measure.py ghi")
+    t.add_argument("--measure", nargs="+", required=True,
+                   help="file JSON do attacks/measure.py ghi; thêm ':nhan' để đặt tên trạng thái riêng "
+                        "(vd measure_after_h6.json:after_h6)")
     t.add_argument("--exclude-ip", nargs="*", default=["192.168.50.20", "127.0.0.1"],
                    help="IP không tính là kẻ tấn công khi tìm request đầu (mặc định: Client, localhost)")
     t.add_argument("--window", type=float, default=DETECT_WINDOW_S)
@@ -355,14 +400,7 @@ def main(argv: list[str] | None = None) -> int:
           f"{len(ar)} dòng active response.\n")
 
     if a.cmd == "timing":
-        measure = {"data": {}}
-        for path in a.measure:
-            with open(path, encoding="utf-8") as fh:
-                m = json.load(fh)
-            for kb, states in (m.get("data") or {}).items():
-                for state, block in states.items():
-                    measure["data"].setdefault(kb, {}).setdefault(state, {"runs": []})
-                    measure["data"][kb][state]["runs"].extend(block.get("runs", []))
+        measure = load_measures(a.measure)
         res = timing(measure, nginx, alerts, ar, set(a.exclude_ip), a.window)
         print_timing(res)
     else:

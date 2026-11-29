@@ -33,9 +33,11 @@ def _nginx(ts, ip="192.168.50.10", status=401, path="/api/auth/login"):
             "status": status, "bytes": 10, "request_time": 0.01, "user_agent": "x", "limit_req": "-"}
 
 
-def _alert(ts, rule_id, level):
-    return {"timestamp": ts, "rule": {"level": level, "id": rule_id, "description": "d"},
-            "data": {"srcip": "192.168.50.10"}}
+def _alert(ts, rule_id, level, event_ts=None):
+    data = {"srcip": "192.168.50.10"}
+    if event_ts:
+        data["timestamp"] = event_ts
+    return {"timestamp": ts, "rule": {"level": level, "id": rule_id, "description": "d"}, "data": data}
 
 
 def test_parse_ts_formats():
@@ -158,6 +160,54 @@ def test_false_positives(tmp_path):
     assert res["ar_by_action"] == {"ADD": 1}
 
 
+def test_timing_late_alert_attributed_by_event_time(tmp_path):
+    # Lượt KB4-After (H6) thật: Wazuh ra cảnh báo của lượt 2 chậm ~2 s, tới sau khi lượt 3 đã bắt đầu.
+    # Gán theo mốc sự kiện (data.timestamp) thì lượt 2 vẫn được tính, lượt 3 lấy đúng cảnh báo của nó.
+    runs = [{"run": 1, "started_utc": "2026-11-29T08:00:00.100Z", "duration_s": 0.3},
+            {"run": 2, "started_utc": "2026-11-29T08:00:02.200Z", "duration_s": 0.3},
+            {"run": 3, "started_utc": "2026-11-29T08:00:04.300Z", "duration_s": 0.3}]
+    measure = {"data": {"kb4": {"after": {"runs": runs}}}}
+    alerts = ev.load_alerts([_write_lines(tmp_path / "a.json", [
+        _alert("2026-11-29T08:00:00.900+0000", "100262", 12, "2026-11-29T08:00:00.250Z"),
+        _alert("2026-11-29T08:00:04.400+0000", "100262", 12, "2026-11-29T08:00:02.350Z"),
+        _alert("2026-11-29T08:00:05.000+0000", "100262", 12, "2026-11-29T08:00:04.450Z"),
+    ])])
+    res = ev.timing(measure, [], alerts, [], set())
+    assert [r["detected"] for r in res["runs"]] == [True, True, True]
+    assert [r["alert_ts"] for r in res["runs"]] == [
+        "2026-11-29T08:00:00.900000Z", "2026-11-29T08:00:04.400000Z", "2026-11-29T08:00:05Z"]
+    assert res["runs"][1]["t0_to_alert_s"] == 2.2
+
+
+def test_timing_event_ts_second_precision(tmp_path):
+    # Cảnh báo từ nginx.json: data.timestamp chỉ tới giây, sớm hơn t0 (x.800) nhưng cùng giây -> vẫn của lượt này.
+    measure = {"data": {"kb1": {"after": {"runs": [
+        {"run": 1, "started_utc": "2026-11-29T08:00:10.800Z", "duration_s": 3}]}}}}
+    alerts = ev.load_alerts([_write_lines(tmp_path / "a.json", [
+        _alert("2026-11-29T08:00:09.500+0000", "100210", 10, "2026-11-29T08:00:09+00:00"),
+        _alert("2026-11-29T08:00:12.000+0000", "100210", 10, "2026-11-29T08:00:10+00:00"),
+    ])])
+    res = ev.timing(measure, [], alerts, [], set())
+    assert res["runs"][0]["alert_ts"] == "2026-11-29T08:00:12Z"
+
+
+def test_eval_cli_measure_label(tmp_path):
+    # "file.json:after_h6" tách lượt đo lại thành trạng thái riêng, không gộp với "after" của file khác.
+    def _m(name, start):
+        p = tmp_path / name
+        p.write_text(json.dumps({"data": {"kb3b": {"after": {"runs": [
+            {"run": 1, "started_utc": start, "duration_s": 1}]}}}}), encoding="utf-8")
+        return str(p)
+    m1 = _m("measure_after.json", "2026-11-27T10:00:00Z")
+    m2 = _m("measure_after_h6.json", "2026-11-29T10:00:00Z")
+    al = _write_lines(tmp_path / "a.json", [_alert("2026-11-29T10:00:02.000Z", "100231", 12,
+                                                   "2026-11-29T10:00:00.300Z")])
+    out = tmp_path / "t.json"
+    assert ev.main(["timing", "--measure", m1, f"{m2}:after_h6", "--alerts", al, "--out", str(out)]) == 0
+    s = json.loads(out.read_text(encoding="utf-8"))["summary"]["kb3b"]
+    assert s["after"]["detected"] == 0 and s["after_h6"]["detected"] == 1
+
+
 def test_eval_cli_timing(tmp_path, capsys):
     m = tmp_path / "m.json"
     m.write_text(json.dumps({"data": {"kb4": {"before": {"runs": [
@@ -205,3 +255,57 @@ def test_compare_p95(tmp_path, capsys):
     assert all(r["endpoint"] != "GET /api/orders" for r in rows)  # 0 request: bỏ
     assert cp.main(["--before", *b, "--after", *a]) == 0
     assert "Aggregated" in capsys.readouterr().out
+
+
+# --- attacks/incident_timeline.py (H3) ---
+
+it = _load("attacks/incident_timeline.py", "incident_timeline")
+
+
+def _nginx_m(ts, method, path, status, ip="192.168.50.10"):
+    r = _nginx(ts, ip=ip, status=status, path=path)
+    r["method"] = method
+    return r
+
+
+def test_incident_timeline_kb1(tmp_path):
+    # Một lượt KB1 After: 401 → cảnh báo 100210 → ADD cùng giây → 403. Mốc nginx/AR chỉ tới giây nên in dạng
+    # khoảng, và khoảng của ADD bị thu hẹp về sau mốc cảnh báo (phản ứng không thể chạy trước cảnh báo).
+    m = tmp_path / "m.json"
+    m.write_text(json.dumps({"data": {"kb1": {"after": {"runs": [
+        {"run": 1, "started_utc": "2026-11-28T14:22:38.600Z", "duration_s": 29}]}}}}), encoding="utf-8")
+    ng = _write_lines(tmp_path / "n.json", [
+        _nginx_m("2026-11-28T14:22:38+00:00", "POST", "/auth/login", 401),
+        _nginx_m("2026-11-28T14:22:41+00:00", "POST", "/auth/login", 403),
+        _nginx_m("2026-11-28T14:22:42+00:00", "POST", "/auth/login", 403),
+        _nginx_m("2026-11-28T14:22:41+00:00", "GET", "/api/products", 200, ip="192.168.50.20"),
+    ])
+    al = _write_lines(tmp_path / "a.json", [
+        _alert("2026-11-28T14:22:40.200+0000", "100200", 5, "2026-11-28T14:22:38.800Z"),
+        _alert("2026-11-28T14:22:40.250+0000", "100210", 10, "2026-11-28T14:22:40.000Z"),
+    ])
+    arf = tmp_path / "ar.log"
+    arf.write_text("2026-11-28T14:22:40Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công\n",
+                   encoding="utf-8")
+    out = tmp_path / "t.json"
+    md = tmp_path / "t.md"
+    assert it.main(["--measure", str(m), "--nginx", ng, "--alerts", al, "--ar", str(arf), "--pick", "kb1:after",
+                    "--out", str(out), "--md", str(md)]) == 0
+    tl = json.loads(out.read_text(encoding="utf-8"))[0]
+    srcs = [e["source"] for e in tl["events"]]
+    assert srcs == ["measure.py", "nginx.json", "app.json", "app.json", "alerts.json", "active-responses.log",
+                    "nginx.json", "measure.py"]
+    ev_by = {e["event"].split(":")[0]: e for e in tl["events"]}
+    assert ev_by["Kali bắt đầu lượt tấn công (t0)"]["t"] == 0.0
+    assert ev_by["Active response ADD"]["t_range"] == [1.65, 2.4]
+    blocked = next(e for e in tl["events"] if e["event"].startswith("Request đầu tiên bị chặn"))
+    assert blocked["t_range"] == [2.4, 3.4] and "(2 request bị 403" in blocked["event"]
+    text = md.read_text(encoding="utf-8")
+    assert "2026" not in text and "1,65–2,40" in text  # bảng gửi cô không có ngày
+
+
+def test_incident_timeline_pick_median():
+    rows = [{"kb": "kb2", "state": "after", "run": i, "t0_to_alert_s": v}
+            for i, v in enumerate([1.0, 3.0, 1.4, 2.0, 1.6], start=1)]
+    assert it.pick_runs(rows, ["kb2:after"])[0]["run"] == 5  # trung vị 1,6
+    assert it.pick_runs(rows, ["kb2:after:2"])[0]["run"] == 2

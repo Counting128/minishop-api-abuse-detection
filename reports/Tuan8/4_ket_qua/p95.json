@@ -1,13 +1,13 @@
 {
   "before_files": [
-    "reports/Tuan8/before_1_stats.csv",
-    "reports/Tuan8/before_2_stats.csv",
-    "reports/Tuan8/before_3_stats.csv"
+    "reports/Tuan8/3_locust/before_1_stats.csv",
+    "reports/Tuan8/3_locust/before_2_stats.csv",
+    "reports/Tuan8/3_locust/before_3_stats.csv"
   ],
   "after_files": [
-    "reports/Tuan8/after_1_stats.csv",
-    "reports/Tuan8/after_2_stats.csv",
-    "reports/Tuan8/after_3_stats.csv"
+    "reports/Tuan8/3_locust/after_1_stats.csv",
+    "reports/Tuan8/3_locust/after_2_stats.csv",
+    "reports/Tuan8/3_locust/after_3_stats.csv"
   ],
   "rows": [
     {

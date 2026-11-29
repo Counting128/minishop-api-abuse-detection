@@ -229,9 +229,12 @@ Tổng khoảng 14 phút 15 giây. Nếu cần rút còn 10 phút: bỏ cảnh 2
 
 ## 5. Kết quả đã có
 
-Đo trên lab ngày 2026-11-28, tối thứ Bảy (giờ VN). Số liệu thô và file kết quả ở `reports/Tuan8/`:
-`measure_before.json`, `measure_after.json` (+ `*_log.txt`), `nginx.json.gz`, `alerts_minishop.json` (chỉ luật 1002xx),
-`ar_log.txt`, `*_stats.csv` (Locust), và kết quả tính: `timing.json`, `fp_after.json`, `p95.json`. Thứ tự chạy: After
+Đo trên lab ngày 2026-11-28, tối thứ Bảy (giờ VN). Số liệu thô và file kết quả ở `reports/Tuan8/`, chia folder từ
+2026-11-29 (mục lục ở `reports/Tuan8/README.md`): `1_do_tan_cong/` (`measure_*.json` + `*_log.txt`), `2_log_lab/`
+(`nginx.json.gz`, `alerts_minishop.json` chỉ luật 1002xx, `ar_log.txt`), `3_locust/` (`*_stats.csv`), `4_ket_qua/`
+(`timing.json`, `fp_after.json`, `p95.json`, `incident_timeline.*`), `screenshots/`. Bản gửi cô:
+`reports/Tuan8/KetQua_BeforeAfter.md`. Các lệnh ở §2.2 là lệnh lúc đo (ghi thẳng vào `reports/Tuan8/`); lệnh tính
+lại theo folder mới ở README. Thứ tự chạy: After
 (đợt 1) → false positive (đợt 2) → Before (đợt 1) → p95 Before → p95 After (đợt 3). Một lượt chạy nhầm `--state before`
 trên cấu hình After đã bị hủy, không dùng (§6).
 
@@ -250,6 +253,8 @@ trong 5 phút kể từ lúc lượt bắt đầu.
 | KB3b | After | 401 (DPoP) 10/10, nạn nhân giữ phiên | 2,28 (2,26–2,34) | 0/10 | — | — | — |
 | KB4 | Before | leo quyền customer→admin 9/10 | 0,32 (0,19–0,41) | **9/10** (100261) | 0,57 (0,26–2,03) | 0,07 (−0,34–1,53) `LOCK` | 0 (cùng giây) |
 | KB4 | After | 422 10/10, role giữ nguyên | 0,26 (0,25–0,28) | 0/10 | — | — | — |
+| KB3b | After + H6 | 401 (DPoP) 10/10, nạn nhân giữ phiên | 2,27 (2,26–2,59) | **10/10** (100231) | 2,43 (2,31–3,05) | — (không gắn) | — |
+| KB4 | After + H6 | 422 10/10, role giữ nguyên | 0,26 (0,26–0,27) | **10/10** (100262) | 2,07 (0,29–2,23) | — (không gắn) | — |
 
 Đọc bảng:
 
@@ -261,6 +266,9 @@ trong 5 phút kể từ lúc lượt bắt đầu.
   giây (dòng `LOCK` ghi giây chẵn trước mili giây của t0).
 - **KB3b, KB4 After 0/10 là đúng thiết kế nhưng là điểm cần nêu:** control chặn ngay từ đầu (401 ở bước DPoP, 422 ở
   whitelist), nên không còn sự kiện mức ≥ 10. Người vận hành không thấy có người đang thử (điểm mở H6).
+- **Sau H6 (dòng "After + H6", đo lại 2026-11-29):** KB3b, KB4 After đều **10/10**, thiệt hại không đổi (vẫn 401,
+  422). Không có cột phản ứng vì hai luật mới cố ý không gắn active response (§5.4). KB4 cảnh báo đến chậm hơn KB4
+  Before (2,07 s so với 0,57 s): Wazuh gom sự kiện theo lô nên có lượt cảnh báo đến sau ~2 s.
 - KB1 After vẫn mất 1 tài khoản mỗi lượt: tài khoản đó nằm trước ngưỡng 8 username không tồn tại (giới hạn của phát
   hiện theo ngưỡng, giống tuần 7).
 
@@ -302,7 +310,16 @@ trung vị (min–max) qua 3 lượt. 0 lỗi ở cả 6 lượt.
   hành vi vào Redis.
 - `/auth/login` chậm thêm khoảng 160 ms nhưng chỉ có 50 request/lượt (p95 ≈ request thứ 48), khoảng min–max hai bên
   chồng nhau (570–700 và 640–930), nên con số này **nhiễu**; login vốn chậm (~0,5 s) vì băm mật khẩu.
-- `/auth/refresh` After nhanh hơn: chưa giải thích được, cần xem lại (có thể do khác đường xử lý khi bật rotation).
+- `/auth/refresh` After "nhanh hơn" ở p95 là **nhiễu của Before, không phải do code** (xem lại 2026-11-29):
+  - Code Before làm **ít việc hơn** After (không kiểm DPoP proof, không `SET NX` đánh dấu đã dùng, không tạo refresh
+    token mới). Trung vị đúng như vậy: Before 7–8 ms, After 9 ms; min 5,8 ms so với 7,4 ms.
+  - Khác biệt chỉ nằm ở đuôi: phân vị 75–80% trở lên Before mới tách ra (before_1: p90 30, p99 230, max 710 ms).
+  - `request_time` của nginx (đo ở server, không phụ thuộc client) xác nhận: refresh chậm > 50 ms chiếm **2,9%** ở
+    Before (31/1060) so với **0,5%** ở After (5/1076), trong khi các endpoint khác hai bên ngang nhau (0,2–0,9%).
+  - Các lần chậm rải đều suốt 15 phút, không trùng giây có login (băm mật khẩu) hay logout; khoảng một nửa trùng giây
+    với request chậm khác (máy ảo bị khựng chung).
+  - Không tìm được nguyên nhân trong log. Kết luận: dùng **trung vị** cho refresh, p95 refresh coi là nhiễu. Muốn
+    chắc hơn thì đo xen kẽ Before/After thêm một cặp lượt (không bắt buộc).
 - `/auth/logout` Before chỉ có 2 lượt: CSV lượt `before_1` được ghi trước khi user đăng xuất lúc dừng, nên thiếu dòng
   logout.
 
@@ -325,11 +342,115 @@ Before/After của app, chỉ thêm dòng log.
 `deploy/wazuh/minishop_rules.xml`, `attacks/eval_wazuh.py` (KB3b tính thêm 100231, KB4 tính thêm 100262),
 `docs/log-format.md`. Test: thêm/sửa 5 file test, **322/322 test backend đạt** (trước đó 310).
 
-**Còn lại:** deploy lên lab và đo lại KB3b, KB4 After 10 lượt. Kết quả mong đợi: KB3b After 10/10 (100231), KB4 After
-10/10 (100262), thiệt hại không đổi (vẫn 401, 422). Đo lại p95 không cần: hai sự kiện chỉ ghi khi request đã bị từ chối,
-Locust không bao giờ đi vào hai nhánh này.
+**Kết quả trên lab (2026-11-29):** đã deploy code + luật, đo lại 10 lượt KB3b, KB4 After (`measure_after_h6.json`).
+App ghi đúng 10 sự kiện mỗi loại, Wazuh ra đúng 10 cảnh báo mỗi luật (ảnh `H6_*`). Phát hiện **KB3b 10/10, KB4 10/10**,
+thiệt hại không đổi (KB3b 401 10/10, KB4 422 10/10, không leo quyền), đúng như mong đợi. Không đo lại p95: hai sự kiện
+chỉ ghi khi request đã bị từ chối, Locust không bao giờ đi vào hai nhánh này.
 
-### 5.5. Ảnh (`reports/Tuan8/screenshots/`)
+Lệnh tính lại (lượt H6 tách thành trạng thái `after_h6` để không gộp với lượt After cũ):
+
+```bash
+T=reports/Tuan8
+python3 attacks/eval_wazuh.py timing \
+  --measure $T/1_do_tan_cong/measure_before.json $T/1_do_tan_cong/measure_after.json \
+            $T/1_do_tan_cong/measure_after_h6.json:after_h6 \
+  --nginx $T/2_log_lab/nginx.json.gz --alerts $T/2_log_lab/alerts_minishop.json --ar $T/2_log_lab/ar_log.txt \
+  --out $T/4_ket_qua/timing.json
+```
+
+### 5.5. Incident timeline (H3)
+
+Mỗi ô lấy **một lượt tiêu biểu** = lượt có t0 → cảnh báo gần trung vị nhất (§5.1). Mốc tính bằng giây kể từ t0, không
+có ngày giờ nên dùng thẳng được trong báo cáo gửi cô. `nginx.json` và `active-responses.log` chỉ ghi tới giây nên in
+dạng khoảng "a–b" (mốc thật nằm trong khoảng). Khoảng của phản ứng được thu hẹp về sau mốc cảnh báo, và khoảng của
+request bị chặn được thu hẹp về sau mốc phản ứng, vì không thể xảy ra sớm hơn. Sinh bằng `attacks/incident_timeline.py`
+(kết quả: `reports/Tuan8/4_ket_qua/incident_timeline.md`, `.json`):
+
+```bash
+T=reports/Tuan8
+python3 attacks/incident_timeline.py \
+  --measure $T/1_do_tan_cong/measure_before.json $T/1_do_tan_cong/measure_after.json \
+            $T/1_do_tan_cong/measure_after_h6.json:after_h6 \
+  --nginx $T/2_log_lab/nginx.json.gz --alerts $T/2_log_lab/alerts_minishop.json --ar $T/2_log_lab/ar_log.txt \
+  --out $T/4_ket_qua/incident_timeline.json --md $T/4_ket_qua/incident_timeline.md
+```
+
+**KB1 Credential stuffing, After** (lượt 3 trên 10)
+
+| Giây kể từ t0 | Nguồn | Diễn biến |
+| --- | --- | --- |
+| 0,00 | `measure.py` | Kali bắt đầu lượt tấn công (t0) |
+| 0,00–0,82 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 401 |
+| 0,22 | `app.json` | App ghi sự kiện đầu tiên: login thất bại (unknown_user) user=lhogp4301 từ 192.168.50.10 (luật 100200, mức 5) |
+| 1,40 | `app.json` | Sự kiện làm luật 100210 vượt ngưỡng (sau 10 sự kiện mức thấp của lượt) |
+| 3,08 | `alerts.json` | Wazuh ra cảnh báo 100210 mức 10: KB1 CẢNH BÁO: Credential stuffing |
+| 3,08–3,82 | `active-responses.log` | Active response ADD: chặn 192.168.50.10 — reload nginx thành công |
+| 3,08–3,82 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: POST /auth/login → 403 (477 request bị 403 tới hết lượt) |
+| 29,10 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
+
+**KB2 BOLA (đọc đơn hàng người khác), After** (lượt 2 trên 10)
+
+| Giây kể từ t0 | Nguồn | Diễn biến |
+| --- | --- | --- |
+| 0,00 | `measure.py` | Kali bắt đầu lượt tấn công (t0) |
+| 0,18–1,18 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
+| 0,18–1,18 | `nginx.json` | Control của app từ chối: GET /api/orders/1 → 404 (21 request trong lượt) |
+| 0,21 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
+| 0,67 | `app.json` | Sự kiện làm luật 100220 vượt ngưỡng (sau 5 sự kiện mức thấp của lượt) |
+| 1,48 | `alerts.json` | Wazuh ra cảnh báo 100220 mức 10: KB2 CẢNH BÁO: BOLA |
+| 1,48–2,18 | `active-responses.log` | Active response REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công |
+| 1,48–2,18 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: GET /api/orders/13 → 401 (7 request bị 401 tới hết lượt) |
+| 5,09 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
+
+**KB3b Dùng lại refresh token bị đánh cắp, After + H6** (lượt 5 trên 10)
+
+| Giây kể từ t0 | Nguồn | Diễn biến |
+| --- | --- | --- |
+| 0,00 | `measure.py` | Kali bắt đầu lượt tấn công (t0) |
+| 0,19–1,19 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
+| 0,21 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
+| 2,19–3,19 | `nginx.json` | Control của app từ chối: POST /auth/refresh → 401 (1 request trong lượt) |
+| 2,23 | `app.json` | App ghi sự kiện gây cảnh báo 100231 |
+| 2,29 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
+| 2,46 | `alerts.json` | Wazuh ra cảnh báo 100231 mức 12: KB3 CẢNH BÁO: Refresh token bị đánh cắp dùng từ máy khác (không có/sai khóa DPoP) |
+
+**KB4 Mass assignment (tự nâng role), After + H6** (lượt 6 trên 10)
+
+| Giây kể từ t0 | Nguồn | Diễn biến |
+| --- | --- | --- |
+| 0,00 | `measure.py` | Kali bắt đầu lượt tấn công (t0) |
+| 0,00–0,87 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
+| 0,00–0,87 | `nginx.json` | Control của app từ chối: PATCH /api/me → 422 (2 request trong lượt) |
+| 0,22 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
+| 0,24 | `app.json` | App ghi sự kiện gây cảnh báo 100262 |
+| 0,27 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
+| 2,14 | `alerts.json` | Wazuh ra cảnh báo 100262 mức 12: KB4 CẢNH BÁO: Thử leo quyền (mass assignment) |
+
+**KB4 Mass assignment (tự nâng role), Before** (lượt 4 trên 10)
+
+| Giây kể từ t0 | Nguồn | Diễn biến |
+| --- | --- | --- |
+| 0,00 | `measure.py` | Kali bắt đầu lượt tấn công (t0) |
+| 0,07–1,07 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
+| 0,18 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
+| 0,23 | `app.json` | App ghi sự kiện gây cảnh báo 100261 |
+| 0,30 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
+| 0,57 | `alerts.json` | Wazuh ra cảnh báo 100261 mức 12: KB4 CẢNH BÁO: Leo quyền |
+| 0,57–1,07 | `active-responses.log` | Active response LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công |
+
+Đọc bảng:
+
+- **KB1, KB2 (có phản ứng):** từ lúc app ghi sự kiện vượt ngưỡng tới lúc Wazuh ra cảnh báo mất khoảng **0,8–1,7 s**
+  (Wazuh đọc log theo lô). Phản ứng (ADD, REVOKE) chạy **ngay trong giây đó** và request tiếp theo của Kali bị chặn
+  (403 khi chặn IP, 401 khi thu hồi token). KB1: kẻ tấn công còn ~26 s chạy script nhưng mọi request sau đó đều 403.
+- **KB3b, KB4 After + H6 (control chặn, chỉ cảnh báo):** app từ chối ngay ở request tấn công (401, 422) và ghi sự kiện
+  trong cùng request. Cảnh báo đến **sau khi script đã thoát** (KB4: ~1,9 s sau), nhưng không có thiệt hại vì control
+  đã chặn từ trước. Cảnh báo ở đây để người vận hành biết có người đang thử.
+- **KB4 Before:** app không chặn nên leo quyền thành công (PATCH 200). Phát hiện dựa vào sự kiện `role_change` thực sự
+  xảy ra, cảnh báo sau 0,34 s kể từ sự kiện, rồi LOCK khóa tài khoản trong cùng giây. Khóa xảy ra **sau** khi đã thành
+  admin, nên Before chỉ giới hạn được thời gian kẻ tấn công giữ quyền, không ngăn được.
+
+### 5.6. Ảnh (`reports/Tuan8/screenshots/`)
 
 | Ảnh | Nội dung |
 | --- | --- |
@@ -340,6 +461,11 @@ Locust không bao giờ đi vào hai nhánh này.
 | `D3_p95_before_3_locust.png` | Locust p95 lượt Before thứ 3 |
 | `D3_p95_after_3_locust.png` | Locust p95 lượt After thứ 3 |
 | `y_D2_fp_start_time.png` | Chỉ có mốc giờ bắt đầu đợt 2 (không dùng) |
+| `H6_after_measure_summary.png` | Bảng thời gian 10 lượt KB3b, KB4 After sau H6 |
+| `H6_app_event_count.png` | Đếm sự kiện `refresh_key_mismatch`, `mass_assignment_attempt` trong app.json (10 + 10) |
+| `H6_wazuh_alert_count.png` | Đếm cảnh báo 100231, 100262 trong alerts.json (10 + 10) |
+| `H6_wazuh_100231_kb3b.png` | Dashboard Wazuh: cảnh báo 100231 (KB3b) |
+| `H6_wazuh_100262_kb4.png` | Dashboard Wazuh: cảnh báo 100262 (KB4) |
 
 Số trong ảnh Locust lệch nhẹ so với `*_stats.csv` (ảnh tính cả request đăng xuất lúc dừng); bảng §5.3 lấy từ CSV.
 
@@ -353,13 +479,18 @@ Số trong ảnh Locust lệch nhẹ so với `*_stats.csv` (ảnh tính cả re
 | 4 | `locust/results/` và `ar.log` không lên Git | `.gitignore` bỏ qua `locust/results/` và `*.log` | Chép CSV vào `reports/Tuan8/`, đổi tên `ar.log` → `ar_log.txt` |
 | 5 | `nginx.json` 56 MB | Log toàn bộ request của các đợt đo | Chỉ commit `nginx.json.gz` (1,5 MB). Commit "Tuần 8: đo after" đã lỡ đẩy bản chưa nén, file vẫn nằm trong lịch sử Git (không ảnh hưởng chạy, chỉ làm repo nặng hơn) |
 | 6 | KB4-Before bị tính 10/10 trong khi chỉ có 9 cảnh báo | t0 lấy từ nginx.json (chỉ ghi tới giây), các lượt KB4 cách nhau ~2 s | Sửa `eval_wazuh.py` (§2.1) |
+| 7 | Chép `alerts.json` hôm sau thì mất hết cảnh báo của hôm trước | Wazuh xoay `alerts.json` mỗi ngày, bản cũ nén vào `/var/ossec/logs/alerts/<năm>/<tháng>/` | Gộp bản cũ trong Git (commit 8ae7eb5) với bản mới, bỏ trùng theo id cảnh báo → `reports/Tuan8/2_log_lab/alerts_minishop.json` có đủ cả hai ngày. Lần sau lấy thêm file `ossec-alerts-DD.json.gz` của ngày đo |
+| 8 | KB4 After + H6 bị tính 9/10 dù có đủ 10 cảnh báo | Wazuh ra cảnh báo chậm tới ~2 s, rơi sang khoảng của lượt sau (các lượt cách nhau ~2 s) | `eval_wazuh.py` gán cảnh báo cho lượt theo mốc của sự kiện gốc (`data.timestamp`) thay vì mốc cảnh báo; thêm cú pháp `file.json:nhãn`. Thêm 3 test, **325/325 test backend đạt** (sau H3: 327/327) |
 
 ## 7. Việc còn lại
 
 - [x] H6: đã chốt 2026-11-29 là thêm 2 tín hiệu + 2 luật (§5.4). Code + test xong.
-- [ ] H6: deploy lên lab và đo lại KB3b, KB4 After 10 lượt (§5.4).
-- [ ] Xem lại vì sao `/auth/refresh` After nhanh hơn Before (§5.3).
-- [ ] H3: incident timeline từng KB (lấy từ `timing.json`, chọn một lượt tiêu biểu).
-- [ ] H7, H8: hỏi lại cô G3(a); Thiện xác nhận ảnh `y_KB2_after_orders_401.png`.
-- [ ] H9: bảng Before/After cuối cùng cho báo cáo gửi cô (bỏ ngày).
+- [x] H6: deploy lên lab và đo lại KB3b, KB4 After 10 lượt: KB3b 10/10, KB4 10/10 (§5.1, §5.4).
+- [x] Xem lại vì sao `/auth/refresh` After nhanh hơn Before: nhiễu ở đuôi của Before, không do code (§5.3).
+- [x] H3: incident timeline 5 ô (KB1, KB2 After; KB3b, KB4 After + H6; KB4 Before) (§5.5).
+- [x] H7: bỏ, không cần hỏi lại cô. KB3a "mất time" vì KB3a phải thao tác tay, không phải do hệ
+  thống chậm.
+- [x] H8: bỏ ảnh `y_KB2_after_orders_401.png`. Kiểm 2026-11-29: ảnh không còn trong repo, cũng không có trong lịch sử Git;
+  bằng chứng KB2 After dùng `KB2_after_ar_kali_1_orders_404.png` + `KB2_after_ar_kali_2_invoice_20.png` (week7 §4.3).
+- [x] H9: `reports/Tuan8/KetQua_BeforeAfter.md` (không ngày): bảng Before/After, diễn biến lượt tiêu biểu, báo nhầm, bỏ sót, p95, giới hạn. Khi chép sang docx gửi cô dùng file này.
 - [ ] H10: quay video demo theo §4.
