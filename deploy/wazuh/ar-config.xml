@@ -36,7 +36,7 @@
     <rules_id>100241</rules_id>
   </active-response>
 
-  <!-- KB2: BOLA → thu hồi token của user đang dò -->
+  <!-- KB2: BOLA → khóa tài khoản đang dò (kèm thu hồi token), tuần 8 -->
   <active-response>
     <command>revoke-session</command>
     <location>local</location>

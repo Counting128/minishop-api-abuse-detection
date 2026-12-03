@@ -30,3 +30,59 @@ def test_active_response_script_parses(script: Path):
 def test_active_response_script_uses_lf(script: Path):
     # CRLF làm hỏng shebang trên Linux (.gitattributes ép eol=lf cho *.sh).
     assert b"\r\n" not in script.read_bytes()
+
+
+# --- Chạy thật revoke_session.sh với một API internal giả (tuần 8: 100220 đổi từ revoke sang lock) ---
+
+CURL = shutil.which("curl")
+PYTHON = shutil.which("python3")
+
+
+def _run_revoke(tmp_path, rule_id: str, data: dict) -> tuple[list[tuple[str, dict, str | None]], str]:
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    calls: list[tuple[str, dict, str | None]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            calls.append((self.path, json.loads(body or b"{}"), self.headers.get("X-Internal-Key")))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    env_file = tmp_path / ".env"
+    env_file.write_text("INTERNAL_API_KEY=test-key\n", encoding="utf-8")
+    log = tmp_path / "ar.log"
+    alert = {"command": "add", "parameters": {"alert": {"rule": {"id": rule_id}, "data": data}}}
+    script = next(p for p in SCRIPTS if p.name == "revoke_session.sh")
+    try:
+        subprocess.run([BASH, str(script)], input=json.dumps(alert) + "\n", text=True, timeout=20, check=True,
+                       env={"PATH": __import__("os").environ["PATH"], "MINISHOP_ENV_FILE": str(env_file),
+                            "MINISHOP_AR_LOG": str(log),
+                            "MINISHOP_INTERNAL_URL": f"http://127.0.0.1:{srv.server_address[1]}"})
+    finally:
+        srv.shutdown()
+    return calls, log.read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(None in (BASH, CURL, PYTHON), reason="cần bash, curl, python3")
+def test_revoke_session_100220_locks_account(tmp_path):
+    # KB2: kẻ dò BOLA có mật khẩu của chính mình; chỉ thu hồi token thì đăng nhập lại được -> phải khóa.
+    calls, log = _run_revoke(tmp_path, "100220", {"user_id": "21"})
+    assert calls == [("/internal/lock", {"user_id": 21}, "test-key")]
+    assert "LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công" in log
+    assert "test-key" not in log
+
+
+@pytest.mark.skipif(None in (BASH, CURL, PYTHON), reason="cần bash, curl, python3")
+def test_revoke_session_100261_locks_target(tmp_path):
+    calls, log = _run_revoke(tmp_path, "100261", {"user_id": "21", "target_user_id": "22"})
+    assert calls == [("/internal/lock", {"user_id": 22}, "test-key")]
+    assert "LOCK: rule 100261 (role_change)" in log

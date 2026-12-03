@@ -1,7 +1,7 @@
 #!/bin/bash
 # revoke_session.sh — Wazuh active response: thu hồi token / khóa tài khoản qua API internal
 #
-# Rule 100220 (bola_suspect)  → POST /internal/revoke {"user_id": N}  (token cấp trước mốc này chết)
+# Rule 100220 (bola_suspect)  → POST /internal/lock   {"user_id": N}  (khóa đăng nhập + thu hồi token)
 # Rule 100261 (leo quyền KB4) → POST /internal/lock   {"user_id": N}  (khóa đăng nhập + thu hồi token)
 #
 # Wazuh gọi script trên agent (Web Server) và đưa alert dạng JSON qua stdin (docs/wazuh-response.md).
@@ -78,16 +78,18 @@ call_internal() {
 # ── Xử lý theo rule_id ──
 case "${RULE_ID}" in
     100220)
-        # KB2: BOLA — thu hồi mọi token đang có của user đang dò (đăng nhập lại vẫn được).
+        # KB2: BOLA — khóa tài khoản đang dò (lock cũng thu hồi token hiện có), hết hạn sau LOCK_DEFAULT_S.
+        # Tuần 8: trước đây chỉ /internal/revoke, nhưng kẻ dò BOLA là user hợp lệ có mật khẩu của chính mình nên
+        # đăng nhập lại và đọc tiếp /invoice (endpoint cố ý không kiểm quyền). Khóa thì đăng nhập lại bị từ chối.
         if [[ "${USER_ID}" == "-" ]]; then
             log_msg "ERROR: rule ${RULE_ID} (bola_suspect) không có user_id hợp lệ"
             exit 1
         fi
-        HTTP_CODE=$(call_internal "/internal/revoke" "{\"user_id\": ${USER_ID}}")
+        HTTP_CODE=$(call_internal "/internal/lock" "{\"user_id\": ${USER_ID}}")
         if [[ "${HTTP_CODE}" == "200" ]]; then
-            log_msg "REVOKE: rule ${RULE_ID} (bola_suspect) — thu hồi token user=${USER_ID} thành công"
+            log_msg "LOCK: rule ${RULE_ID} (bola_suspect) — khóa tài khoản user=${USER_ID} thành công"
         else
-            log_msg "ERROR: rule ${RULE_ID} (bola_suspect) — thu hồi token user=${USER_ID} thất bại (HTTP ${HTTP_CODE})"
+            log_msg "ERROR: rule ${RULE_ID} (bola_suspect) — khóa tài khoản user=${USER_ID} thất bại (HTTP ${HTTP_CODE})"
             exit 1
         fi
         ;;

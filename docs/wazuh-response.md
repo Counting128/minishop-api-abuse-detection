@@ -3,7 +3,7 @@
 Nguồn quyết định: CLAUDE.md §10. **Việc của Thiện.**
 
 - **KB1**: chặn IP 15 phút bằng file map module `geo` của Nginx rồi reload (KHÔNG dùng iptables INPUT, vì Docker bỏ qua chain này). Wazuh tương quan "đăng nhập thành công từ IP đã bị gắn cờ" → thu hồi phiên của tài khoản đó.
-- **KB2**: thu hồi token qua `/internal/revoke`.
+- **KB2**: khóa tài khoản qua `/internal/lock` (kèm thu hồi token, tự mở sau `LOCK_DEFAULT_S`). Tuần 8 đổi từ `/internal/revoke`: kẻ dò là user hợp lệ, chỉ thu hồi token thì đăng nhập lại và đọc tiếp `/invoice` (`report-week8.md`).
 - **KB3**: API đã tự thu hồi; Wazuh chỉ cảnh báo.
 
 Chi tiết thao tác chặn IP: ghi đè `deploy/nginx/blocklist.map` **tại chỗ (cùng inode)** rồi `nginx -s reload`,
