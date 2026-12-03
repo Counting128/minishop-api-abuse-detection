@@ -1,0 +1,133 @@
+{
+  "meta": {
+    "target": "https://192.168.50.30",
+    "runs": 10,
+    "reset_behavior": true,
+    "reset_account": true,
+    "generated_utc": "2026-12-03T19:23:02.174511+00:00"
+  },
+  "data": {
+    "kb2": {
+      "after": {
+        "runs": [
+          {
+            "run": 1,
+            "started_utc": "2026-12-03T19:23:04.395973+00:00",
+            "duration_s": 6.93,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:23:05.195Z"
+          },
+          {
+            "run": 2,
+            "started_utc": "2026-12-03T19:23:15.322865+00:00",
+            "duration_s": 7.15,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:23:15.987Z"
+          },
+          {
+            "run": 3,
+            "started_utc": "2026-12-03T19:23:24.808580+00:00",
+            "duration_s": 6.78,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:23:25.487Z"
+          },
+          {
+            "run": 4,
+            "started_utc": "2026-12-03T19:23:33.936160+00:00",
+            "duration_s": 6.25,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:23:34.607Z"
+          },
+          {
+            "run": 5,
+            "started_utc": "2026-12-03T19:23:42.963951+00:00",
+            "duration_s": 6.93,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:23:43.648Z"
+          },
+          {
+            "run": 6,
+            "started_utc": "2026-12-03T19:23:52.224835+00:00",
+            "duration_s": 6.47,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:23:52.892Z"
+          },
+          {
+            "run": 7,
+            "started_utc": "2026-12-03T19:24:01.166339+00:00",
+            "duration_s": 7.35,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:24:01.908Z"
+          },
+          {
+            "run": 8,
+            "started_utc": "2026-12-03T19:24:11.054866+00:00",
+            "duration_s": 7.33,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:24:11.737Z"
+          },
+          {
+            "run": 9,
+            "started_utc": "2026-12-03T19:24:20.709290+00:00",
+            "duration_s": 6.83,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 0,
+              "invoices_leaked": 0
+            },
+            "behavior_log_ts": "2026-12-03T19:24:21.415Z"
+          },
+          {
+            "run": 10,
+            "started_utc": "2026-12-03T19:24:29.870648+00:00",
+            "duration_s": 6.1,
+            "returncode": 0,
+            "metrics": {
+              "foreign_orders_read": 1,
+              "invoices_leaked": 1
+            },
+            "behavior_log_ts": "2026-12-03T19:24:30.541Z"
+          }
+        ],
+        "duration_summary": {
+          "n": 10,
+          "median": 6.88,
+          "min": 6.1,
+          "max": 7.35
+        }
+      }
+    }
+  }
+}
