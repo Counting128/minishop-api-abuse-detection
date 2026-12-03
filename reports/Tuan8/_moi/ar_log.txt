@@ -107,3 +107,13 @@
 2026-11-28T15:34:37Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
 2026-11-28T15:34:39Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
 2026-11-28T15:34:43Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:06Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:16Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:26Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:36Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:44Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:54Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:02Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:12Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:22Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:32Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
