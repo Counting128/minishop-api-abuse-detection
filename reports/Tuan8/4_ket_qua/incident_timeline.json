@@ -67,10 +67,10 @@
   },
   {
     "kb": "kb2",
-    "state": "after",
-    "run": 2,
+    "state": "after_lock",
+    "run": 3,
     "detected": true,
-    "t0_to_alert_s": 1.479,
+    "t0_to_alert_s": 1.489,
     "events": [
       {
         "source": "measure.py",
@@ -83,59 +83,59 @@
         "event": "Request đầu tiên tới cổng vào: POST /auth/login → 200",
         "t": null,
         "t_range": [
-          0.18,
-          1.18
+          0.19,
+          1.19
         ]
       },
       {
         "source": "nginx.json",
-        "event": "Control của app từ chối: GET /api/orders/1 → 404 (21 request trong lượt)",
+        "event": "Control của app từ chối: GET /api/orders/1 → 404 (12 request trong lượt)",
         "t": null,
         "t_range": [
-          0.18,
-          1.18
+          0.19,
+          1.19
         ]
       },
       {
         "source": "app.json",
         "event": "App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3)",
-        "t": 0.21,
+        "t": 0.22,
         "t_range": null
       },
       {
         "source": "app.json",
         "event": "Sự kiện làm luật 100220 vượt ngưỡng (sau 5 sự kiện mức thấp của lượt)",
-        "t": 0.67,
+        "t": 0.68,
         "t_range": null
       },
       {
         "source": "alerts.json",
         "event": "Wazuh ra cảnh báo 100220 mức 10: KB2 CẢNH BÁO: BOLA",
-        "t": 1.48,
+        "t": 1.49,
         "t_range": null
       },
       {
         "source": "active-responses.log",
-        "event": "Active response REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công",
+        "event": "Active response LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công",
         "t": null,
         "t_range": [
-          1.48,
-          2.18
+          1.49,
+          2.19
         ]
       },
       {
         "source": "nginx.json",
-        "event": "Request đầu tiên bị chặn sau phản ứng: GET /api/orders/13 → 401 (7 request bị 401 tới hết lượt)",
+        "event": "Request đầu tiên bị chặn sau phản ứng: GET /api/orders/13 → 401 (56 request bị 401/403 tới hết lượt)",
         "t": null,
         "t_range": [
-          1.48,
-          2.18
+          1.49,
+          2.19
         ]
       },
       {
         "source": "measure.py",
         "event": "Kết thúc lượt (script tấn công thoát)",
-        "t": 5.09,
+        "t": 6.78,
         "t_range": null
       }
     ]

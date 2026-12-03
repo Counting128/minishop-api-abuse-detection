@@ -11,19 +11,19 @@
 | 3,08–3,82 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: POST /auth/login → 403 (477 request bị 403 tới hết lượt) |
 | 29,10 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
 
-**KB2 BOLA (đọc đơn hàng người khác), After** (lượt 2 trên 10)
+**KB2 BOLA (đọc đơn hàng người khác), After (khóa tài khoản)** (lượt 3 trên 10)
 
 | Giây kể từ t0 | Nguồn | Diễn biến |
 | --- | --- | --- |
 | 0,00 | `measure.py` | Kali bắt đầu lượt tấn công (t0) |
-| 0,18–1,18 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
-| 0,18–1,18 | `nginx.json` | Control của app từ chối: GET /api/orders/1 → 404 (21 request trong lượt) |
-| 0,21 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
-| 0,67 | `app.json` | Sự kiện làm luật 100220 vượt ngưỡng (sau 5 sự kiện mức thấp của lượt) |
-| 1,48 | `alerts.json` | Wazuh ra cảnh báo 100220 mức 10: KB2 CẢNH BÁO: BOLA |
-| 1,48–2,18 | `active-responses.log` | Active response REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công |
-| 1,48–2,18 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: GET /api/orders/13 → 401 (7 request bị 401 tới hết lượt) |
-| 5,09 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
+| 0,19–1,19 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
+| 0,19–1,19 | `nginx.json` | Control của app từ chối: GET /api/orders/1 → 404 (12 request trong lượt) |
+| 0,22 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
+| 0,68 | `app.json` | Sự kiện làm luật 100220 vượt ngưỡng (sau 5 sự kiện mức thấp của lượt) |
+| 1,49 | `alerts.json` | Wazuh ra cảnh báo 100220 mức 10: KB2 CẢNH BÁO: BOLA |
+| 1,49–2,19 | `active-responses.log` | Active response LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công |
+| 1,49–2,19 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: GET /api/orders/13 → 401 (56 request bị 401/403 tới hết lượt) |
+| 6,78 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
 
 **KB3b Dùng lại refresh token bị đánh cắp, After + H6** (lượt 5 trên 10)
 

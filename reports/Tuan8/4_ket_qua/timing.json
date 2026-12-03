@@ -66,6 +66,29 @@
         "t0_to_alert_s": null,
         "t0_to_response_s": null,
         "alert_to_response_s": null
+      },
+      "after_lock": {
+        "runs": 10,
+        "detected": 10,
+        "detection_rate": 1.0,
+        "t0_to_alert_s": {
+          "n": 10,
+          "median": 1.54,
+          "min": 0.97,
+          "max": 2.42
+        },
+        "t0_to_response_s": {
+          "n": 10,
+          "median": 1.24,
+          "min": 0.68,
+          "max": 2.13
+        },
+        "alert_to_response_s": {
+          "n": 10,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
       }
     },
     "kb3b": {
@@ -1646,6 +1669,156 @@
       "t0_to_alert_s": 1.815,
       "t0_to_response_s": null,
       "alert_to_response_s": null
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 1,
+      "t0": "2026-12-03T19:23:04.395973Z",
+      "nginx_first_req": "2026-12-03T19:23:04Z",
+      "alert_ts": "2026-12-03T19:23:06.286000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:23:06Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 1.89,
+      "t0_to_response_s": 1.604,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 2,
+      "t0": "2026-12-03T19:23:15.322865Z",
+      "nginx_first_req": "2026-12-03T19:23:15Z",
+      "alert_ts": "2026-12-03T19:23:16.292000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:23:16Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 0.969,
+      "t0_to_response_s": 0.677,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 3,
+      "t0": "2026-12-03T19:23:24.808580Z",
+      "nginx_first_req": "2026-12-03T19:23:25Z",
+      "alert_ts": "2026-12-03T19:23:26.298000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:23:26Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 1.489,
+      "t0_to_response_s": 1.191,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 4,
+      "t0": "2026-12-03T19:23:33.936160Z",
+      "nginx_first_req": "2026-12-03T19:23:34Z",
+      "alert_ts": "2026-12-03T19:23:36.284000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:23:36Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 2.348,
+      "t0_to_response_s": 2.064,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 5,
+      "t0": "2026-12-03T19:23:42.963951Z",
+      "nginx_first_req": "2026-12-03T19:23:43Z",
+      "alert_ts": "2026-12-03T19:23:44.287000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:23:44Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 1.323,
+      "t0_to_response_s": 1.036,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 6,
+      "t0": "2026-12-03T19:23:52.224835Z",
+      "nginx_first_req": "2026-12-03T19:23:52Z",
+      "alert_ts": "2026-12-03T19:23:54.299000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:23:54Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 2.074,
+      "t0_to_response_s": 1.775,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 7,
+      "t0": "2026-12-03T19:24:01.166339Z",
+      "nginx_first_req": "2026-12-03T19:24:01Z",
+      "alert_ts": "2026-12-03T19:24:02.307000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:24:02Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 1.141,
+      "t0_to_response_s": 0.834,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 8,
+      "t0": "2026-12-03T19:24:11.054866Z",
+      "nginx_first_req": "2026-12-03T19:24:11Z",
+      "alert_ts": "2026-12-03T19:24:12.304000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:24:12Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 1.249,
+      "t0_to_response_s": 0.945,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 9,
+      "t0": "2026-12-03T19:24:20.709290Z",
+      "nginx_first_req": "2026-12-03T19:24:20Z",
+      "alert_ts": "2026-12-03T19:24:22.305000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:24:22Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 1.596,
+      "t0_to_response_s": 1.291,
+      "alert_to_response_s": 0.0
+    },
+    {
+      "kb": "kb2",
+      "state": "after_lock",
+      "run": 10,
+      "t0": "2026-12-03T19:24:29.870648Z",
+      "nginx_first_req": "2026-12-03T19:24:30Z",
+      "alert_ts": "2026-12-03T19:24:32.290000Z",
+      "alert_rule": "100220",
+      "response_ts": "2026-12-03T19:24:32Z",
+      "response_action": "LOCK",
+      "detected": true,
+      "t0_to_alert_s": 2.419,
+      "t0_to_response_s": 2.129,
+      "alert_to_response_s": 0.0
     }
   ]
 }

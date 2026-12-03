@@ -196,7 +196,7 @@ phải ghi trạng thái Before/After. Lệnh tấn công đều chạy từ Kal
 | 1 | Hệ thống hoạt động thế nào | 1:30 | Slide Hình 1 (topology) | Chỉ lần lượt 4 VM và mũi tên luồng log | "Request đi qua Nginx vào API. API và module hành vi ghi log JSON, Wazuh agent gửi về Wazuh Server. Luật 1002xx nổ thì Wazuh ra lệnh cho agent chạy `block_ip.sh` (chặn IP 15 phút) hoặc `revoke_session.sh` (thu hồi token, khóa tài khoản)." |
 | 2 | Before và After là gì | 0:45 | mini-shop-vm | `grep` khối cờ trong `.env` | "Hai trạng thái chỉ khác nhau ở cờ cấu hình, không đổi mã nguồn: OBJECT_AUTHZ, PROPERTY_AUTHZ, TOKEN_ROTATION, DPOP, TOKEN_IN_URL, TRUST_ANY_XFF." |
 | 3 | KB1 – Credential stuffing | 2:30 | Trái Kali, phải active-responses.log rồi Dashboard | Before: chạy `kb1_stuffing.py`, dừng ở kết quả 5 tài khoản bị chiếm. After: chạy lại kèm `--dpop`, chỉ vào chỗ chuyển sang 403 (khoảng request 16), dòng `ADD` trong log, cảnh báo 100210 trên Dashboard, `curl /health` 403. Chèn ảnh T1 cho phần tự gỡ sau 900 s | "500 cặp tài khoản bị lộ. Before mất 5 tài khoản, không ai biết. After: sau 8 username không tồn tại từ một IP, module phát `stuffing_suspect`, Wazuh nổ 100210 và chặn IP cùng giây. Vẫn mất 1 tài khoản nằm trước ngưỡng, đây là giới hạn của phát hiện theo ngưỡng." |
-| 4 | KB2 – BOLA | 2:00 | Trái Kali, phải log hành vi + active-responses.log | Before: `kb2_bola.py` đọc 20/20 đơn. After: 19 đơn lạ trả 404, `bola_suspect` sau 5 đơn lạ, 100220, `REVOKE` cùng giây, Kali nhận 401. Cuối cảnh chỉ vào `/invoice` vẫn lộ 20 | "User `trang` đổi số ID để đọc đơn người khác. After kiểm quyền sở hữu nên trả 404, module hành vi đếm 5 đơn lạ thì Wazuh cảnh báo và thu hồi token cùng giây. Endpoint invoice cố ý bỏ quên kiểm quyền: Wazuh vẫn thấy, nhưng vì kẻ tấn công có mật khẩu của chính mình nên đăng nhập lại và vẫn đọc được invoice. Bài học: kiểm quyền phải làm ở mọi endpoint, thu hồi token không thay được." |
+| 4 | KB2 – BOLA | 2:00 | Trái Kali, phải log hành vi + active-responses.log | Before: `kb2_bola.py` đọc 20/20 đơn. After: 19 đơn lạ trả 404, `bola_suspect` sau 5 đơn lạ, 100220, `LOCK` cùng giây, sau đó mọi request invoice và mọi lần đăng nhập lại của Kali đều 401 | "User `trang` đổi số ID để đọc đơn người khác. After kiểm quyền sở hữu nên trả 404; module hành vi đếm 5 đơn lạ thì Wazuh cảnh báo và khóa tài khoản cùng giây. Endpoint invoice cố ý bỏ quên kiểm quyền: lúc đầu nhóm chỉ thu hồi token thì kẻ tấn công đăng nhập lại và vẫn đọc được 17–20 invoice; đổi sang khóa tài khoản thì còn 0. Lớp code bị vượt thì lớp giám sát chặn được." |
 | 5 | KB3a – Token lộ qua Referer | 2:00 | Chrome (SOCKS) bên trái, collector trên Kali bên phải | Kali chạy `kb3a_collector.py` cổng 8443. Before: mở link `/kb3a/?access_token=...`, quảng cáo pop-up hiện, collector in token và replay `GET /api/me` 200. After: mở lại, collector chỉ thấy origin, không replay. Mở DevTools → Network để cô thấy header Referer | "Token lộ ngay lúc trang tải ảnh quảng cáo từ máy kẻ tấn công, và bị dùng lại ngay lúc collector nhận được. After bỏ token khỏi URL và bỏ `unsafe-url`, nên không còn gì để lộ." |
 | 6 | KB3b – Dùng lại refresh token | 1:30 | Kali | Before: `kb3b_refresh_reuse.py` lấy được token mới. After: 401 ở bước DPoP, nạn nhân vẫn giữ phiên; log hành vi hiện `refresh_key_mismatch`, Dashboard có 100231 (level 12) sau ~2–3 s, **không** có dòng active response | "Có cookie refresh bị lộ nhưng không có khóa riêng của trình duyệt. Server kiểm chữ ký DPoP trước bước xoay vòng, nên chặn kẻ tấn công mà không làm nạn nhân mất phiên. Lần thử bị chặn vẫn được báo cho người vận hành, nhưng cố ý không thu hồi phiên để nạn nhân không bị đá ra." |
 | 7 | KB4 – Mass assignment | 1:30 | Kali, rồi active-responses.log | Before: `PATCH /api/me` kèm `role: admin` trả 200, đọc được 5 đơn người khác, 100261 nổ, `LOCK` user 21. After: 422, role giữ customer; log hành vi hiện `mass_assignment_attempt`, Dashboard có 100262 (level 12), không khóa tài khoản | "Một request là lên admin. Before chỉ khóa được **sau** khi đã thành admin. After chỉ nhận `full_name` và `email`, request bị 422 ngay, và lần thử vẫn có cảnh báo cho người vận hành." |
@@ -249,6 +249,7 @@ trong 5 phút kể từ lúc lượt bắt đầu.
 | KB1 | After | 1 tài khoản mỗi lượt, rồi IP bị chặn | 28,7 (28,08–29,25) | **10/10** (100210) | 2,45 (1,5–3,21) | 2,16 (1,2–2,96) `ADD` | 0 (cùng giây) |
 | KB2 | Before | 20/20 đơn lạ đọc được | 4,72 (4,69–4,8) | 0/10 | — | — | — |
 | KB2 | After | 0 đơn lạ (19 × 404); `/invoice` vẫn lộ 17–20 (cố ý) | 5,12 (5,08–5,21) | **10/10** (100220) | 1,51 (1,02–2,61) | 1,2 (0,72–2,33) `REVOKE` | 0 (cùng giây) |
+| KB2 | After, khóa TK | 0 đơn lạ; `/invoice` lộ 0 ở 9 lượt, 1 ở 1 lượt | 6,88 (6,1–7,35) | **10/10** (100220) | 1,54 (0,97–2,42) | 1,24 (0,68–2,13) `LOCK` | 0 (cùng giây) |
 | KB3b | Before | dùng lại refresh token thành công 10/10 | 2,23 (2,22–2,29) | 0/10 | — | — | — |
 | KB3b | After | 401 (DPoP) 10/10, nạn nhân giữ phiên | 2,28 (2,26–2,34) | 0/10 | — | — | — |
 | KB4 | Before | leo quyền customer→admin 9/10 | 0,32 (0,19–0,41) | **9/10** (100261) | 0,57 (0,26–2,03) | 0,07 (−0,34–1,53) `LOCK` | 0 (cùng giây) |
@@ -354,6 +355,7 @@ T=reports/Tuan8
 python3 attacks/eval_wazuh.py timing \
   --measure $T/1_do_tan_cong/measure_before.json $T/1_do_tan_cong/measure_after.json \
             $T/1_do_tan_cong/measure_after_h6.json:after_h6 \
+            $T/1_do_tan_cong/measure_after_kb2_lock.json:after_lock \
   --nginx $T/2_log_lab/nginx.json.gz --alerts $T/2_log_lab/alerts_minishop.json --ar $T/2_log_lab/ar_log.txt \
   --out $T/4_ket_qua/timing.json
 ```
@@ -371,6 +373,7 @@ T=reports/Tuan8
 python3 attacks/incident_timeline.py \
   --measure $T/1_do_tan_cong/measure_before.json $T/1_do_tan_cong/measure_after.json \
             $T/1_do_tan_cong/measure_after_h6.json:after_h6 \
+            $T/1_do_tan_cong/measure_after_kb2_lock.json:after_lock \
   --nginx $T/2_log_lab/nginx.json.gz --alerts $T/2_log_lab/alerts_minishop.json --ar $T/2_log_lab/ar_log.txt \
   --out $T/4_ket_qua/incident_timeline.json --md $T/4_ket_qua/incident_timeline.md
 ```
@@ -388,19 +391,19 @@ python3 attacks/incident_timeline.py \
 | 3,08–3,82 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: POST /auth/login → 403 (477 request bị 403 tới hết lượt) |
 | 29,10 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
 
-**KB2 BOLA (đọc đơn hàng người khác), After** (lượt 2 trên 10)
+**KB2 BOLA (đọc đơn hàng người khác), After (khóa tài khoản)** (lượt 3 trên 10)
 
 | Giây kể từ t0 | Nguồn | Diễn biến |
 | --- | --- | --- |
 | 0,00 | `measure.py` | Kali bắt đầu lượt tấn công (t0) |
-| 0,18–1,18 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
-| 0,18–1,18 | `nginx.json` | Control của app từ chối: GET /api/orders/1 → 404 (21 request trong lượt) |
-| 0,21 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
-| 0,67 | `app.json` | Sự kiện làm luật 100220 vượt ngưỡng (sau 5 sự kiện mức thấp của lượt) |
-| 1,48 | `alerts.json` | Wazuh ra cảnh báo 100220 mức 10: KB2 CẢNH BÁO: BOLA |
-| 1,48–2,18 | `active-responses.log` | Active response REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công |
-| 1,48–2,18 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: GET /api/orders/13 → 401 (7 request bị 401 tới hết lượt) |
-| 5,09 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
+| 0,19–1,19 | `nginx.json` | Request đầu tiên tới cổng vào: POST /auth/login → 200 |
+| 0,19–1,19 | `nginx.json` | Control của app từ chối: GET /api/orders/1 → 404 (12 request trong lượt) |
+| 0,22 | `app.json` | App ghi sự kiện đầu tiên: login thành công user=trang từ 192.168.50.10 (luật 100201, mức 3) |
+| 0,68 | `app.json` | Sự kiện làm luật 100220 vượt ngưỡng (sau 5 sự kiện mức thấp của lượt) |
+| 1,49 | `alerts.json` | Wazuh ra cảnh báo 100220 mức 10: KB2 CẢNH BÁO: BOLA |
+| 1,49–2,19 | `active-responses.log` | Active response LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công |
+| 1,49–2,19 | `nginx.json` | Request đầu tiên bị chặn sau phản ứng: GET /api/orders/13 → 401 (56 request bị 401/403 tới hết lượt) |
+| 6,78 | `measure.py` | Kết thúc lượt (script tấn công thoát) |
 
 **KB3b Dùng lại refresh token bị đánh cắp, After + H6** (lượt 5 trên 10)
 
@@ -441,8 +444,9 @@ python3 attacks/incident_timeline.py \
 Đọc bảng:
 
 - **KB1, KB2 (có phản ứng):** từ lúc app ghi sự kiện vượt ngưỡng tới lúc Wazuh ra cảnh báo mất khoảng **0,8–1,7 s**
-  (Wazuh đọc log theo lô). Phản ứng (ADD, REVOKE) chạy **ngay trong giây đó** và request tiếp theo của Kali bị chặn
-  (403 khi chặn IP, 401 khi thu hồi token). KB1: kẻ tấn công còn ~26 s chạy script nhưng mọi request sau đó đều 403.
+  (Wazuh đọc log theo lô). Phản ứng (ADD, LOCK) chạy **ngay trong giây đó** và request tiếp theo của Kali bị chặn
+  (403 khi chặn IP, 401 khi khóa tài khoản). KB2 dùng lượt đo lại sau khi đổi sang khóa tài khoản: sau khi khóa,
+  mọi lần đăng nhập lại cũng 401 nên không lấy thêm được invoice. KB1: kẻ tấn công còn ~26 s chạy script nhưng mọi request sau đó đều 403.
 - **KB3b, KB4 After + H6 (control chặn, chỉ cảnh báo):** app từ chối ngay ở request tấn công (401, 422) và ghi sự kiện
   trong cùng request. Cảnh báo đến **sau khi script đã thoát** (KB4: ~1,9 s sau), nhưng không có thiệt hại vì control
   đã chặn từ trước. Cảnh báo ở đây để người vận hành biết có người đang thử.
@@ -466,6 +470,7 @@ python3 attacks/incident_timeline.py \
 | `H6_wazuh_alert_count.png` | Đếm cảnh báo 100231, 100262 trong alerts.json (10 + 10) |
 | `H6_wazuh_100231_kb3b.png` | Dashboard Wazuh: cảnh báo 100231 (KB3b) |
 | `H6_wazuh_100262_kb4.png` | Dashboard Wazuh: cảnh báo 100262 (KB4) |
+| `KB2LOCK_after_measure_summary.png` | Bảng thời gian 10 lượt KB2 After sau khi đổi sang khóa tài khoản |
 
 Số trong ảnh Locust lệch nhẹ so với `*_stats.csv` (ảnh tính cả request đăng xuất lúc dừng); bảng §5.3 lấy từ CSV.
 
@@ -487,7 +492,7 @@ Số trong ảnh Locust lệch nhẹ so với `*_stats.csv` (ảnh tính cả re
 - [x] H6: đã chốt 2026-11-29 là thêm 2 tín hiệu + 2 luật (§5.4). Code + test xong.
 - [x] H6: deploy lên lab và đo lại KB3b, KB4 After 10 lượt: KB3b 10/10, KB4 10/10 (§5.1, §5.4).
 - [x] Xem lại vì sao `/auth/refresh` After nhanh hơn Before: nhiễu ở đuôi của Before, không do code (§5.3).
-- [x] H3: incident timeline 5 ô (KB1, KB2 After; KB3b, KB4 After + H6; KB4 Before) (§5.5).
+- [x] H3: incident timeline 5 ô (KB1 After; KB2 After khóa TK; KB3b, KB4 After + H6; KB4 Before) (§5.5).
 - [x] Chốt invoice KB2 (2026-12-04): **giữ nguyên lỗ cố ý**, nói rõ giới hạn trong bản gửi cô (§5 Bỏ sót, §7 Giới hạn)
   và lời thoại cảnh 4: 100220 nổ do dò `/api/orders/{id}` (đã 404), `REVOKE` đúng lúc nhưng `kb2_bola.py` đăng nhập
   lại khi gặp 401 nên vẫn lấy được 17–20 invoice.
@@ -496,8 +501,14 @@ Số trong ảnh Locust lệch nhẹ so với `*_stats.csv` (ảnh tính cả re
   hồi token thì kẻ dò (user hợp lệ) đăng nhập lại được; FP đo được 0 cảnh báo BOLA nên rủi ro khóa nhầm thấp.
   `eval_wazuh.py` nhận cả REVOKE (số cũ) và LOCK cho KB2. Thêm 2 test chạy thật `revoke_session.sh` với API giả,
   **329/329 test đạt**.
-- [ ] Deploy `revoke_session.sh` mới lên mini-shop-vm, đo lại 10 lượt KB2 After, cập nhật §5.1, §5.5 và
-  `KetQua_BeforeAfter.md` (mục 2, 3, 5, 7) cùng lời thoại cảnh 4.
+- [x] Deploy `revoke_session.sh` mới lên mini-shop-vm, đo lại 10 lượt KB2 After (2026-12-04,
+  `1_do_tan_cong/measure_after_kb2_lock.json`, nhãn `after_lock`): phát hiện 10/10, `LOCK` cùng giây với cảnh báo,
+  invoice lộ 0 ở 9 lượt và 1 ở lượt 10 (request invoice đầu tiên chạy trước khi khóa có hiệu lực). Đã cập nhật §5.1,
+  §5.5, `KetQua_BeforeAfter.md` mục 2, 3, 5, 7 và lời thoại cảnh 4. Phát hiện thêm: mỗi lần đăng nhập vào tài khoản
+  đã khóa sinh một cảnh báo 100203 mức 10 (263 cảnh báo / 10 lượt), mô tả luật "quá nhiều lần login sai" không còn
+  đúng; ghi ở giới hạn, chưa sửa luật.
+  Lưu ý số "đọc được 1 đơn lạ" của `kb2_bola.py` ở vài lượt After là đơn số 20 của chính `trang` (script đếm mọi
+  200), không phải BOLA.
 - [x] H7: bỏ, không cần hỏi lại cô. KB3a "mất time" vì KB3a phải thao tác tay, không phải do hệ
   thống chậm.
 - [x] H8: bỏ ảnh `y_KB2_after_orders_401.png`. Kiểm 2026-11-29: ảnh không còn trong repo, cũng không có trong lịch sử Git;

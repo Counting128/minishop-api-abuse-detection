@@ -23,7 +23,7 @@ Kết quả của báo cáo cuối kỳ.
 | KB1 Credential stuffing | Before | 5/5 tài khoản bị chiếm mỗi lượt | 0/10 | — | — |
 | | After | 1 tài khoản mỗi lượt, sau đó IP bị chặn | **10/10** | 2,45 (1,5–3,21) | 2,16 (1,2–2,96), chặn IP |
 | KB2 BOLA (đọc đơn hàng người khác) | Before | 20/20 đơn hàng lạ đọc được | 0/10 | — | — |
-| | After | 0 đơn hàng lạ (404), phiên bị thu hồi | **10/10** | 1,51 (1,02–2,61) | 1,2 (0,72–2,33), thu hồi token |
+| | After | 0 đơn hàng lạ (404); invoice lộ 0 ở 9/10 lượt, 1 ở 1 lượt; tài khoản bị khóa | **10/10** | 1,54 (0,97–2,42) | 1,24 (0,68–2,13), khóa tài khoản |
 | KB3b Dùng lại refresh token bị đánh cắp | Before | Dùng lại thành công 10/10 | 0/10 | — | — |
 | | After | Bị từ chối 10/10 (401, DPoP), nạn nhân giữ phiên | **10/10** | 2,43 (2,31–3,05) | Không gắn (chỉ cảnh báo) |
 | KB4 Mass assignment (tự nâng role) | Before | Leo quyền customer → admin 9/10 | **9/10** | 0,57 (0,26–2,03) | cùng giây với cảnh báo, khóa tài khoản |
@@ -66,11 +66,11 @@ khoảng "a–b" (mốc thật nằm trong khoảng đó).
 | Giây kể từ t0 | Diễn biến |
 | --- | --- |
 | 0,00 | Kali đăng nhập bằng tài khoản customer, bắt đầu duyệt mã đơn hàng |
-| 0,18–1,18 | Ứng dụng từ chối đọc đơn hàng không thuộc user (404) |
-| 0,67 | Lần truy cập đơn lạ thứ 5 trong 300 s làm luật BOLA vượt ngưỡng |
-| 1,48 | Wazuh ra cảnh báo mức 10 |
-| 1,48–2,18 | Active response thu hồi token của user; request tiếp theo bị 401 |
-| 5,09 | Script tấn công kết thúc |
+| 0,19–1,19 | Ứng dụng từ chối đọc đơn hàng không thuộc user (404) |
+| 0,68 | Lần truy cập đơn lạ thứ 5 trong 300 s làm luật BOLA vượt ngưỡng |
+| 1,49 | Wazuh ra cảnh báo mức 10 |
+| 1,49–2,19 | Active response khóa tài khoản (kèm thu hồi token); từ đây mọi request và mọi lần đăng nhập lại đều 401 |
+| 6,78 | Script tấn công kết thúc, không lấy được invoice nào |
 
 **KB3b Dùng lại refresh token bị đánh cắp, After**
 
@@ -126,7 +126,7 @@ trên số lần đăng nhập sai.
 | Trường hợp | Mô tả | Lý do |
 | --- | --- | --- |
 | KB1 After mất 1 tài khoản mỗi lượt | Tài khoản đúng nằm trong 8 lần thử đầu, trước khi vượt ngưỡng | Giới hạn của phát hiện theo ngưỡng: cần đủ dấu hiệu mới kết luận được |
-| KB2 After: trang hóa đơn vẫn lộ 17–20 đơn | `/api/orders/{id}/invoice` cố ý không kiểm quyền ở cả hai trạng thái. Wazuh vẫn thấy (cảnh báo BOLA, thu hồi token cùng giây), nhưng kẻ tấn công là user hợp lệ có mật khẩu nên **đăng nhập lại** và đọc tiếp | Minh họa phòng thủ nhiều lớp: lớp code bị vượt thì lớp giám sát vẫn phát hiện, nhưng thu hồi token không ngăn được người có mật khẩu. Kiểm quyền phải làm ở mọi endpoint; phản ứng mạnh hơn (khóa tài khoản) là hướng phát triển |
+| KB2 After: endpoint hóa đơn bỏ quên kiểm quyền | `/api/orders/{id}/invoice` cố ý không kiểm quyền ở cả hai trạng thái. Khi chỉ **thu hồi token**, kẻ tấn công (user hợp lệ, có mật khẩu của chính mình) đăng nhập lại và đọc được 17–20 invoice mỗi lượt. Nhóm đã đổi phản ứng sang **khóa tài khoản**: còn 0 invoice ở 9/10 lượt, 1 invoice ở 1 lượt (request đó chạy trước khi lệnh khóa kịp có hiệu lực) | Minh họa phòng thủ nhiều lớp: lớp code bị vượt thì lớp giám sát phát hiện và khóa. Vẫn còn khoảng hở ~1–2 s giữa sự kiện và cảnh báo, nên kiểm quyền vẫn phải làm ở mọi endpoint |
 | KB4 Before: khóa sau khi đã thành admin | Phát hiện dựa trên sự kiện đổi role đã xảy ra | Không có control ở ứng dụng thì giám sát chỉ rút ngắn thời gian kẻ tấn công giữ quyền, không ngăn được |
 | KB3b, KB4 After: cảnh báo đến sau khi tấn công kết thúc | Script chạy dưới 3 s, cảnh báo đến sau 2–3 s | Không gây thiệt hại vì control đã chặn; cảnh báo chỉ để người vận hành biết |
 
@@ -163,7 +163,10 @@ p95 (ms), trung vị (min–max) qua 3 lượt.
 - **Hai luật cảnh báo lần thử bị chặn không gắn phản ứng** (đánh đổi đã nêu ở mục 2).
 - **Lab chỉ có một IP tấn công và một IP người dùng.** Chưa đánh giá tấn công phân tán nhiều IP (chặn theo IP sẽ yếu
   hơn), chưa đánh giá trường hợp kẻ tấn công cố tình đi chậm dưới ngưỡng.
-- **Thu hồi token không ngăn được kẻ tấn công có mật khẩu** (KB2: đăng nhập lại và đọc tiếp invoice). Khóa tài khoản
-  cho luật BOLA sẽ chặn được, đổi lại nguy cơ khóa nhầm người dùng thật; nhóm để ở hướng phát triển.
+- **Thu hồi token không ngăn được kẻ tấn công có mật khẩu** (KB2: đăng nhập lại và đọc tiếp invoice), nên nhóm đổi
+  phản ứng của luật BOLA sang khóa tài khoản 15 phút. Đổi lại có nguy cơ khóa nhầm người dùng thật, nhưng lượt đo báo
+  nhầm ở mục 4 không có cảnh báo BOLA nào.
+- **Cảnh báo lặp khi đăng nhập vào tài khoản đã khóa:** mỗi lần thử sinh một cảnh báo mức 10 (KB2: khoảng 26 cảnh báo
+  mỗi lượt). Có ích để biết kẻ tấn công vẫn đang cố, nhưng làm ồn màn hình cảnh báo; nên gộp theo tần suất.
 - **Chặn IP sau NAT:** nếu kẻ tấn công dùng chung IP với người dùng hợp lệ, chặn IP sẽ chặn cả người dùng hợp lệ trong
   15 phút.

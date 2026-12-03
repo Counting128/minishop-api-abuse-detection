@@ -15,6 +15,7 @@ Lượt tiêu biểu mặc định = lượt có t0 → cảnh báo gần trung 
   python3 attacks/incident_timeline.py \\
     --measure $T/1_do_tan_cong/measure_before.json $T/1_do_tan_cong/measure_after.json \\
               $T/1_do_tan_cong/measure_after_h6.json:after_h6 \\
+              $T/1_do_tan_cong/measure_after_kb2_lock.json:after_lock \\
     --nginx $T/2_log_lab/nginx.json.gz --alerts $T/2_log_lab/alerts_minishop.json --ar $T/2_log_lab/ar_log.txt \\
     --out $T/4_ket_qua/incident_timeline.json --md $T/4_ket_qua/incident_timeline.md
 """
@@ -33,7 +34,7 @@ _spec = importlib.util.spec_from_file_location("eval_wazuh", Path(__file__).with
 ev = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ev)
 
-DEFAULT_PICKS = ["kb1:after", "kb2:after", "kb3b:after_h6", "kb4:after_h6", "kb4:before"]
+DEFAULT_PICKS = ["kb1:after", "kb2:after_lock", "kb3b:after_h6", "kb4:after_h6", "kb4:before"]
 ATTACKER_IP = "192.168.50.10"
 
 # Request mà control của app từ chối ngay (After): (method, tiền tố path, status)
@@ -202,7 +203,7 @@ def _fmt(e: dict) -> str:
     return f"{a:.2f}–{b:.2f}".replace(".", ",")
 
 
-STATE_NAME = {"before": "Before", "after": "After", "after_h6": "After + H6"}
+STATE_NAME = {"before": "Before", "after": "After", "after_h6": "After + H6", "after_lock": "After (khóa tài khoản)"}
 
 
 def to_markdown(timelines: list[dict]) -> str:
