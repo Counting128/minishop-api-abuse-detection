@@ -1,0 +1,119 @@
+2026/10/17 17:31:50 active-response/bin/restart.sh agent reload   
+2026/11/14 15:29:07 active-response/bin/restart.sh agent reload   
+2026-11-14T08:43:52Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T08:48:46Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T08:58:52Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-14T09:01:27Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T09:12:57Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T09:16:27Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-14T09:18:03Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-14T10:21:36Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T10:36:36Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-14T10:36:36Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T10:51:36Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T16:47:25Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T16:54:45Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=999999 thành công
+2026-11-14T16:56:36Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T17:02:25Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-14T17:02:25Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-14T17:04:23Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-14T17:11:51Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T17:13:35Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công
+2026-11-14T17:13:55Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-14T17:26:51Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:07:59Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:08:39Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-27T10:17:57Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:20:27Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-27T10:22:59Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:32:57Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:33:21Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:34:01Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:34:31Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:35:03Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:35:33Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:36:03Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:36:33Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:37:03Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:37:33Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:38:05Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:38:35Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T10:44:41Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T10:48:21Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:49:01Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:49:31Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:50:03Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:50:33Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:51:03Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:51:33Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:52:03Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:52:33Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:53:05Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T10:53:35Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-27T11:03:21Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:01Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:05Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:07Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:09Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:11Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:13Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:15Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:17Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T11:17:17Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-27T12:57:46Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-27T13:12:46Z block_ip.sh: REMOVE: gỡ chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:16:58Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:18:08Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:18:46Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:21:08Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:21:38Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:22:10Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:22:40Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:23:12Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:23:42Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:24:14Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:24:44Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:25:16Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:25:46Z block_ip.sh: ADD: chặn 192.168.50.10 — reload nginx thành công
+2026-11-28T14:26:16Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:26:24Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:26:32Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:26:40Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:26:46Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:26:54Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:27:02Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:27:10Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:27:16Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:27:24Z revoke_session.sh: REVOKE: rule 100220 (bola_suspect) — thu hồi token user=21 thành công
+2026-11-28T14:31:58Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:33:08Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:33:46Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:36:08Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:36:38Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:37:10Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:37:40Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:38:12Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:38:42Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:39:14Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:39:44Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:40:16Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T14:40:46Z block_ip.sh: INFO: 192.168.50.10 không có trong blocklist
+2026-11-28T15:34:25Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:27Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:29Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:31Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:33Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:35Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:37Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:39Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-11-28T15:34:43Z revoke_session.sh: LOCK: rule 100261 (role_change) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:06Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:16Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:26Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:36Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:44Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:23:54Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:02Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:12Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:22Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công
+2026-12-03T19:24:32Z revoke_session.sh: LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công

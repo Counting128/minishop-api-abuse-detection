@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { changeRole, listUsers, ROLES, type Me, type Role } from "../api/endpoints";
+import { changeRole, listUsers, ROLES, unlockUser, type AdminUser, type Role } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { errorMessage, formatRole } from "../format";
 
@@ -8,7 +8,7 @@ import { errorMessage, formatRole } from "../format";
 export function AdminUsers() {
   const { state } = useAuth();
   const myId = state.status === "authenticated" ? state.user.id : null;
-  const [users, setUsers] = useState<Me[] | null>(null);
+  const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -17,12 +17,23 @@ export function AdminUsers() {
       .catch((err) => setError(errorMessage(err, "Không tải được danh sách người dùng.")));
   }, []);
 
-  async function onChange(user: Me, role: Role) {
+  async function onUnlock(user: AdminUser) {
+    if (!window.confirm(`Mở khóa tài khoản ${user.username}?`)) return;
+    setError(null);
+    try {
+      const updated = await unlockUser(user.id);
+      setUsers((prev) => prev!.map((u) => (u.id === user.id ? updated : u)));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function onChange(user: AdminUser, role: Role) {
     if (!window.confirm(`Đổi role của ${user.username} thành "${formatRole(role)}"?`)) return;
     setError(null);
     try {
       const updated = await changeRole(user.id, role);
-      setUsers((prev) => prev!.map((u) => (u.id === user.id ? updated : u)));
+      setUsers((prev) => prev!.map((u) => (u.id === user.id ? { ...updated, locked: u.locked } : u)));
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -43,6 +54,7 @@ export function AdminUsers() {
               <th>Họ tên</th>
               <th>Email</th>
               <th>Role</th>
+              <th>Trạng thái</th>
             </tr>
           </thead>
           <tbody>
@@ -66,6 +78,18 @@ export function AdminUsers() {
                       </option>
                     ))}
                   </select>
+                </td>
+                <td>
+                  {u.locked ? (
+                    <>
+                      <span className="error">Đang bị khóa</span>{" "}
+                      <button type="button" onClick={() => onUnlock(u)}>
+                        Mở khóa
+                      </button>
+                    </>
+                  ) : (
+                    <span className="muted">Hoạt động</span>
+                  )}
                 </td>
               </tr>
             ))}

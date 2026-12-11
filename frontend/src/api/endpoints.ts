@@ -88,5 +88,9 @@ export const updateProduct = (id: number, body: ProductIn) => requestJson<Produc
 export const deleteProduct = (id: number) => requestJson<void>("DELETE", `/api/products/${id}`);
 
 // --- admin ---
-export const listUsers = () => getJson<Me[]>("/api/admin/users");
+export interface AdminUser extends Me {
+  locked: boolean;
+}
+export const listUsers = () => getJson<AdminUser[]>("/api/admin/users");
+export const unlockUser = (id: number) => requestJson<AdminUser>("POST", `/api/admin/users/${id}/unlock`);
 export const changeRole = (id: number, role: Role) => requestJson<Me>("PATCH", `/api/admin/users/${id}/role`, { role });

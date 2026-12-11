@@ -56,6 +56,12 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
+LOCKED_DETAIL = (
+    "Tài khoản của bạn đã bị tạm khóa do phát hiện hoạt động bất thường. "
+    "Vui lòng liên hệ CSKH để được hỗ trợ mở khóa."
+)
+
+
 def _unauthorized() -> HTTPException:
     # Cùng một body/header cho mọi lý do: không lộ tài khoản có tồn tại, bị khóa, sai mật khẩu hay sai proof (§15.2).
     scheme = f'DPoP algs="{dpop.PROOF_ALG}"' if get_settings().dpop else "Bearer"
@@ -200,7 +206,12 @@ def login(body: LoginBody, request: Request, response: Response, db: DbSession, 
     password_ok = security.verify_password(user.password_hash, body.password)
     # Khóa xét trước kết quả mật khẩu: locked không tính vào stuffing_suspect (§15.2).
     if security.is_user_locked(r, user.id):
-        raise fail("locked", user.id)
+        exc = fail("locked", user.id)
+        # Tuần 9 (nhận xét demo KB2): chỉ khi mật khẩu ĐÚNG mới báo rõ "bị khóa" để chủ tài khoản biết liên hệ
+        # CSKH. Sai mật khẩu vẫn 401 chung -> kẻ đoán mật khẩu không phân biệt được tài khoản bị khóa (§15.2).
+        if password_ok:
+            raise HTTPException(status_code=status.HTTP_423_LOCKED, detail=LOCKED_DETAIL)
+        raise exc
     if not password_ok:
         raise fail("wrong_password", user.id)
 

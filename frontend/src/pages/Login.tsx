@@ -23,8 +23,10 @@ export function Login() {
     try {
       await login(username, password);
     } catch (err) {
-      // Backend trả cùng một 401 cho mọi lý do (sai mật khẩu, không tồn tại, bị khóa) — giữ nguyên.
+      // 401 chung cho sai mật khẩu / không tồn tại / bị khóa mà sai mật khẩu. 423 chỉ khi ĐÚNG mật khẩu nhưng
+      // tài khoản đang bị khóa: hiện detail của backend (hướng dẫn liên hệ CSKH).
       if (err instanceof ApiError && err.status === 401) setError("Sai tên đăng nhập hoặc mật khẩu.");
+      else if (err instanceof ApiError && err.status === 423) setError(err.message);
       else if (err instanceof ApiError && err.status === 429) setError("Thử quá nhiều lần, vui lòng đợi.");
       else setError("Không kết nối được máy chủ.");
     } finally {

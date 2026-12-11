@@ -125,7 +125,7 @@ def test_login_failures_are_identical_but_logged_precisely(client, log_file, use
     wrong = login(client, password="sai-mat-khau")
     unknown = login(client, username="khong-ton-tai", password="x")
     fake_redis.set(security.key_locked(users["bob"].id), "1")
-    locked = login(client, username="bob", password=BOB_PASSWORD)  # mật khẩu đúng nhưng đang khóa
+    locked = login(client, username="bob", password="sai-mat-khau")  # đang khóa + sai mật khẩu: vẫn 401 chung
 
     for response in (wrong, unknown, locked):
         assert response.status_code == 401
@@ -352,3 +352,16 @@ def test_referrer_policy_follows_token_in_url_flag(client, env):
 
     env(TOKEN_IN_URL="off")
     assert "referrer-policy" not in client.get("/health").headers
+
+
+def test_locked_with_correct_password_gets_423_contact_support(client, log_file, users, fake_redis):
+    # Tuần 9: chỉ chủ tài khoản (đúng mật khẩu) mới được biết là bị khóa; vẫn ghi login_result=locked.
+    fake_redis.set(security.key_locked(users["bob"].id), "1")
+
+    response = login(client, username="bob", password=BOB_PASSWORD)
+
+    assert response.status_code == 423
+    assert "CSKH" in response.json()["detail"]
+    assert "set-cookie" not in response.headers
+    (record,) = auth_lines(log_file)
+    assert (record["username"], record["login_result"]) == ("bob", "locked")

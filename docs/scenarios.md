@@ -7,6 +7,10 @@ Nguồn quyết định: CLAUDE.md §11, §15.7; KB4 và các thay đổi theo r
 - 500 cặp tài khoản/mật khẩu, mỗi cặp thử 1 lần, qua 20 IP (~25 tài khoản/IP), dưới ngưỡng rate limit.
 - Biến thể: giả mạo `X-Forwarded-For` khi `TRUST_ANY_XFF=on`.
 - Dữ liệu combo: `attacks/kb1_combos.txt` (sinh bởi `seed.py`, xem `docs/seed-data.md`).
+- **Demo video (Burp):** dùng Burp để làm rõ vai trò của `X-Forwarded-For`. Before (`TRUST_ANY_XFF=on`): mỗi
+  request mang một IP khác nhau nên log và Dashboard ghi IP giả, không bị chặn theo IP. After
+  (`TRUST_ANY_XFF=off`): hệ thống dùng IP thật của kết nối, cộng module hành vi đếm `unknown_user` theo IP →
+  `stuffing_suspect` (100210) chặn IP. Số liệu 10 lượt vẫn đo bằng `attacks/kb1_stuffing.py`.
 
 ## KB2 – BOLA
 
@@ -14,21 +18,29 @@ Nguồn quyết định: CLAUDE.md §11, §15.7; KB4 và các thay đổi theo r
 - Biến thể: khai thác `/api/orders/{id}/invoice` (cố ý không kiểm quyền ở cả hai trạng thái).
 - Từ §16: `OBJECT_AUTHZ=on` cho phép chủ đơn **hoặc** staff/manager/admin xem đơn; attacker là customer nên
   kịch bản không đổi.
+- **Demo video (Burp):** mở đầu bằng một request recon trong Burp (xem đơn của chính mình) để thấy cấu trúc
+  request, rồi quét `/api/orders/{id}` của người khác. Before đọc được đơn lạ; After bị **404**, vượt ngưỡng
+  `bola_suspect` (100220) → khóa tài khoản. Phần tuần 9: chủ tài khoản đăng nhập đúng mật khẩu nhận **423**
+  (liên hệ CSKH), admin mở khóa qua trang quản lý (`POST /api/admin/users/{id}/unlock`, audit 100270). Khi
+  `DPOP=on`, mỗi request trong Burp kèm proof sinh bằng `attacks/burp_dpop.py` (chạy lại trước mỗi lần Send).
 
 ## KB3 – Đánh cắp token
 
-- **3a**: access token trong URL (`TOKEN_IN_URL=on`), trang bật quảng cáo pop-up tải ảnh (creative) từ Kali nên token lộ qua header `Referer`; Kali phát lại.
-  - **Đã cài:** trang nạn nhân `frontend/public/kb3a/index.html`, phục vụ tại `https://<Web Server>/kb3a/` (HTML tĩnh
-    quảng cáo pop-up — đổi từ ảnh 1×1 theo góp ý GVHD G3c, 2026-11-27 — bake trong image Nginx). Máy thu thập phía Kali: `attacks/kb3a_collector.py` (in Referer, tách token,
-    phát lại `/api/me`).
+- **3a**: access token trong URL (`TOKEN_IN_URL=on`), trang bán hàng bật quảng cáo bên thứ ba; nạn nhân bấm "×" để đóng thì trình duyệt ĐIỀU HƯỚNG sang trang kẻ tấn công (close-button hijack) nên token lộ qua header `Referer`; Kali phát lại. Dùng Burp proxy trình duyệt nạn nhân để thấy request điều hướng + Referer mang token (trực quan hơn ảnh cũ).
+  - **Đã cài:** trang nạn nhân `frontend/public/kb3a/index.html`, phục vụ tại `https://<Web Server>/kb3a/` (HTML tĩnh,
+    quảng cáo bên thứ ba có nút × điều hướng sang Kali — đổi từ ảnh 1×1 → pop-up G3c 2026-11-27 → close-button hijack theo góp ý GVHD tuần 9, 2026-12-06; creative vẽ bằng CSS, không tải ảnh ngoài nên chỉ còn một vệt rò là cú bấm ×; bake trong image Nginx). Máy thu thập phía Kali: `attacks/kb3a_collector.py` (in Referer, tách token, phát lại `/api/me`, trả trang HTML "ưu đãi" cho nạn nhân).
   - `Referrer-Policy: unsafe-url` đặt ở Nginx theo cờ `TOKEN_IN_URL` (snippet `referrer_on/off.conf`, chỉ cho `/kb3a/`,
     không cho SPA); xem `docs/token-design.md` §8.
-  - **Mixed-content:** trang là HTTPS nên ảnh mồi cũng phải HTTPS, nếu không trình duyệt chặn request (không rò). Kali
-    chạy collector có `--cert/--key`; máy nạn nhân phải tin cert đó.
+  - **Mixed-content:** không còn là vấn đề — cú bấm × là điều hướng cấp cao nhất (HTTPS→HTTPS sang Kali), không phải ảnh nhúng. Kali vẫn chạy collector có `--cert/--key` để trang landing là HTTPS; máy nạn nhân phải tin cert đó.
   - **Before → After:** Before token lộ nguyên trong Referer → phát lại 200. After: Nginx không đặt unsafe-url (trình
     duyệt chỉ gửi origin, không query) **và** app từ chối `?access_token=` (401) — hai lớp cùng chặn. Đã kiểm e2e bằng
     Chrome headless + collector.
 - **3b**: refresh token bị lộ (giả định qua log/bản sao lưu); chạy với rotation bật, DPoP tắt (`TOKEN_ROTATION=on`, `DPOP=off`), rồi bật DPoP.
+  - **Demo video (Burp):** chặn request `/auth/refresh` của nạn nhân trong Burp rồi phát lại cookie đó từ máy
+    kẻ tấn công. Before (DPoP off): dùng lại refresh token cũ → rotation phát hiện tái sử dụng, khai tử cả
+    family. After (DPoP on): kẻ tấn công chỉ có khóa của chính mình (proof từ `burp_dpop.py` ký bằng khóa đó),
+    `jkt` không khớp token của nạn nhân → **401** ngay ở bước kiểm DPoP, trước cả rotation; nạn nhân giữ phiên
+    (100231, chỉ cảnh báo).
 
 ## KB4 – Mass assignment / leo quyền (OWASP API3:2023)
 
@@ -41,6 +53,10 @@ Chi tiết thiết kế: `docs/authz.md` §16.6.
   được phép) → các control phải bật cùng nhau.
 - Phát hiện: sự kiện `role_change` qua route khác `PATCH /api/admin/users/{id}/role` → rule Wazuh mức cao.
   Không dựa vào ngưỡng nên không lách được bằng pacing.
+- **Demo video (Burp):** chặn một `PATCH /api/me` hợp lệ trong Burp rồi thêm trường `role` vào body cho trực
+  quan. Before → **200**, customer lên admin; After → **422**, trường lạ bị từ chối. Khi `DPOP=on` kèm proof
+  từ `attacks/burp_dpop.py` cho đúng `PATCH /api/me` (kẻ tấn công dùng chính tài khoản của mình nên có khóa;
+  thứ chặn là `PROPERTY_AUTHZ`, không phải DPoP).
 
 ## Giới hạn & biến thể bypass (đưa vào báo cáo)
 

@@ -284,4 +284,13 @@
     <group>minishop_behavior,privilege_escalation,mass_assignment,attack,</group>
   </rule>
 
+  <!-- Tuần 9 (nhận xét demo KB2): admin mở khóa tài khoản bị active response khóa
+       (POST /api/admin/users/{id}/unlock). Chỉ ghi vết, level thấp: thấy được ai mở khóa ai, lúc nào. -->
+  <rule id="100270" level="5">
+    <if_sid>100150</if_sid>
+    <field name="event_type">^account_unlock$</field>
+    <description>Mini shop: admin=$(actor_user_id) mở khóa tài khoản user=$(target_user_id) từ $(srcip)</description>
+    <group>minishop_audit,account_unlock,</group>
+  </rule>
+
 </group>

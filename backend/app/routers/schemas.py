@@ -144,3 +144,9 @@ class MeOut(BaseModel):
     full_name: str
     email: str
     role: str
+
+
+class AdminUserOut(MeOut):
+    """Một dòng trong trang quản lý user của admin: hồ sơ + đang bị khóa đăng nhập hay không (Redis user:locked)."""
+
+    locked: bool

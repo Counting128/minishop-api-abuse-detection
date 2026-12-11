@@ -63,3 +63,4 @@ deploy/compose.dev.yml
 # Knowledge graph graphify (sinh lại được bằng /graphify, CLAUDE.md §8)
 graphify-out/
 attacks/spray.txt
+attacks/.burp_dpop_key.pem

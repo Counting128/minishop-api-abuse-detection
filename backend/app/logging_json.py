@@ -28,7 +28,7 @@ BEHAVIOR_EVENTS = frozenset(
 )
 # Sự kiện gắn với một family refresh token (bắt buộc có family_id).
 FAMILY_EVENTS = frozenset({"refresh_reuse", "refresh_key_mismatch"})
-AUDIT_EVENTS = frozenset({"role_change"})
+AUDIT_EVENTS = frozenset({"role_change", "account_unlock"})
 
 # Cắt các trường do client điều khiển: chặn làm ngập log và giữ mỗi dòng < 4096 byte.
 MAX_USER_AGENT_LEN = 512
@@ -212,6 +212,22 @@ def log_audit(
             "target_user_id": target_user_id,
             "old_role": old_role,
             "new_role": new_role,
+            "route": route,
+        },
+    )
+
+
+def log_account_unlock(*, request_id: str, src_ip: str | None, actor_user_id: int, target_user_id: int, route: str) -> None:
+    """Admin mở khóa tài khoản (POST /api/admin/users/{id}/unlock, tuần 9). Cùng log_type=audit với role_change
+    nhưng không có old_role/new_role. Wazuh 100270 cảnh báo level thấp để thấy ai mở khóa ai."""
+    _write(
+        "audit",
+        request_id,
+        src_ip,
+        {
+            "event_type": "account_unlock",
+            "actor_user_id": actor_user_id,
+            "target_user_id": target_user_id,
             "route": route,
         },
     )
