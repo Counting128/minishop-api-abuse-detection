@@ -78,8 +78,8 @@ def main() -> None:
             proxy_headers=True,
             forwarded_allow_ips=forwarded_allow_ips,
             server_header=False,
-            # Access log của uvicorn in cả query string ra stdout: ở Before (TOKEN_IN_URL=on)
-            # ?access_token= sẽ lọt vào docker logs (CLAUDE.md §8). app.json thay vai trò này.
+            # Access log của uvicorn in cả query string ra stdout, có thể lẫn dữ liệu nhạy cảm
+            # vào docker logs (CLAUDE.md §8). app.json thay vai trò này.
             access_log=False,
         )
     )

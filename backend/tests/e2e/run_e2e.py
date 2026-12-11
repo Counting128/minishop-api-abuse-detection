@@ -1,7 +1,7 @@
 """E2E toàn stack qua Nginx — đọc cờ trong .env để tự tính kết quả mong đợi (Before / KB3b / After).
 
 Khác unit test: bắn request thật vào stack đang chạy (Nginx → API → Postgres/Redis), kiểm cả Nginx
-(SPA, /kb3a/, realip), cổng internal 8081 và file log trên host. Tên file KHÔNG có tiền tố test_ nên
+(SPA, realip), cổng internal 8081 và file log trên host. Tên file KHÔNG có tiền tố test_ nên
 `pytest` mặc định không gom (cần stack đang chạy).
 
 Chạy trên **Web Server** (cần 127.0.0.1:8081 và thư mục log), từ gốc repo, sau khi seed:
@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO))
 from common.dpop import DPoPKey  # noqa: E402
 
 FLAG_NAMES = ["OBJECT_AUTHZ", "PROPERTY_AUTHZ", "TOKEN_ROTATION", "DPOP", "BEHAVIOR_MODULE",
-              "TRUST_ANY_XFF", "TOKEN_IN_URL"]
+              "TRUST_ANY_XFF"]
 PASSWORD = "E2e!Strong#Pass123"
 
 http = httpx.Client(verify=False, timeout=15)  # cert lab tự ký
@@ -130,11 +130,6 @@ def run(env: dict[str, str]) -> None:
     r = http.get(BASE + "/")
     check("SPA / trả HTML", r.status_code == 200 and "<div" in r.text)
     check("SPA fallback đường dẫn sâu", http.get(BASE + "/some/deep/route").status_code == 200)
-    r = http.get(BASE + "/kb3a/")
-    check("/kb3a/ phục vụ", r.status_code == 200)
-    ref = r.headers.get("referrer-policy", "")
-    check("/kb3a/ Referrer-Policy theo TOKEN_IN_URL",
-          (ref == "unsafe-url") if flags["TOKEN_IN_URL"] else (ref != "unsafe-url"), ref)
     r = http.get(BASE + "/api/products")
     products = r.json()
     check("GET /api/products công khai", r.status_code == 200 and len(products) > 0)
@@ -241,10 +236,10 @@ def run(env: dict[str, str]) -> None:
     check("admin hạ quyền → admin/users 403 ngay (role đọc từ DB)",
           E.req("GET", "/api/admin/users").status_code == 403)
 
-    # --- KB3a: token qua URL ---
-    r = http.get(BASE + f"/api/me?access_token={A.token}")
-    exp = 200 if (flags["TOKEN_IN_URL"] and not flags["DPOP"]) else 401
-    check(f"KB3a ?access_token= → {exp}", r.status_code == exp, r.status_code)
+    # --- KB3a: phát lại access token bị trộm như Bearer (kẻ tấn công không có khóa DPoP) ---
+    r = http.get(BASE + "/api/me", headers={"Authorization": f"Bearer {A.token}"})
+    exp = 401 if flags["DPOP"] else 200
+    check(f"KB3a phát lại Bearer → {exp}", r.status_code == exp, r.status_code)
 
     # --- DPoP (RFC 9449) ---
     if flags["DPOP"]:

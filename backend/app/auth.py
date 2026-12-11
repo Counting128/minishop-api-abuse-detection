@@ -325,19 +325,16 @@ def logout(request: Request, db: DbSession, r: Redis, refresh_token: RefreshCook
 
 
 def _extract_access_token(request: Request, settings: Settings) -> str | None:
+    # Access token CHỈ nhận qua header Authorization; KHÔNG bao giờ đọc từ query (?access_token=):
+    # token trên URL rò qua Referer/lịch sử/log nên app không hỗ trợ cách đó ở mọi trạng thái cờ.
     header = request.headers.get("authorization")
-    if header is not None:
-        scheme, _, value = header.partition(" ")
-        # DPOP=on chỉ nhận scheme DPoP: token gắn khóa không được dùng như Bearer (RFC 9449 §7.1).
-        if scheme.lower() != ("dpop" if settings.dpop else "bearer"):
-            return None
-        return value.strip() or None
-    # DPOP=on không đọc query: token trên URL không có proof đi kèm.
-    if settings.token_in_url and not settings.dpop:
-        # INTENTIONAL-VULN (Before): TOKEN_IN_URL=on – nhận access token qua ?access_token=,
-        # token lộ qua Referer/lịch sử trình duyệt (KB3a). Cờ off thì không bao giờ đọc query.
-        return request.query_params.get("access_token")
-    return None
+    if header is None:
+        return None
+    scheme, _, value = header.partition(" ")
+    # DPOP=on chỉ nhận scheme DPoP: token gắn khóa không được dùng như Bearer (RFC 9449 §7.1).
+    if scheme.lower() != ("dpop" if settings.dpop else "bearer"):
+        return None
+    return value.strip() or None
 
 
 def get_current_user(request: Request, db: DbSession, r: Redis) -> User:

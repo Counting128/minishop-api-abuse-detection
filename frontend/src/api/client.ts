@@ -3,7 +3,7 @@
 //   đọc lại được sau khi tải lại trang, và KB3 so sánh Before/After mới có nghĩa.
 // - Refresh token là cookie HttpOnly Path=/auth do backend đặt; JS không đọc được, trình duyệt tự
 //   gửi khi gọi /auth/refresh và /auth/logout.
-// - Không bao giờ đưa token lên URL (?access_token=); TOKEN_IN_URL chỉ phục vụ trang nạn nhân KB3a.
+// - Không bao giờ đưa token lên URL (?access_token=): rò qua Referer/lịch sử/log (nền của KB3a).
 // - DPoP (dpop.ts): login/refresh LUÔN gửi kèm proof (DPOP=off thì server bỏ qua). Server trả token_type
 //   "DPoP" thì mọi request API dùng scheme DPoP và kèm proof mới; "Bearer" thì gửi như cũ. Frontend không
 //   cần biết cờ của server, chỉ làm theo token_type (RFC 9449 §5).

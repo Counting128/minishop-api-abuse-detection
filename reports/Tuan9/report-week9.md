@@ -42,8 +42,8 @@
    CA của Burp vào trình duyệt để xem được HTTPS.
 4. **Reset giữa các lượt:** xóa block IP còn treo (`active-responses.log` có `ADD` mà chưa `REMOVE`), mở khóa tài
    khoản bị khóa, `seed.py` lại nếu role/đơn hàng đã bị đổi.
-5. Đổi trạng thái bằng cờ trong `.env` rồi `up -d` lại api (KB3a đổi `TOKEN_IN_URL` thì restart cả Nginx vì
-   Referrer-Policy nằm ở Nginx).
+5. Đổi trạng thái bằng cờ trong `.env` rồi `up -d` lại api (KB3a giờ dùng cờ `DPOP`; đổi `DPOP` chỉ cần `up -d`
+   lại api, không phải restart Nginx).
 6. Lệnh script chạy từ Kali trong thư mục repo:
    `python3 attacks/kbX_....py --target https://192.168.50.30 --insecure`, thêm `--dpop` ở After.
 7. **Proof DPoP cho Burp (khi `DPOP=on`):** chạy `attacks/burp_dpop.py` cho đúng method + URL (+ `--token` để có
@@ -88,23 +88,27 @@ mất 1 tài khoản nằm trước ngưỡng, đây là giới hạn của phá
 Ảnh báo cáo: Hình 5.6, 5.7, 5.8 (giữ nguyên được) + **3 ảnh mới**: màn hình 423, trang Quản lý user có nút Mở khóa,
 cảnh báo 100270.
 
-### 3.4. KB3a – Token lộ qua Referer (điểm nhấn: bấm × điều hướng, Burp thấy Referer)
+### 3.4. KB3a – Trộm & phát lại access token qua quảng cáo độc hại (điểm nhấn: bấm × mở tab, Burp thấy token trên `?t=`)
 
 Chuẩn bị: Kali chạy `kb3a_collector.py` (cổng 8443, có `--cert/--key`); máy nạn nhân tin cert đó. Trình duyệt nạn
-nhân đi qua Burp.
+nhân đi qua Burp. Nạn nhân ĐÃ đăng nhập (TK2) để SPA có access token trong bộ nhớ.
 
-| Cảnh | Before (`TOKEN_IN_URL=on`, `DPOP=off`) | After (`TOKEN_IN_URL=off`, `DPOP=on`) |
+| Cảnh | Before (`DPOP=off`) | After (`DPOP=on`) |
 | --- | --- | --- |
-| Nạn nhân | Mở `https://192.168.50.30/kb3a/?access_token=<token TK2>` → trang shop có quảng cáo bên thứ ba | Mở lại đúng link |
-| Bấm × | Trình duyệt nhảy sang trang "ưu đãi" trên Kali | Như Before |
-| Burp | HTTP history: request điều hướng sang Kali có **`Referer: https://192.168.50.30/kb3a/?access_token=...`** | `Referer` chỉ còn **`https://192.168.50.30/`** |
-| Phát lại | Copy token → Repeater `GET /api/me` + `Authorization: Bearer <token>` → **200**, hồ sơ TK2. Terminal collector cũng in token + replay 200 | Không có token để phát lại. Nếu cố gửi `?access_token=` thì app trả 401 |
+| Nạn nhân | Mở `https://192.168.50.30/products?kb3a=1` → trang sản phẩm thật bật pop-up quảng cáo | Mở lại đúng link |
+| Trộm token | SDK quảng cáo độc hại (nhúng trong SPA) hook `fetch`, lấy access token từ header `Authorization` | Như Before (vẫn lấy được chuỗi token) |
+| Bấm × | Mở TAB MỚI sang Kali: `GET /uu-dai?t=<token>`; nạn nhân vẫn ở lại shop | Như Before |
+| Burp | HTTP history: request điều hướng sang Kali có **`?t=<access token TK2>`** ngay trên URL | Như Before (token vẫn lọt ra — nhưng xem dòng dưới) |
+| Phát lại | Repeater `GET /api/me` + `Authorization: Bearer <token>` → **200**, hồ sơ TK2. Terminal collector cũng in token + replay 200 | Phát lại Bearer → **401** (token gắn khóa, kẻ tấn công không ký nổi proof). Collector in replay 401 |
 
-Lời thoại: "Token lộ đúng lúc nạn nhân bấm × vì trình duyệt tự gắn Referer là nguyên URL đang xem. After bỏ token
-khỏi URL và bỏ `unsafe-url`, hai lớp cùng chặn. KB3a không có tín hiệu hành vi nên Wazuh không cảnh báo, đây là
-giới hạn đã nêu."
+Lời thoại: "Quảng cáo độc hại chạy ngay trong trang shop nên dù token chỉ nằm trong bộ nhớ, nó vẫn hook `fetch`
+lấy được; bấm × là mở tab mang token sang máy kẻ tấn công. Before token là Bearer nên phát lại được. After token
+gắn với khóa không xuất được của trình duyệt (DPoP): kẻ tấn công có chuỗi token nhưng không có khóa để ký, phát
+lại 401 — token bị trộm thành vô dụng. KB3a không có tín hiệu hành vi nên Wazuh không cảnh báo; lớp chặn là
+control DPoP, đây là giới hạn đã nêu."
 
-Ảnh báo cáo: **chụp lại Hình 5.9 và 5.10** từ hai cảnh Burp ở trên.
+Ảnh báo cáo: **chụp lại Hình 5.9** (Burp: request `?t=` sang Kali + pop-up trên trang sản phẩm) và **Hình 5.10**
+(After: phát lại Bearer trả 401 trong Repeater + terminal collector).
 
 ### 3.5. KB3b – Dùng lại refresh token (điểm nhấn: bắt request rồi thay token)
 
@@ -167,14 +171,20 @@ Thứ tự chiếu: token Before → token After → proof DPoP → code server 
 
 | Ảnh | Việc | Lấy từ |
 | --- | --- | --- |
-| Hình 5.9 KB3a Before | Chụp lại | §3.4, Burp có Referer chứa token |
-| Hình 5.10 KB3a After | Chụp lại | §3.4, Referer chỉ còn origin |
+| Hình 5.9 KB3a Before | Chụp lại | §3.4, Burp có request `?t=` chứa token + pop-up trên trang sản phẩm |
+| Hình 5.10 KB3a After | Chụp lại | §3.4, phát lại Bearer trả 401 (DPoP) |
 | Hình 5.15 KB4 đăng nhập sau khi bị khóa | Chụp lại, sửa chú thích 401 → 423 | §3.6 |
 | Mới: màn hình 423 "liên hệ CSKH" | Chụp thêm | §3.3 |
 | Mới: Quản lý user có cột Trạng thái + nút Mở khóa | Chụp thêm | §3.3 |
 | Mới: cảnh báo 100270 trên Dashboard | Chụp thêm | §3.3 |
-| Hình 2.6 Rò token qua Referer | Vẽ lại theo cú điều hướng khi bấm × | – |
+| Hình 2.6 Trộm token qua quảng cáo độc hại + DPoP | Vẽ lại: hook fetch → bấm × mở tab `?t=` → phát lại Before 200 / After 401 | – |
 
 ## 5. Nhật ký
 
 - 2026-12-11: tạo file, viết kế hoạch tuần và kịch bản quay video bằng Burp.
+- 2026-12-11: đổi bản chất KB3a từ "rò token qua Referer (trang tĩnh `/kb3a/`, cờ `TOKEN_IN_URL`)" sang "SDK quảng
+  cáo độc hại nhúng trong SPA trộm token in-memory (hook `fetch`) + bấm × mở tab sang Kali (`?t=`)"; control đổi
+  thành `DPOP`. Gỡ hẳn `TOKEN_IN_URL` (config/auth/main/run/nginx/compose/.env + test), xóa `frontend/public/kb3a/`
+  và snippet `referrer_*.conf`, thêm `frontend/src/kb3a/malicious-ad.tsx`, viết lại `attacks/kb3a_collector.py`,
+  cập nhật `scenarios.md` + `token-design.md` §8 + CLAUDE.md. **Việc còn lại:** rebuild lab, quay lại §3.4 và chụp
+  lại Hình 5.9 / 5.10 / 2.6 theo kịch bản mới.

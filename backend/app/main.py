@@ -3,7 +3,7 @@
 - create_app(): app chính, cổng 8000, sau Nginx.
 - create_internal_app(): app internal, cổng 8081, chỉ cho script active response.
 
-Hiện có: /health, router /auth, middleware log request, Referrer-Policy theo cờ TOKEN_IN_URL.
+Hiện có: /health, router /auth, middleware log request.
 Router tài nguyên và module hành vi sẽ mount ở đây.
 """
 
@@ -15,7 +15,6 @@ from typing import Any
 from fastapi import FastAPI, Request, Response, status
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import RequestResponseEndpoint
-from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import auth, logging_json
@@ -99,32 +98,6 @@ class RequestLogMiddleware:
             )
 
 
-class ReferrerPolicyMiddleware:
-    """Khi TOKEN_IN_URL=on, thêm Referrer-Policy: unsafe-url vào mọi response (CLAUDE.md §15.7).
-
-    Đọc cờ theo từng request (không đọc lúc tạo app) để create_app() không cần Settings.
-    Lưu ý: trình duyệt áp policy theo TRANG HTML đang mở; header này chỉ có tác dụng với trang
-    do API phục vụ (xem docs/report-week1.md, mục KB3a).
-    """
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-
-        async def send_with_policy(message: Message) -> None:
-            if message["type"] == "http.response.start" and get_settings().token_in_url:
-                # INTENTIONAL-VULN (Before): TOKEN_IN_URL=on – Referer gửi nguyên URL kèm
-                # ?access_token= sang trang khác nguồn (ảnh tải từ Kali), token rò rỉ (KB3a).
-                MutableHeaders(scope=message)["Referrer-Policy"] = "unsafe-url"
-            await send(message)
-
-        await self.app(scope, receive, send_with_policy)
-
-
 def create_app() -> FastAPI:
     app = FastAPI(title="minishop")
 
@@ -138,7 +111,6 @@ def create_app() -> FastAPI:
     app.include_router(me.router)
     app.include_router(admin.router)
 
-    app.add_middleware(ReferrerPolicyMiddleware)
     # Thêm middleware log SAU CÙNG để nó nằm ngoài cùng (add_middleware chèn lên đầu chồng),
     # đo trọn latency của mọi middleware khác.
     app.add_middleware(RequestLogMiddleware)

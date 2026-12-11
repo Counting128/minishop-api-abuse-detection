@@ -260,22 +260,6 @@ def test_bearer_header_accepted_and_state_logged(client, log_file, users):
     assert record["token_id"] == unverified(token)["jti"]
 
 
-def test_token_in_query_accepted_when_flag_on(client):
-    token = login(client).json()["access_token"]
-
-    assert client.get(f"/api/whoami?access_token={token}").status_code == 200
-
-
-def test_token_in_query_rejected_when_flag_off(client, env, log_file):
-    token = login(client).json()["access_token"]
-    env(TOKEN_IN_URL="off")
-
-    assert client.get(f"/api/whoami?access_token={token}").status_code == 401
-    (record,) = request_lines(log_file, "/api/whoami")
-    assert record["user_id"] is None and record["token_id"] is None
-    assert client.get("/api/whoami", headers=bearer(token)).status_code == 200
-
-
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Basic abc"}, {"Authorization": "Bearer "}])
 def test_missing_or_malformed_header_is_401(client, headers):
     assert client.get("/api/whoami", headers=headers).status_code == 401
@@ -329,7 +313,7 @@ def test_revoke_after_older_than_token_is_still_valid(client, fake_redis, users)
     assert client.get("/api/whoami", headers=bearer(token)).status_code == 200
 
 
-# --- Không lộ bí mật, Referrer-Policy ---
+# --- Không lộ bí mật ---
 
 
 def test_logs_never_contain_secrets(client, log_file):
@@ -345,13 +329,6 @@ def test_logs_never_contain_secrets(client, log_file):
         assert secret not in text
     for record in read_lines(log_file):
         assert not {"password", "cookie", "access_token", "refresh_token"} & set(record)
-
-
-def test_referrer_policy_follows_token_in_url_flag(client, env):
-    assert client.get("/health").headers["referrer-policy"] == "unsafe-url"
-
-    env(TOKEN_IN_URL="off")
-    assert "referrer-policy" not in client.get("/health").headers
 
 
 def test_locked_with_correct_password_gets_423_contact_support(client, log_file, users, fake_redis):

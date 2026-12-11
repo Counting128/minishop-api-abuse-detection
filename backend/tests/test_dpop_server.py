@@ -131,7 +131,7 @@ def test_bearer_scheme_rejected_when_dpop_on(api_client, dpop_on, alice):
 
 
 def test_token_in_url_ignored_when_dpop_on(api_client, dpop_on, alice):
-    # TOKEN_IN_URL=on (Before) nhưng DPOP=on: token trên URL không có proof → không được nhận.
+    # Access token trên URL (?access_token=) không bao giờ được nhận; ở đây có thêm DPOP=on.
     token = logged_in(api_client, alice)
 
     assert api_client.get("/api/me", params={"access_token": token}).status_code == 401

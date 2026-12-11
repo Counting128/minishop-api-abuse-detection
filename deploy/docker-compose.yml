@@ -33,12 +33,11 @@ services:
     ports:
       - "443:443"
     environment:
-      # Chọn snippet realip theo TRUST_ANY_XFF và snippet Referrer-Policy (/kb3a/) theo TOKEN_IN_URL.
-      # NGINX_ENVSUBST_FILTER là regex trên TÊN biến: chỉ 2 biến này được envsubst thay trong template,
+      # Chọn snippet realip theo TRUST_ANY_XFF.
+      # NGINX_ENVSUBST_FILTER là regex trên TÊN biến: chỉ biến này được envsubst thay trong template,
       # mọi $biến_nginx khác ($remote_addr, $blocked, ...) giữ nguyên (CLAUDE.md §5).
       TRUST_ANY_XFF: ${TRUST_ANY_XFF}
-      TOKEN_IN_URL: ${TOKEN_IN_URL}
-      NGINX_ENVSUBST_FILTER: TRUST_ANY_XFF|TOKEN_IN_URL
+      NGINX_ENVSUBST_FILTER: TRUST_ANY_XFF
     volumes:
       - ./nginx/templates:/etc/nginx/templates:ro
       - ./nginx/snippets:/etc/nginx/snippets:ro

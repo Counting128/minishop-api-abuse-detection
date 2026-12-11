@@ -14,6 +14,8 @@ import { Products } from "./pages/Products";
 import { Profile } from "./pages/Profile";
 import { Register } from "./pages/Register";
 import { StaffOrders } from "./pages/StaffOrders";
+// KB3a: "SDK quảng cáo" độc hại mô phỏng dependency bị cài cắm (xem src/kb3a/malicious-ad.tsx).
+import { MaliciousAd } from "./kb3a/malicious-ad";
 import "./styles.css";
 import { initTheme, ThemeToggle } from "./theme";
 
@@ -107,6 +109,7 @@ function App() {
           <Route path="*" element={<Navigate to="/products" replace />} />
         </Routes>
       </main>
+      <MaliciousAd />
     </>
   );
 }

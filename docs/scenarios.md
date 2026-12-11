@@ -26,15 +26,10 @@ Nguồn quyết định: CLAUDE.md §11, §15.7; KB4 và các thay đổi theo r
 
 ## KB3 – Đánh cắp token
 
-- **3a**: access token trong URL (`TOKEN_IN_URL=on`), trang bán hàng bật quảng cáo bên thứ ba; nạn nhân bấm "×" để đóng thì trình duyệt ĐIỀU HƯỚNG sang trang kẻ tấn công (close-button hijack) nên token lộ qua header `Referer`; Kali phát lại. Dùng Burp proxy trình duyệt nạn nhân để thấy request điều hướng + Referer mang token (trực quan hơn ảnh cũ).
-  - **Đã cài:** trang nạn nhân `frontend/public/kb3a/index.html`, phục vụ tại `https://<Web Server>/kb3a/` (HTML tĩnh,
-    quảng cáo bên thứ ba có nút × điều hướng sang Kali — đổi từ ảnh 1×1 → pop-up G3c 2026-11-27 → close-button hijack theo góp ý GVHD tuần 9, 2026-12-06; creative vẽ bằng CSS, không tải ảnh ngoài nên chỉ còn một vệt rò là cú bấm ×; bake trong image Nginx). Máy thu thập phía Kali: `attacks/kb3a_collector.py` (in Referer, tách token, phát lại `/api/me`, trả trang HTML "ưu đãi" cho nạn nhân).
-  - `Referrer-Policy: unsafe-url` đặt ở Nginx theo cờ `TOKEN_IN_URL` (snippet `referrer_on/off.conf`, chỉ cho `/kb3a/`,
-    không cho SPA); xem `docs/token-design.md` §8.
-  - **Mixed-content:** không còn là vấn đề — cú bấm × là điều hướng cấp cao nhất (HTTPS→HTTPS sang Kali), không phải ảnh nhúng. Kali vẫn chạy collector có `--cert/--key` để trang landing là HTTPS; máy nạn nhân phải tin cert đó.
-  - **Before → After:** Before token lộ nguyên trong Referer → phát lại 200. After: Nginx không đặt unsafe-url (trình
-    duyệt chỉ gửi origin, không query) **và** app từ chối `?access_token=` (401) — hai lớp cùng chặn. Đã kiểm e2e bằng
-    Chrome headless + collector.
+- **3a**: SPA bị nhúng một "SDK quảng cáo" ĐỘC HẠI (mô phỏng dependency bị cài cắm / malvertising) chạy TRONG origin của shop. Nạn nhân (đã đăng nhập) mở trang sản phẩm; script hook `window.fetch` trộm access token trong bộ nhớ rồi hiện pop-up quảng cáo giữa màn hình. Nút "×" trông như để đóng nhưng MỞ TAB MỚI sang máy kẻ tấn công kèm token trên query (`?t=`); nạn nhân vẫn ở lại shop, tưởng chỉ lỡ tay. Dùng Burp proxy trình duyệt nạn nhân để thấy request điều hướng `GET /uu-dai?t=<token>` sang Kali.
+  - **Đã cài:** SDK độc hại `frontend/src/kb3a/malicious-ad.tsx` nhúng vào bundle SPA (`main.tsx`), bật bằng link chiến dịch `?kb3a` trên trang sản phẩm (đổi từ trang tĩnh `/kb3a/` + rò Referer → malvertising trên SPA, tuần 9 2026-12-11; lý do: trang `/kb3a/` riêng với token-in-URL bị đánh giá là kịch bản giả, không thực tế). Máy thu thập phía Kali: `attacks/kb3a_collector.py` (đọc token từ `?t=`, phát lại `/api/me`, trả trang HTML "ưu đãi" cho nạn nhân).
+  - **Vì sao token lộ dù chỉ nằm trong bộ nhớ:** mã chạy cùng origin hook được `fetch` nên đọc header `Authorization`; token in-memory chỉ chống đọc lại sau F5/XSS-để-dành, KHÔNG chống mã đang chạy. CSP của SPA (`default-src 'self'`) chặn script bên thứ ba và mọi kênh exfil (`connect/img/form`) sang origin khác, nhưng KHÔNG chặn mã trong bundle `'self'` và KHÔNG chặn điều hướng top-level (không có `navigate-to`) — đó là kênh exfil của cú bấm ×.
+  - **Before → After (control = `DPOP`):** Before (`DPOP=off`) token là Bearer → Kali phát lại 200, chiếm tài khoản. After (`DPOP=on`) token gắn khóa `extractable=false` của trình duyệt nạn nhân (`src/api/dpop.ts`) → script vẫn trộm được chuỗi token nhưng Kali không ký nổi proof ở máy khác → phát lại **401**. DPoP (một control quyết định) là lớp vô hiệu hóa token bị trộm; xem `docs/token-design.md` §8.
 - **3b**: refresh token bị lộ (giả định qua log/bản sao lưu); chạy với rotation bật, DPoP tắt (`TOKEN_ROTATION=on`, `DPOP=off`), rồi bật DPoP.
   - **Demo video (Burp):** chặn request `/auth/refresh` của nạn nhân trong Burp rồi phát lại cookie đó từ máy
     kẻ tấn công. Before (DPoP off): dùng lại refresh token cũ → rotation phát hiện tái sử dụng, khai tử cả
@@ -71,7 +66,7 @@ Phân tầng phòng thủ để trình bày trung thực, tránh "hiện trườ
   - Nhiều tài khoản (Sybil, từ §16): đăng ký N tài khoản customer, mỗi tài khoản dò dưới ngưỡng → né
     ngưỡng theo tài khoản. Thiệt hại vẫn = 0 khi `OBJECT_AUTHZ=on`.
   - Dò tài khoản qua `POST /auth/register` ("username đã tồn tại"): chỉ giảm thiểu bằng rate limit + log, không loại bỏ hẳn.
-  - KB3a (rò token qua Referer): **không có tín hiệu hành vi** — chặn hoàn toàn bằng control (`TOKEN_IN_URL=off` + Referrer-Policy). Ghi nhận là giới hạn (C3, `docs/report-week7.md` §9).
+  - KB3a (SDK quảng cáo độc hại trộm token trong origin): **không có tín hiệu hành vi** — phát lại từ máy khác nhìn như request hợp lệ. Lớp vô hiệu hóa là control `DPOP` (token gắn khóa, không dùng được ở máy khác), không phải phát hiện hành vi. Ghi nhận là giới hạn (C3, `docs/report-week7.md` §9).
 - **Ngưỡng**: hiệu chỉnh từ baseline Locust, không chọn số cho vừa kịch bản tấn công.
 
 Kết luận khung đánh giá: detection sớm là lớp bổ trợ; chặn thiệt hại thật dựa vào ba control deterministic.

@@ -112,6 +112,11 @@ theo cờ, hoặc dùng thẻ `<meta name="referrer" content="unsafe-url">` tron
 của API. Mặc định trình duyệt dùng `strict-origin-when-cross-origin`, chỉ gửi origin chứ không gửi query, nên thiếu
 header này thì token không lộ và KB3a ở Before không tái hiện được.
 
+> **Cập nhật tuần 9 (2026-12-11):** KB3a đã đổi bản chất — bỏ hoàn toàn cơ chế Referrer-Policy / `TOKEN_IN_URL` /
+> trang tĩnh `/kb3a/` nói ở trên, thay bằng script quảng cáo độc hại nhúng trong SPA trộm access token in-memory
+> (hook `fetch`) rồi bấm × mở tab sang Kali (`?t=`); control giờ là DPoP. Phần trên giữ lại làm lịch sử. Xem
+> `docs/scenarios.md` (KB3a), `docs/token-design.md` §8, `reports/Tuan9/report-week9.md` §3.4.
+
 ### [Internal] Chọn revoke theo user_id hay token_id (cho script active response)
 
 Active response bền vững nên **revoke theo `user_id`** (watermark `user:revoke_after` vĩnh viễn, không TTL):

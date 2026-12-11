@@ -2,7 +2,7 @@
 
 Quy ước (CLAUDE.md §5, §13):
 - Mọi giá trị đều BẮT BUỘC, không có mặc định trong code: .env.example là nguồn
-  giá trị duy nhất. Thiếu biến nào (nhất là 7 cờ Before/After) thì app không khởi động.
+  giá trị duy nhất. Thiếu biến nào (nhất là 6 cờ Before/After) thì app không khởi động.
 - Ngưỡng, thời gian sống token, khóa bí mật không hard-code.
 - Lỗi cấu hình phải làm app dừng ngay lúc khởi động, không để lộ ra lúc đang đo.
 """
@@ -20,7 +20,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
 
-# 7 cờ Before/After (CLAUDE.md §4). Giá trị trong .env: on | off.
+# 6 cờ Before/After (CLAUDE.md §4). Giá trị trong .env: on | off.
 FLAG_NAMES = (
     "OBJECT_AUTHZ",
     "PROPERTY_AUTHZ",
@@ -28,7 +28,6 @@ FLAG_NAMES = (
     "DPOP",
     "BEHAVIOR_MODULE",
     "TRUST_ANY_XFF",
-    "TOKEN_IN_URL",
 )
 
 PLACEHOLDER_PREFIX = "CHANGE_ME_"
@@ -51,7 +50,6 @@ class Settings(BaseSettings):
     dpop: bool
     behavior_module: bool
     trust_any_xff: bool
-    token_in_url: bool
 
     # --- 2. Ngưỡng module hành vi (CLAUDE.md §9) ---
     kb1_failed_usernames_threshold: PositiveInt

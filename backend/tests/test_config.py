@@ -21,7 +21,6 @@ def test_env_example_is_before_profile(env):
         "DPOP": "off",
         "BEHAVIOR_MODULE": "off",
         "TRUST_ANY_XFF": "on",
-        "TOKEN_IN_URL": "on",
     }
 
 

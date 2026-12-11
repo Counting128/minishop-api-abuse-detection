@@ -79,8 +79,7 @@ def nav(page, name):
 def run(env: dict[str, str], browser_name: str, internal: str) -> None:
     dpop = env.get("DPOP", "off").lower() == "on"
     print("Profile:", " ".join(f"{k}={env.get(k)}" for k in
-                                ["OBJECT_AUTHZ", "PROPERTY_AUTHZ", "TOKEN_ROTATION", "DPOP", "TRUST_ANY_XFF",
-                                 "TOKEN_IN_URL"]))
+                                ["OBJECT_AUTHZ", "PROPERTY_AUTHZ", "TOKEN_ROTATION", "DPOP", "TRUST_ANY_XFF"]))
     customers = load_csv(REPO / "locust/users.csv")
     staff = {r["username"]: r for r in load_csv(REPO / "locust/staff_users.csv")}
     uname = "ui_" + uuid.uuid4().hex[:8]
@@ -281,6 +280,23 @@ def run(env: dict[str, str], browser_name: str, internal: str) -> None:
                 assert r.status_code == 401, f"refresh cũ sau logout: {r.status_code}"
         check("đăng xuất → xóa cookie, F5 vẫn ẩn danh, family bị thu hồi phía server", logout_flow)
         lctx.close()
+
+        # ===== KB3a: quảng cáo độc hại trộm token + bấm × exfil sang collector =====
+        kctx = mk()
+        kpage = new_page(kctx, "kb3a")
+
+        def kb3a_flow():
+            login_ui(kpage, customers[0]["username"], customers[0]["password"])
+            # Link chiến dịch ?kb3a; chờ GET /api/me để SDK độc hại hook được access token.
+            with kpage.expect_response(lambda r: r.url.endswith("/api/me") and r.status == 200):
+                kpage.goto(BASE + "/products?kb3a=1")
+            expect(kpage.locator(".kb3a-overlay")).to_be_visible(timeout=10000)
+            # Bấm × trông như đóng nhưng mở TAB MỚI sang collector kèm token trộm được trên ?t=.
+            with kpage.expect_popup() as pop:
+                kpage.locator(".kb3a-ad-close").click()
+            assert "/uu-dai" in pop.value.url and "t=" in pop.value.url, pop.value.url
+        check("KB3a: pop-up ?kb3a bật, bấm × mở tab exfil token qua ?t=", kb3a_flow)
+        kctx.close()
 
         # ===== Staff =====
         sctx = mk()

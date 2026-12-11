@@ -80,18 +80,25 @@ Access token là JWT stateless nên để thu hồi giữa chừng, mỗi reques
 - `POST /internal/lock`: đặt `user:locked` với TTL = thời gian khóa (mặc định `LOCK_DEFAULT_S=900s`, tự mở khi hết hạn), **và** nâng `revoke_after` lên hiện tại (watermark **vĩnh viễn, không TTL** — token cấp trước mốc chết luôn, kể cả sau khi hết khóa).
 - Server internal 8081 **không** phát `log_type:request` (tránh lẫn với traffic người dùng).
 
-## 8. KB3a — Referrer-Policy (§15.7)
+## 8. KB3a — Trộm & phát lại access token qua script quảng cáo độc hại (control: DPoP)
 
-- Khi `TOKEN_IN_URL=on` (Before), đặt header `Referrer-Policy: unsafe-url` để token rò qua `Referer` — đánh dấu `# INTENTIONAL-VULN (Before)`. After tắt cờ, không đặt header này.
-- Trang tấn công (trang tải ảnh từ Kali): xem `docs/scenarios.md`. Lưu ý trình duyệt áp policy theo trang HTML đang mở, không theo response JSON của API — chi tiết follow-up ở `docs/report-week1.md`.
-- **Đã cài:** `Referrer-Policy: unsafe-url` KHÔNG đặt ở `ReferrerPolicyMiddleware` của API (vô dụng, vì policy áp theo
-  trang HTML) mà đặt ở **Nginx cho đúng `location = /kb3a/`** theo cờ `TOKEN_IN_URL` — snippet
-  `deploy/nginx/snippets/referrer_${TOKEN_IN_URL}.conf` (on = unsafe-url; off = rỗng → mặc định trình duyệt). SPA
-  (`location /`) cố ý không đặt. Compose truyền `TOKEN_IN_URL` vào Nginx qua `NGINX_ENVSUBST_FILTER=TRUST_ANY_XFF|TOKEN_IN_URL`.
-  Trang nạn nhân: `frontend/public/kb3a/index.html` (Vite copy `public/` → `/kb3a/` trong image). Máy thu thập:
-  `attacks/kb3a_collector.py`.
-- `ReferrerPolicyMiddleware` của API vẫn còn (đặt header trên response API) nhưng không phải cơ chế KB3a; giữ để minh
-  họa "header ở sai tầng thì không có tác dụng" trong báo cáo.
+- **Kịch bản (bản tuần 9):** SPA bị nhúng một "SDK quảng cáo" độc hại (`frontend/src/kb3a/malicious-ad.tsx`, mô phỏng
+  dependency bị cài cắm / malvertising) chạy TRONG origin. Nó hook `window.fetch` để trộm access token trong bộ nhớ
+  (header `Authorization`), hiện pop-up quảng cáo, và khi nạn nhân bấm "×" thì mở TAB MỚI sang máy kẻ tấn công kèm
+  token trên query (`?t=`). Thu thập: `attacks/kb3a_collector.py` (đọc `?t=`, phát lại `GET /api/me`). Bật demo bằng
+  link `?kb3a` trên trang sản phẩm. (Bản cũ — token-in-URL rò qua `Referer` + trang tĩnh `/kb3a/`, cờ `TOKEN_IN_URL`,
+  `ReferrerPolicyMiddleware`, snippet `referrer_*.conf` — đã bỏ hẳn tuần 9 vì bị đánh giá là kịch bản không thực tế.)
+- **Vì sao in-memory không đủ:** access token cố ý chỉ nằm trong bộ nhớ (không localStorage, không URL) — chống được
+  đọc lại sau F5 và XSS-để-dành, nhưng KHÔNG chống mã đang chạy cùng origin: hook `fetch` vẫn lấy được token lúc app
+  gọi API. Cần nói rõ trong báo cáo: lưu token ở đâu KHÔNG phải lớp phòng thủ chống mã trong origin.
+- **Control quyết định = DPoP (RFC 9449).** Before (`DPOP=off`): token là Bearer, kẻ tấn công phát lại từ máy mình →
+  200. After (`DPOP=on`): token gắn `cnf.jkt` (vân tay khóa công khai của trình duyệt nạn nhân, khóa
+  `extractable=false` ở `src/api/dpop.ts`); kẻ tấn công có chuỗi token nhưng không có khóa riêng để ký proof → server
+  trả 401 (`app/auth.py` `get_current_user`, nhánh `claims.jkt`/`_proof_jkt`). KB3a không còn cờ/hạ tầng riêng.
+- **CSP là defense-in-depth, không phải lớp chặn chính:** CSP của SPA (`default-src 'self'`, trong
+  `deploy/nginx/templates/default.conf.template`) chặn nạp script bên thứ ba và mọi kênh exfil `fetch/img/form` sang
+  origin khác, nhưng KHÔNG chặn mã trong bundle `'self'` (dependency bị cài cắm) và KHÔNG chặn điều hướng top-level
+  (baseline không có `navigate-to`) — nên cú bấm × vẫn mang token sang Kali. DPoP mới làm token bị trộm thành vô dụng.
 
 ## 9. Luồng refresh phía frontend
 

@@ -40,8 +40,8 @@ python backend/tests/e2e/run_e2e.py [--base https://<IP> --log-dir /var/log/mini
 python backend/tests/e2e/run_ui.py && python backend/tests/e2e/run_ui_refresh_race.py
 ```
 
-Đổi Before/After: sửa cờ trong `.env` rồi `up -d` lại. `TRUST_ANY_XFF` và `TOKEN_IN_URL` ảnh hưởng cả Nginx lẫn API
-(realip / Referrer-Policy `/kb3a/`) nên đổi chúng thì `up -d --force-recreate nginx api`. Toàn bộ thao tác vận hành
+Đổi Before/After: sửa cờ trong `.env` rồi `up -d` lại. `TRUST_ANY_XFF` ảnh hưởng cả Nginx lẫn API
+(realip) nên đổi nó thì `up -d --force-recreate nginx api`. Toàn bộ thao tác vận hành
 (khóa, cert, blocklist, log, kiểm cổng): `docs/lab-setup.md`.
 
 ## 3. Cấu trúc repo
@@ -63,11 +63,11 @@ backend/
   scripts/seed.py      # dữ liệu mẫu + danh sách KB1
   tests/
 frontend/              # React + Vite SPA, menu theo role (docs/authz.md); Dockerfile build ra image Nginx
-  public/kb3a/         # trang nạn nhân KB3a (tĩnh, phục vụ tại /kb3a/)
+  src/kb3a/            # KB3a: "SDK quảng cáo" độc hại nhúng vào SPA (malvertising, bật bằng ?kb3a)
 common/dpop.py         # make_dpop_proof + DPoPKey (Locust & script tấn công dùng chung)
 deploy/
   docker-compose.yml
-  nginx/               # template + snippet realip on/off (TRUST_ANY_XFF) + referrer on/off (TOKEN_IN_URL, /kb3a/) + proxy_api (rate limit chỉ cho API), geo map chặn IP, certs/
+  nginx/               # template + snippet realip on/off (TRUST_ANY_XFF) + proxy_api (rate limit chỉ cho API), geo map chặn IP, certs/
   keys/                # cặp khóa EC ký token (gitignore)
   wazuh/               # bản gốc decoder/rule Wazuh (cài tay lên Wazuh Server, docs/lab-setup.md §9)
   gen-keys.sh gen-cert.sh
@@ -89,7 +89,6 @@ Before/After chuyển bằng cờ trong `.env`, **không** đổi bằng nhánh 
 | `DPOP` | off | on | Bắt buộc DPoP proof, token gắn với khóa client |
 | `BEHAVIOR_MODULE` | off | on | Bật module đếm hành vi và ghi sự kiện |
 | `TRUST_ANY_XFF` | on | off | Before: Nginx tin mọi `X-Forwarded-For` và uvicorn tin mọi proxy |
-| `TOKEN_IN_URL` | on | off | Before: chấp nhận access token qua query string `?access_token=` |
 
 Ngoài ra ở Before: tắt luật tùy chỉnh và active response trên Wazuh. KB3b chạy thêm trạng thái trung gian:
 `TOKEN_ROTATION=on`, `DPOP=off`.
@@ -181,5 +180,5 @@ nguồn ở đúng vị trí graph chỉ ra thay vì đọc lần lượt cả r
 3. Graph có thể cũ: khi kết quả lệch với code thì **code thắng**. Sau khi sửa code/docs đáng kể, chạy
    `/graphify . --update` (chỉ trích xuất lại file đổi). `graph.html` để xem trực quan trên trình duyệt.
 
-Trên Windows, đặt `PYTHONIOENCODING=utf-8` trước lệnh `graphify` (tên file/nhãn tiếng Việt). Trang
-`frontend/public/kb3a/index.html` hiện chưa có node semantic (lần trích xuất đầu bị dừng); `--update` sẽ thử lại.
+Trên Windows, đặt `PYTHONIOENCODING=utf-8` trước lệnh `graphify` (tên file/nhãn tiếng Việt). File KB3a mới
+`frontend/src/kb3a/malicious-ad.tsx` sẽ được graph nạp khi chạy `--update`.
