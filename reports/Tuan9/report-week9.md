@@ -1,0 +1,180 @@
+# Báo cáo tuần 9
+
+> **Đây là báo cáo sống của tuần 9.** Ghi lại những gì đã làm được và chưa làm được trong tuần.
+> Việc đang làm dở ngưng giữa chừng đều viết vào đây, rồi tiếp tục cập nhật cho đến khi xong. Việc đã xong giữ
+> lại để tổng kết (đánh dấu `[x]`), không xóa.
+>
+> Tuần 9 bắt đầu sau tuần 8 (`report-week8.md`). Bản đầu viết ngày 2026-12-11. Minh chứng (ảnh, log, clip) để ở
+> `reports/Tuan9/` và `reports/Video/`.
+>
+> **Quy ước ngày:** file này ghi ngày để theo dõi tiến độ. Báo cáo gửi cô (docx/pdf) và video **không ghi ngày**.
+
+## 1. Mục tiêu tuần
+
+1. **Quay lại toàn bộ video demo bằng Burp** theo góp ý của cô (§3). Cả bộ cùng một phong cách: Burp làm rõ
+   request tấn công, script chạy đủ số liệu, Wazuh Dashboard cho thấy cảnh báo và phản ứng.
+2. **Cập nhật báo cáo cuối kỳ** cho khớp code mới: KB3a bấm ×, khóa tài khoản trả 423, admin mở khóa, luật 100270,
+   demo bằng Burp (§4).
+3. Các việc còn lại từ kế hoạch tuần 8 (§2).
+
+## 2. Kế hoạch
+
+| # | Việc | Nguồn | Trạng thái |
+| --- | --- | --- | --- |
+| T1 | Commit phần code sửa ngày 6–7/12 (mở khóa, 423, 100270, KB3a bấm ×, `burp_dpop.py`) | Thread xử lý nhận xét của cô | [ ] |
+| T2 | Rebuild lab: `up -d --build` api + frontend, chép `minishop_rules.xml` lên Wazuh, restart manager | Như trên | [ ] |
+| T3 | Quay 5 KB + phần token/DPoP bằng Burp (§3) | Góp ý GVHD | [ ] |
+| T4 | Chụp lại/chụp thêm ảnh cho báo cáo cuối kỳ trong lúc quay (§4) | Đối chiếu báo cáo cuối kỳ | [ ] |
+| T5 | Sửa chữ báo cáo cuối kỳ: 3.9, 3.10, 4.3, 5.2, 6.2 + Hình 2.6 | Như trên | [ ] |
+| T6 | Sửa luật 100203: đổi mô tả "quá nhiều lần login sai", gộp cảnh báo theo tần suất (~26 cảnh báo/lượt KB2) | Báo cáo tuần 8, mục V | [ ] |
+| T7 | Luật tương quan KB1 "đăng nhập thành công từ IP đã bị gắn cờ" (nếu kịp, không thì ghi vào giới hạn) | Báo cáo tuần 8, mục V | [ ] |
+| T8 | Giải thích vì sao `/auth/refresh` After nhanh hơn Before | `KetQua_BeforeAfter.md` §6 | [ ] |
+| T9 | Viết lại script thuyết minh theo mốc thời gian của clip mới | Sau T3 | [ ] |
+| T10 | Slide final (lấy lại phần dùng được từ slide tuần 8) | Sau T3 | [ ] |
+
+## 3. Kịch bản quay video demo lab
+
+### 3.1. Chuẩn bị trước khi quay
+
+1. Code đã commit (T1) và lab đã rebuild (T2). Kiểm trên Dashboard có luật 100270 (Rules → tìm `100270`).
+2. Snapshot VM ở trạng thái sạch, lỡ tay thì quay lại nhanh.
+3. **Burp trên Kali:** Proxy nghe `127.0.0.1:8080`; trình duyệt nạn nhân và trình duyệt kẻ tấn công đi qua Burp. Cài
+   CA của Burp vào trình duyệt để xem được HTTPS.
+4. **Reset giữa các lượt:** xóa block IP còn treo (`active-responses.log` có `ADD` mà chưa `REMOVE`), mở khóa tài
+   khoản bị khóa, `seed.py` lại nếu role/đơn hàng đã bị đổi.
+5. Đổi trạng thái bằng cờ trong `.env` rồi `up -d` lại api (KB3a đổi `TOKEN_IN_URL` thì restart cả Nginx vì
+   Referrer-Policy nằm ở Nginx).
+6. Lệnh script chạy từ Kali trong thư mục repo:
+   `python3 attacks/kbX_....py --target https://192.168.50.30 --insecure`, thêm `--dpop` ở After.
+7. **Proof DPoP cho Burp (khi `DPOP=on`):** chạy `attacks/burp_dpop.py` cho đúng method + URL (+ `--token` để có
+   `ath`), dán header `DPoP:` vào Repeater. Proof chỉ dùng **một lần** và sống khoảng 60 s, nên sinh lại trước
+   mỗi lần Send (xem `python3 attacks/burp_dpop.py --help` để biết đúng tham số).
+
+**Cấu trúc chung mỗi clip** (cô dễ theo):
+
+1. **Mở đầu:** dòng chữ "KBx – tên – Before/After" + `grep` các cờ liên quan trong `.env`.
+2. **Request sạch trong Burp:** cho thấy cấu trúc request trước khi tấn công.
+3. **Tấn công:** Burp thao tác tay (điểm nhấn), script chạy đủ số liệu.
+4. **Kết quả:** Before thành công. After bị chặn + Dashboard lọc đúng rule id + log active response.
+
+Mỗi KB quay **2 clip riêng** (Before, After). Tên file: `KB1_Before.mp4`, `KB1_After.mp4`, …
+
+### 3.2. KB1 – Credential stuffing (điểm nhấn: X-Forwarded-For)
+
+| Cảnh | Before (`TRUST_ANY_XFF=on`, `BEHAVIOR_MODULE=off`) | After (`TRUST_ANY_XFF=off`, `BEHAVIOR_MODULE=on`) |
+| --- | --- | --- |
+| Burp | Repeater: `POST /auth/login` kèm `X-Forwarded-For: 1.2.3.4`, Send vài lần đổi IP (1.2.3.5, …). Mở log/Discover: `srcip` là IP giả | Gửi lại đúng request đó: log ghi **IP thật của Kali**, IP trong XFF bị bỏ |
+| (tùy chọn) Intruder | Pitchfork: payload 1 = IP trong XFF, payload 2 = cặp tài khoản; cột Status không có 403 | Không cần |
+| Script | `kb1_stuffing.py` → **5 tài khoản bị chiếm**, không IP nào bị chặn | `kb1_stuffing.py --dpop` → chỉ vào chỗ chuyển sang **403** (khoảng request 16) |
+| Wazuh | Không có `stuffing_suspect` | Cảnh báo **100210**, `active-responses.log` có `ADD`; `curl -k https://192.168.50.30/health` từ Kali trả 403 |
+
+Lời thoại ý chính: "Before tin XFF nên mỗi request như đến từ một IP khác, không ai bị chặn. After chỉ dùng IP thật
+của kết nối; sau 8 username không tồn tại từ một IP, module phát `stuffing_suspect`, Wazuh chặn IP cùng giây. Vẫn
+mất 1 tài khoản nằm trước ngưỡng, đây là giới hạn của phát hiện theo ngưỡng."
+
+Ảnh báo cáo lấy từ clip: Hình 5.1, 5.2, 5.3, 5.5 (có thể chụp lại cho đồng bộ, không bắt buộc).
+
+### 3.3. KB2 – BOLA (điểm nhấn: recon + khóa/mở khóa)
+
+| Cảnh | Before (`OBJECT_AUTHZ=off`, `BEHAVIOR_MODULE=off`) | After (`OBJECT_AUTHZ=on`, `BEHAVIOR_MODULE=on`, `DPOP=on`) |
+| --- | --- | --- |
+| Recon | Đăng nhập user `trang` qua trình duyệt, Burp HTTP history bắt `GET /api/orders/{id}` của chính mình | Như Before |
+| Burp | Repeater đổi `{id}` sang đơn người khác → **200**, thấy tên, địa chỉ, tổng tiền | Đổi `{id}` + sinh proof mới cho đúng URL → **404**. **Không** dùng lại proof cũ: sẽ ra 401 do DPoP, nhìn sai bản chất |
+| Script | `kb2_bola.py` → đọc **20/20** đơn lạ | `kb2_bola.py --dpop` → đơn lạ 404, vượt ngưỡng `bola_suspect` (5 đơn lạ) |
+| Wazuh | Không cảnh báo | **100220**, tài khoản bị khóa (log active response) |
+| Phần mới | – | `trang` đăng nhập đúng mật khẩu → **423** "…liên hệ CSKH…" (Burp + màn hình đăng nhập). Admin vào **Quản lý user** → cột Trạng thái "Đang bị khóa" → **Mở khóa**. Dashboard có **100270**. `trang` đăng nhập lại được, token cũ vẫn chết |
+| Cuối cảnh | – | `/api/orders/{id}/invoice` vẫn trả 200 cho đơn lạ: endpoint cố ý chưa sửa, minh họa phải kiểm quyền ở mọi endpoint |
+
+Ảnh báo cáo: Hình 5.6, 5.7, 5.8 (giữ nguyên được) + **3 ảnh mới**: màn hình 423, trang Quản lý user có nút Mở khóa,
+cảnh báo 100270.
+
+### 3.4. KB3a – Token lộ qua Referer (điểm nhấn: bấm × điều hướng, Burp thấy Referer)
+
+Chuẩn bị: Kali chạy `kb3a_collector.py` (cổng 8443, có `--cert/--key`); máy nạn nhân tin cert đó. Trình duyệt nạn
+nhân đi qua Burp.
+
+| Cảnh | Before (`TOKEN_IN_URL=on`, `DPOP=off`) | After (`TOKEN_IN_URL=off`, `DPOP=on`) |
+| --- | --- | --- |
+| Nạn nhân | Mở `https://192.168.50.30/kb3a/?access_token=<token TK2>` → trang shop có quảng cáo bên thứ ba | Mở lại đúng link |
+| Bấm × | Trình duyệt nhảy sang trang "ưu đãi" trên Kali | Như Before |
+| Burp | HTTP history: request điều hướng sang Kali có **`Referer: https://192.168.50.30/kb3a/?access_token=...`** | `Referer` chỉ còn **`https://192.168.50.30/`** |
+| Phát lại | Copy token → Repeater `GET /api/me` + `Authorization: Bearer <token>` → **200**, hồ sơ TK2. Terminal collector cũng in token + replay 200 | Không có token để phát lại. Nếu cố gửi `?access_token=` thì app trả 401 |
+
+Lời thoại: "Token lộ đúng lúc nạn nhân bấm × vì trình duyệt tự gắn Referer là nguyên URL đang xem. After bỏ token
+khỏi URL và bỏ `unsafe-url`, hai lớp cùng chặn. KB3a không có tín hiệu hành vi nên Wazuh không cảnh báo, đây là
+giới hạn đã nêu."
+
+Ảnh báo cáo: **chụp lại Hình 5.9 và 5.10** từ hai cảnh Burp ở trên.
+
+### 3.5. KB3b – Dùng lại refresh token (điểm nhấn: bắt request rồi thay token)
+
+| Cảnh | Before (`TOKEN_ROTATION=off`, `DPOP=off`) | Chỉ rotation (tùy chọn, `TOKEN_ROTATION=on`, `DPOP=off`) | After (`TOKEN_ROTATION=on`, `DPOP=on`) |
+| --- | --- | --- | --- |
+| Burp | Nạn nhân dùng web; HTTP history bắt `POST /auth/refresh`, copy cookie refresh | Như Before | Như Before |
+| Kẻ tấn công | Repeater gửi `POST /auth/refresh` kèm cookie của nạn nhân → **200**, có access token mới | Gửi cookie đã dùng → **401**, cả family bị khai tử, nạn nhân cũng bị đăng xuất; cảnh báo 100230 | Gửi cookie + proof ký bằng **khóa của kẻ tấn công** (`burp_dpop.py`) → **401** ngay ở bước kiểm DPoP (`jkt` không khớp) |
+| Nạn nhân | – | Mất phiên | **Vẫn giữ phiên**, dùng tiếp bình thường |
+| Wazuh | Không cảnh báo | 100230 | **100231** (chỉ cảnh báo, không gắn phản ứng) |
+
+Ảnh báo cáo: Hình 5.11–5.13, 5.20 giữ nguyên được.
+
+### 3.6. KB4 – Mass assignment (điểm nhấn: Burp thêm trường vào body)
+
+| Cảnh | Before (`PROPERTY_AUTHZ=off`) | After (`PROPERTY_AUTHZ=on`, `DPOP=on`) |
+| --- | --- | --- |
+| Burp | Customer sửa hồ sơ trên web, Intercept bắt `PATCH /api/me`, thêm `"role": "admin"` vào body rồi Forward | Như Before, kèm proof cho đúng `PATCH /api/me` (kẻ tấn công dùng chính tài khoản mình nên có khóa) |
+| Kết quả | **200**, role thành admin; `GET /api/orders/{id}` đọc được đơn người khác dù `OBJECT_AUTHZ=on` | **422**, trường `role` bị từ chối, role giữ customer |
+| Wazuh | **100261** nổ, `LOCK` tài khoản cùng giây | **100262** (chỉ cảnh báo) |
+| Phần mới | Đăng nhập lại đúng mật khẩu → **423** "liên hệ CSKH" (trước đây là 401) | – |
+
+Ảnh báo cáo: **chụp lại Hình 5.15** (423 thay cho 401, sửa cả chú thích). Hình 5.14, 5.16 giữ nguyên được.
+
+### 3.7. Phần "token chứa gì + DPoP" (theo gợi ý của cô: chiếu code)
+
+Thứ tự chiếu: token Before → token After → proof DPoP → code server kiểm → cảnh KB3b After bị 401.
+
+1. **Access token:** dán token vào tab JSON Web Token của Burp (hoặc jwt.io).
+   - Before: chỉ có `sub`, `jti`, `iat`, `exp`; **không chứa role** (role đọc từ DB mỗi request, nên KB4 có tác
+     dụng ngay).
+   - After: thêm `cnf: {"jkt": "..."}`, dấu vân tay khóa công khai của trình duyệt.
+   - Code: `backend/app/security.py` dòng 114–123 (`issue_access_token`).
+2. **DPoP proof** (header `DPoP` trong Burp): header có `typ: dpop+jwt`, `jwk`; claims có `htm`, `htu`, `iat`,
+   `jti`, `ath`.
+   - Code trình duyệt: `frontend/src/api/dpop.ts` dòng 45 (khóa `extractable=false`), 63–87 (`makeProof`).
+   - Code server: `backend/app/dpop.py` hàm `verify_proof` từ dòng 65; dòng 103 (htm/htu), 108 (iat 60 s), 112
+     (ath), 120 (jti chống phát lại).
+3. **Refresh token:** cookie chỉ là chuỗi ngẫu nhiên. Server lưu hash kèm `user_id`, `family_id`, `jkt` (có thể
+   chiếu `HGETALL` trong Redis).
+   - Code: `security.py` dòng 167–180 (`create_refresh_token`); `auth.py` dòng 270–296 (`refresh_key_mismatch`,
+     `refresh_reuse`) và 362–365 (kiểm `cnf.jkt`).
+
+> Số dòng lấy theo code ngày 5/12. Sau khi commit, mở lại file kiểm số dòng trước khi chụp.
+
+### 3.8. Thứ tự quay gợi ý
+
+1. Phần token/DPoP (chụp màn hình code, không cần lab).
+2. KB3a (cần cả trình duyệt nạn nhân + collector, dựng một lần quay luôn Before/After).
+3. KB1 → KB2 → KB4 (cần reset block IP / mở khóa giữa các clip).
+4. KB3b (cuối cùng, vì phải đổi `TOKEN_ROTATION` và `DPOP` qua ba trạng thái).
+
+### 3.9. Checklist sau khi quay
+
+- [ ] 10 clip KB (5 KB × Before/After) + clip token/DPoP trong `reports/Video/`
+- [ ] Mỗi clip thấy rõ cờ `.env`, request trong Burp, kết quả, rule id trên Dashboard
+- [ ] Dashboard ghi chú "UTC+7" khi đặt cạnh `active-responses.log` (UTC)
+- [ ] Đã chụp 6 ảnh cho báo cáo (§4)
+
+## 4. Ảnh cần cho báo cáo cuối kỳ
+
+| Ảnh | Việc | Lấy từ |
+| --- | --- | --- |
+| Hình 5.9 KB3a Before | Chụp lại | §3.4, Burp có Referer chứa token |
+| Hình 5.10 KB3a After | Chụp lại | §3.4, Referer chỉ còn origin |
+| Hình 5.15 KB4 đăng nhập sau khi bị khóa | Chụp lại, sửa chú thích 401 → 423 | §3.6 |
+| Mới: màn hình 423 "liên hệ CSKH" | Chụp thêm | §3.3 |
+| Mới: Quản lý user có cột Trạng thái + nút Mở khóa | Chụp thêm | §3.3 |
+| Mới: cảnh báo 100270 trên Dashboard | Chụp thêm | §3.3 |
+| Hình 2.6 Rò token qua Referer | Vẽ lại theo cú điều hướng khi bấm × | – |
+
+## 5. Nhật ký
+
+- 2026-12-11: tạo file, viết kế hoạch tuần và kịch bản quay video bằng Burp.
