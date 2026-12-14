@@ -41,7 +41,8 @@
   </rule>
 
   <!-- app.json, log_type=behavior: stuffing_suspect / login_fail_global / bola_suspect / refresh_reuse (module hành vi + rotation)
-       + refresh_key_mismatch / mass_assignment_attempt (H6 tuần 8: lần thử bị control chặn ở After).
+       + refresh_key_mismatch / mass_assignment_attempt (H6 tuần 8: lần thử bị control chặn ở After)
+       + stuffing_compromise / foreign_object_read / access_key_mismatch (tuần 9: tài khoản/dữ liệu/token đã lộ).
        Log behavior có cả "timestamp" lẫn "event_type" nên rule Suricata gốc 86600 (level 0, kiểm 2 field đó)
        bắt TRƯỚC 100100 -> phải nhận thêm cha 86600, nếu không log behavior không bao giờ ra alert.
        Không sửa rule gốc (bị ghi đè khi nâng cấp Wazuh). Đã kiểm wazuh-logtest 2026-10-21.
@@ -109,12 +110,23 @@
     <group>minishop_auth,brute_force,</group>
   </rule>
 
-  <!-- Tài khoản bị khóa. App KHÔNG tự khóa theo số lần sai: tài khoản chỉ bị khóa qua /internal/lock
-       (active response); login vào tài khoản đã khóa ghi login_result=locked. -->
-  <rule id="100203" level="10">
+  <!-- Đăng nhập vào tài khoản ĐANG BỊ KHÓA. App KHÔNG tự khóa theo số lần sai: tài khoản chỉ bị khóa qua /internal/lock
+       (active response 100212/100220/100261); login vào tài khoản đã khóa ghi login_result=locked.
+       T6 (tuần 9): trước là level 10 với mô tả "quá nhiều lần login sai" (sai bản chất) và nổ MỖI lần login, ~26 cảnh
+       báo mỗi lượt KB2 After. Nay hạ level 5 (ghi vết) và gộp theo tần suất ở 100205. -->
+  <rule id="100203" level="5">
     <if_sid>100120</if_sid>
     <field name="login_result">^locked$</field>
-    <description>Mini shop: tài khoản bị khóa user=$(username) — quá nhiều lần login sai</description>
+    <description>Mini shop: đăng nhập vào tài khoản đang bị khóa user=$(username) từ $(srcip)</description>
+    <group>minishop_auth,account_locked,</group>
+  </rule>
+
+  <!-- T6 (tuần 9): gộp 100203 — 5+ lần đăng nhập vào tài khoản bị khóa từ một IP trong 2 phút = kẻ tấn công cố quay lại
+       sau khi bị khóa. ignore=120: tối đa một cảnh báo mỗi 2 phút, tránh ngập Dashboard. -->
+  <rule id="100205" level="10" frequency="5" timeframe="120" ignore="120">
+    <if_matched_sid>100203</if_matched_sid>
+    <same_source_ip />
+    <description>Mini shop: 5+ lần đăng nhập vào tài khoản đang bị khóa trong 2 phút từ $(srcip)</description>
     <group>minishop_auth,account_locked,</group>
   </rule>
 
@@ -140,6 +152,22 @@
       <id>T1110.004</id>
     </mitre>
     <group>minishop_behavior,credential_stuffing,attack,</group>
+  </rule>
+
+  <!-- KB1 tuần 9 (nhận xét GVHD): tài khoản ĐÃ BỊ CHIẾM. Login thành công từ IP bị gắn cờ stuffing_suspect trong cùng
+       cửa sổ — kể cả login TRƯỚC lúc vượt ngưỡng (app truy ngược khi gắn cờ). Một sự kiện là đủ, mỗi (IP, user) một lần.
+       Không làm bằng luật tương quan thuần Wazuh: alert chỉ mang trường của sự kiện hiện tại, nên 100210 (user_id=null)
+       không biết tài khoản nào đã lộ để khóa. Active response: khóa tài khoản + thu hồi token (revoke_session.sh).
+       Giới hạn: vẫn dựa vào 100210, nên KB1 đánh chậm / rải IP (không nổ 100210) thì cũng không có sự kiện này. -->
+  <rule id="100212" level="12">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^stuffing_compromise$</field>
+    <description>KB1 CẢNH BÁO: Tài khoản bị chiếm — user=$(user_id) đăng nhập thành công từ IP đang dò credential stuffing $(srcip), khóa tài khoản</description>
+    <mitre>
+      <id>T1078</id>
+      <id>T1110.004</id>
+    </mitre>
+    <group>minishop_behavior,credential_stuffing,account_compromise,attack,</group>
   </rule>
 
   <!-- Tín hiệu phụ KB1 (tuần 4, điểm 3): tổng login sai TOÀN HỆ THỐNG vượt ngưỡng — bắt kiểu rải IP.
@@ -171,6 +199,20 @@
     <group>minishop_behavior,bola,attack,</group>
   </rule>
 
+  <!-- KB2 tuần 9: dữ liệu ĐÃ LỘ. Server vừa trả đơn của người khác cho một customer (GET /api/orders/{id} khi
+       OBJECT_AUTHZ=off, /invoice ở CẢ HAI trạng thái). Khác 100220 (đếm lần DÒ theo ngưỡng): mỗi lần lộ một cảnh báo,
+       không ngưỡng -> dò chậm không lách được. route phân biệt /{id} và /{id}/invoice. Chỉ cảnh báo, KHÔNG gắn active
+       response (khóa vẫn theo 100220) để không đổi số liệu KB2 đã đo. -->
+  <rule id="100221" level="12">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^foreign_object_read$</field>
+    <description>KB2 CẢNH BÁO: Lộ dữ liệu — user=$(user_id) đọc đơn #$(object_id) của user=$(owner_user_id) qua $(route) từ $(srcip)</description>
+    <mitre>
+      <id>T1530</id>
+    </mitre>
+    <group>minishop_behavior,bola,data_exposure,attack,</group>
+  </rule>
+
   <!-- ─── KB3: Token Theft — Refresh Token Reuse ─── -->
 
   <!-- security.py phát hiện refresh token reuse: token đã xoay mà vẫn có người dùng lại
@@ -194,6 +236,20 @@
     <if_sid>100130</if_sid>
     <field name="event_type">^refresh_key_mismatch$</field>
     <description>KB3 CẢNH BÁO: Refresh token bị đánh cắp dùng từ máy khác (không có/sai khóa DPoP) — family=$(family_id) user=$(user_id) từ $(srcip), đã chặn 401</description>
+    <mitre>
+      <id>T1550.001</id>
+    </mitre>
+    <group>minishop_behavior,token_theft,attack,</group>
+  </rule>
+
+  <!-- KB3a tuần 9 (đối xứng 100231): access token ĐÃ gắn khóa bị dùng không có proof, dùng như Bearer, hoặc proof ký
+       bằng khóa khác -> token bị trộm phát lại từ máy khác (collector Kali ở KB3a After). DPoP đã chặn (401) -> chỉ
+       cảnh báo, KHÔNG gắn active response (thu hồi sẽ đá nạn nhân ra). Before (DPOP=off) phát lại thành công và không
+       có sự kiện này: giới hạn đã nêu. -->
+  <rule id="100232" level="12">
+    <if_sid>100130</if_sid>
+    <field name="event_type">^access_key_mismatch$</field>
+    <description>KB3 CẢNH BÁO: Access token bị đánh cắp dùng từ máy khác (không có/sai khóa DPoP) — user=$(user_id) token=$(token_id) từ $(srcip), đã chặn 401</description>
     <mitre>
       <id>T1550.001</id>
     </mitre>

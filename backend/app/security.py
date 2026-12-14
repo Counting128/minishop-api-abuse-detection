@@ -6,6 +6,7 @@ KHÔNG ghi log ở đây; giá trị trả về là bí mật (refresh token th�
 """
 
 import hashlib
+import json
 import secrets
 import time
 import uuid
@@ -30,7 +31,8 @@ JWT_ALG = "ES256"
 #   jti_family:{jti}         string family_id (§15.4)               TTL access
 #   denylist:jti:{jti}       string "1"                             TTL access
 #   user:revoke_after:{uid}  string epoch giây
-#   user:locked:{uid}        string (tồn tại = đang khóa)
+#   user:locked:{uid}        string JSON {reason, rule_id, since} (tồn tại = đang khóa); TTL = khóa tạm,
+#                            không TTL = khóa đến khi admin mở (tuần 9). Bản cũ ghi "1" vẫn đọc được.
 
 
 def key_refresh(token_hash: str) -> str:
@@ -253,6 +255,57 @@ def is_access_revoked(r: redis.Redis, claims: AccessClaims) -> bool:
 
 def is_user_locked(r: redis.Redis, user_id: int) -> bool:
     return bool(r.exists(key_locked(user_id)))
+
+
+# Lý do khóa (tuần 9, mục 3): admin cần biết vì sao tài khoản bị khóa để xử lý đúng (bị chiếm thì bắt đổi mật khẩu,
+# leo quyền thì hạ role, dò BOLA thì cảnh cáo). Tập cố định: không có chuỗi tự do nào từ alert vào Redis/UI.
+LOCK_REASONS = frozenset({"account_compromise", "bola", "privilege_escalation", "unspecified"})
+
+
+@dataclass(frozen=True)
+class LockInfo:
+    reason: str
+    rule_id: str | None
+    since: int | None
+    # None = khóa đến khi admin mở (không TTL); số = giây còn lại của khóa tạm.
+    expires_in_s: int | None
+
+
+def lock_user(r: redis.Redis, user_id: int, *, ttl_s: int | None, reason: str, rule_id: str | None) -> int:
+    """Khóa đăng nhập + vô hiệu mọi token hiện có (revoke_after, không TTL, §15.5). ttl_s=None: khóa đến khi admin mở.
+    Trả mốc thời gian khóa (epoch giây)."""
+    if reason not in LOCK_REASONS:
+        raise ValueError(f"lý do khóa không hợp lệ: {reason!r}")
+    now = int(time.time())
+    value = json.dumps({"reason": reason, "rule_id": rule_id, "since": now})
+    with r.pipeline(transaction=True) as pipe:
+        pipe.set(key_locked(user_id), value, ex=ttl_s)
+        pipe.set(key_revoke_after(user_id), now)
+        pipe.execute()
+    return now
+
+
+def _parse_lock(raw: str | None, ttl: int) -> LockInfo | None:
+    if raw is None:
+        return None
+    try:
+        data = json.loads(raw)
+        reason = data["reason"] if data.get("reason") in LOCK_REASONS else "unspecified"
+        rule_id, since = data.get("rule_id"), data.get("since")
+    except (ValueError, TypeError, KeyError, AttributeError):
+        # Giá trị cũ "1" (trước tuần 9) hoặc hỏng: vẫn là đang khóa, chỉ không rõ lý do.
+        reason, rule_id, since = "unspecified", None, None
+    return LockInfo(reason=reason, rule_id=rule_id, since=since, expires_in_s=ttl if ttl > 0 else None)
+
+
+def get_lock_infos(r: redis.Redis, user_ids: list[int]) -> list[LockInfo | None]:
+    """Trạng thái khóa của nhiều user trong một lượt Redis (trang quản lý user của admin)."""
+    with r.pipeline(transaction=False) as pipe:
+        for uid in user_ids:
+            pipe.get(key_locked(uid))
+            pipe.ttl(key_locked(uid))
+        results = pipe.execute()
+    return [_parse_lock(results[i], results[i + 1]) for i in range(0, len(results), 2)]
 
 
 def is_refresh_revoked(r: redis.Redis, record: RefreshRecord) -> bool:

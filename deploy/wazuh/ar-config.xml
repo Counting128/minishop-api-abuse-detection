@@ -29,6 +29,13 @@
     <rules_id>100210</rules_id>
   </active-response>
 
+  <!-- KB1 (tuần 9): tài khoản đã bị chiếm trước ngưỡng → khóa tài khoản (kèm thu hồi token) -->
+  <active-response>
+    <command>revoke-session</command>
+    <location>local</location>
+    <rules_id>100212</rules_id>
+  </active-response>
+
   <!-- Hammering một endpoint → chặn IP 15 phút -->
   <active-response>
     <command>block-ip-nginx</command>

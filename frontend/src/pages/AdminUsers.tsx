@@ -1,8 +1,22 @@
 import { useEffect, useState } from "react";
 
-import { changeRole, listUsers, ROLES, unlockUser, type AdminUser, type Role } from "../api/endpoints";
+import { changeRole, listUsers, ROLES, unlockUser, type AdminUser, type LockInfo, type Role } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
-import { errorMessage, formatRole } from "../format";
+import { errorMessage, formatDate, formatLockReason, formatRole } from "../format";
+
+/** Lý do khóa, luật Wazuh gây khóa, lúc khóa, và khóa tạm hay đến khi admin mở (tuần 9). */
+function LockDetail({ lock }: { lock: LockInfo }) {
+  const until =
+    lock.expires_in_s === null ? "đến khi admin mở khóa" : `tự mở sau ${Math.ceil(lock.expires_in_s / 60)} phút`;
+  return (
+    <div className="muted">
+      {formatLockReason(lock.reason)}
+      {lock.rule_id && ` · luật ${lock.rule_id}`}
+      {lock.since && ` · lúc ${formatDate(lock.since)}`}
+      {` · ${until}`}
+    </div>
+  );
+}
 
 /** Quản lý user và role: chỉ admin. Đây là đường HỢP LỆ DUY NHẤT để đổi role (docs/authz.md §16.3). */
 export function AdminUsers() {
@@ -33,7 +47,7 @@ export function AdminUsers() {
     setError(null);
     try {
       const updated = await changeRole(user.id, role);
-      setUsers((prev) => prev!.map((u) => (u.id === user.id ? { ...updated, locked: u.locked } : u)));
+      setUsers((prev) => prev!.map((u) => (u.id === user.id ? { ...updated, locked: u.locked, lock: u.lock } : u)));
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -86,6 +100,7 @@ export function AdminUsers() {
                       <button type="button" onClick={() => onUnlock(u)}>
                         Mở khóa
                       </button>
+                      {u.lock && <LockDetail lock={u.lock} />}
                     </>
                   ) : (
                     <span className="muted">Hoạt động</span>

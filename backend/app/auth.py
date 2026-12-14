@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import behavior, dpop, logging_json, security
-from app.config import Settings, get_settings
+from app.config import get_settings
 from app.db import get_db
 from app.models import ROLES, User
 from app.routers.schemas import EMAIL_PATTERN, MeOut
@@ -226,6 +226,10 @@ def login(body: LoginBody, request: Request, response: Response, db: DbSession, 
         login_result="success",
         user_id=user.id,
     )
+    # KB1 (tuần 9): login thành công từ IP đang dò stuffing = tài khoản đã bị chiếm (stuffing_compromise).
+    src = _src_ip(request)
+    if get_settings().behavior_module and src is not None:
+        behavior.record_login_success(r, src_ip=src, user_id=user.id, request_id=_request_id(request))
     return token
 
 
@@ -324,24 +328,45 @@ def logout(request: Request, db: DbSession, r: Redis, refresh_token: RefreshCook
     return response
 
 
-def _extract_access_token(request: Request, settings: Settings) -> str | None:
-    # Access token CHỈ nhận qua header Authorization; KHÔNG bao giờ đọc từ query (?access_token=):
-    # token trên URL rò qua Referer/lịch sử/log nên app không hỗ trợ cách đó ở mọi trạng thái cờ.
+def _extract_access_token(request: Request) -> tuple[str, str] | None:
+    """Trả (scheme viết thường, token) từ header Authorization, hoặc None.
+
+    Access token CHỈ nhận qua header Authorization; KHÔNG bao giờ đọc từ query (?access_token=):
+    token trên URL rò qua Referer/lịch sử/log nên app không hỗ trợ cách đó ở mọi trạng thái cờ."""
     header = request.headers.get("authorization")
     if header is None:
         return None
     scheme, _, value = header.partition(" ")
-    # DPOP=on chỉ nhận scheme DPoP: token gắn khóa không được dùng như Bearer (RFC 9449 §7.1).
-    if scheme.lower() != ("dpop" if settings.dpop else "bearer"):
-        return None
-    return value.strip() or None
+    value = value.strip()
+    return (scheme.lower(), value) if value else None
+
+
+def _log_access_key_mismatch(request: Request, claims: security.AccessClaims) -> None:
+    """Sự kiện access_key_mismatch (tuần 9, đối xứng refresh_key_mismatch): access token ĐÃ gắn khóa (cnf.jkt) được
+    dùng không kèm proof, dùng như Bearer, hoặc kèm proof hợp lệ nhưng ký bằng khóa KHÁC. Trình duyệt thật luôn ký
+    proof bằng khóa của nó, nên đây là token bị trộm đem phát lại từ máy khác (KB3a After). DPoP đã chặn (401):
+    chỉ ghi để Wazuh cảnh báo (100232), không thu hồi phiên của nạn nhân. Ghi ở mọi trạng thái BEHAVIOR_MODULE."""
+    logging_json.log_behavior(
+        request_id=_request_id(request),
+        src_ip=_src_ip(request),
+        event_type="access_key_mismatch",
+        user_id=claims.user_id,
+        token_id=claims.jti,
+        count=1,
+        window_s=0,
+        threshold=1,
+    )
 
 
 def get_current_user(request: Request, db: DbSession, r: Redis) -> User:
     settings = get_settings()
-    raw = _extract_access_token(request, settings)
-    if not raw:
+    parsed = _extract_access_token(request)
+    # DPOP=on chỉ nhận scheme DPoP: token gắn khóa không được dùng như Bearer (RFC 9449 §7.1). Scheme Bearer vẫn được
+    # kiểm chữ ký bên dưới, CHỈ để ghi access_key_mismatch nếu đó là token đã gắn khóa; kết quả vẫn là 401.
+    allowed = ("dpop", "bearer") if settings.dpop else ("bearer",)
+    if parsed is None or parsed[0] not in allowed:
         raise _unauthorized()
+    scheme, raw = parsed
     try:
         claims = security.verify_access_token(raw)
     except security.InvalidToken:
@@ -357,8 +382,16 @@ def get_current_user(request: Request, db: DbSession, r: Redis) -> User:
         raise _unauthorized()
     if settings.dpop:
         # Token phải gắn khóa (cnf.jkt) và proof phải ký bằng đúng khóa đó, cho đúng token này (ath).
-        # Token bị lộ dùng ở máy khác rơi vào đây: log request vẫn có user_id/token_id ở trên → Wazuh thấy.
-        if claims.jkt is None or _proof_jkt(request, r, access_token=raw) != claims.jkt:
+        # Token cấp lúc DPOP=off (không có jkt) bị từ chối nhưng không phải bằng chứng bị trộm: không ghi sự kiện.
+        if claims.jkt is None:
+            raise _unauthorized()
+        # Token gắn khóa mà dùng như Bearer hoặc thiếu header DPoP: máy phát lại không có khóa (KB3a After).
+        if scheme != "dpop" or request.headers.get("dpop") is None:
+            _log_access_key_mismatch(request, claims)
+            raise _unauthorized()
+        # Proof có mặt nhưng hỏng (lệch giờ, jti lặp) -> _proof_jkt ném 401, không ghi: có thể là lỗi client thật.
+        if _proof_jkt(request, r, access_token=raw) != claims.jkt:
+            _log_access_key_mismatch(request, claims)
             raise _unauthorized()
     user = db.get(User, claims.user_id)
     if user is None:

@@ -23,8 +23,8 @@ LOG_FILENAME = "app.json"
 AUTH_ACTIONS = frozenset({"login", "refresh", "logout", "register"})
 LOGIN_RESULTS = frozenset({"success", "wrong_password", "unknown_user", "locked", "invalid_dpop"})
 BEHAVIOR_EVENTS = frozenset(
-    {"stuffing_suspect", "login_fail_global", "bola_suspect", "refresh_reuse", "refresh_key_mismatch",
-     "mass_assignment_attempt"}
+    {"stuffing_suspect", "stuffing_compromise", "login_fail_global", "bola_suspect", "foreign_object_read",
+     "refresh_reuse", "refresh_key_mismatch", "access_key_mismatch", "mass_assignment_attempt"}
 )
 # Sự kiện gắn với một family refresh token (bắt buộc có family_id).
 FAMILY_EVENTS = frozenset({"refresh_reuse", "refresh_key_mismatch"})
@@ -154,9 +154,13 @@ def log_behavior(
     owned_count: int | None = None,
     family_id: str | None = None,
     rejected_fields: list[str] | None = None,
+    object_id: int | None = None,
+    owner_user_id: int | None = None,
+    route: str | None = None,
 ) -> None:
     """owned_count bắt buộc với bola_suspect, family_id bắt buộc với refresh_reuse / refresh_key_mismatch,
-    rejected_fields bắt buộc với mass_assignment_attempt (CLAUDE.md §8, docs/log-format.md)."""
+    rejected_fields bắt buộc với mass_assignment_attempt, object_id + owner_user_id + route bắt buộc với
+    foreign_object_read (CLAUDE.md §8, docs/log-format.md)."""
     if event_type not in BEHAVIOR_EVENTS:
         raise ValueError(f"event_type không hợp lệ: {event_type!r}")
     if (owned_count is not None) != (event_type == "bola_suspect"):
@@ -165,6 +169,12 @@ def log_behavior(
         raise ValueError("family_id bắt buộc với refresh_reuse/refresh_key_mismatch và chỉ dùng cho hai loại này")
     if (rejected_fields is not None) != (event_type == "mass_assignment_attempt"):
         raise ValueError("rejected_fields bắt buộc với mass_assignment_attempt và chỉ dùng cho mass_assignment_attempt")
+    object_fields = (object_id, owner_user_id, route)
+    if event_type == "foreign_object_read":
+        if any(v is None for v in object_fields):
+            raise ValueError("object_id, owner_user_id, route bắt buộc với foreign_object_read")
+    elif any(v is not None for v in object_fields):
+        raise ValueError("object_id, owner_user_id, route chỉ dùng cho foreign_object_read")
 
     fields: dict[str, Any] = {
         "event_type": event_type,
@@ -182,6 +192,9 @@ def log_behavior(
         # Chuỗi "a,b" thay vì mảng JSON: luật Wazuh so field dạng chuỗi. Chỉ là tên cột (tập hữu hạn của
         # model User), không phải giá trị client gửi, nên không cần cắt.
         fields["rejected_fields"] = ",".join(sorted(rejected_fields))
+    if event_type == "foreign_object_read":
+        # route là MẪU route của FastAPI (vd "/api/orders/{id}/invoice"), không phải path thật.
+        fields.update(object_id=object_id, owner_user_id=owner_user_id, route=route)
     _write("behavior", request_id, src_ip, fields)
 
 

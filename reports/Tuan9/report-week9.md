@@ -26,11 +26,12 @@
 | T3 | Quay 5 KB + phần token/DPoP bằng Burp (§3) | Góp ý GVHD | [ ] |
 | T4 | Chụp lại/chụp thêm ảnh cho báo cáo cuối kỳ trong lúc quay (§4) | Đối chiếu báo cáo cuối kỳ | [ ] |
 | T5 | Sửa chữ báo cáo cuối kỳ: 3.9, 3.10, 4.3, 5.2, 6.2 + Hình 2.6 | Như trên | [ ] |
-| T6 | Sửa luật 100203: đổi mô tả "quá nhiều lần login sai", gộp cảnh báo theo tần suất (~26 cảnh báo/lượt KB2) | Báo cáo tuần 8, mục V | [ ] |
-| T7 | Luật tương quan KB1 "đăng nhập thành công từ IP đã bị gắn cờ" (nếu kịp, không thì ghi vào giới hạn) | Báo cáo tuần 8, mục V | [ ] |
+| T6 | Sửa luật 100203: đổi mô tả "quá nhiều lần login sai", gộp cảnh báo theo tần suất (~26 cảnh báo/lượt KB2) | Báo cáo tuần 8, mục V | Code xong (100203 level 5 + 100205 gộp), chờ cài lab |
+| T7 | Luật tương quan KB1 "đăng nhập thành công từ IP đã bị gắn cờ" (nếu kịp, không thì ghi vào giới hạn) | Báo cáo tuần 8, mục V | Code xong bằng sự kiện app `stuffing_compromise` + 100212 khóa tài khoản (§5), chờ cài lab |
 | T8 | Giải thích vì sao `/auth/refresh` After nhanh hơn Before | `KetQua_BeforeAfter.md` §6 | [ ] |
 | T9 | Viết lại script thuyết minh theo mốc thời gian của clip mới | Sau T3 | [ ] |
 | T10 | Slide final (lấy lại phần dùng được từ slide tuần 8) | Sau T3 | [ ] |
+| T11 | Luật "đã lộ" theo nhận xét của cô: KB1 100212, KB2 100221, KB3a 100232 (gói A, §5) | Nhận xét GVHD | Code + test xong, chờ cài lab và quay lại clip After |
 
 ## 3. Kịch bản quay video demo lab
 
@@ -104,8 +105,8 @@ nhân đi qua Burp. Nạn nhân ĐÃ đăng nhập (TK2) để SPA có access to
 Lời thoại: "Quảng cáo độc hại chạy ngay trong trang shop nên dù token chỉ nằm trong bộ nhớ, nó vẫn hook `fetch`
 lấy được; bấm × là mở tab mang token sang máy kẻ tấn công. Before token là Bearer nên phát lại được. After token
 gắn với khóa không xuất được của trình duyệt (DPoP): kẻ tấn công có chuỗi token nhưng không có khóa để ký, phát
-lại 401 — token bị trộm thành vô dụng. KB3a không có tín hiệu hành vi nên Wazuh không cảnh báo; lớp chặn là
-control DPoP, đây là giới hạn đã nêu."
+lại 401 — token bị trộm thành vô dụng, và lần phát lại đó sinh cảnh báo 100232 (`access_key_mismatch`). Before thì
+phát lại thành công và không có tín hiệu nào: đây là giới hạn đã nêu, lớp chặn thật là control DPoP."
 
 Ảnh báo cáo: **chụp lại Hình 5.9** (Burp: request `?t=` sang Kali + pop-up trên trang sản phẩm) và **Hình 5.10**
 (After: phát lại Bearer trả 401 trong Repeater + terminal collector).
@@ -175,11 +176,61 @@ Thứ tự chiếu: token Before → token After → proof DPoP → code server 
 | Hình 5.10 KB3a After | Chụp lại | §3.4, phát lại Bearer trả 401 (DPoP) |
 | Hình 5.15 KB4 đăng nhập sau khi bị khóa | Chụp lại, sửa chú thích 401 → 423 | §3.6 |
 | Mới: màn hình 423 "liên hệ CSKH" | Chụp thêm | §3.3 |
-| Mới: Quản lý user có cột Trạng thái + nút Mở khóa | Chụp thêm | §3.3 |
+| Mới: Quản lý user có cột Trạng thái (lý do + luật + "đến khi admin mở khóa") + nút Mở khóa | Chụp thêm | §3.3, hoặc KB1 After (100212) |
 | Mới: cảnh báo 100270 trên Dashboard | Chụp thêm | §3.3 |
 | Hình 2.6 Trộm token qua quảng cáo độc hại + DPoP | Vẽ lại: hook fetch → bấm × mở tab `?t=` → phát lại Before 200 / After 401 | – |
 
-## 5. Nhật ký
+## 5. Gói A: luật "đã lộ" theo nhận xét của cô (2026-12-13)
+
+Nhận xét: đã có mở khóa tài khoản từ trang admin, nhưng phía Wazuh chưa có luật nào báo khi trong các KB có thứ **đã lộ**
+và bị kẻ tấn công lấy được. Các luật cũ chỉ báo **lần thử** (dò quá ngưỡng, dùng lại token, thử leo quyền).
+
+| KB | Đã lộ | Sự kiện app (mới) | Luật | Phản ứng |
+| --- | --- | --- | --- | --- |
+| KB1 After | Tài khoản bị chiếm **trước** ngưỡng 8 username | `stuffing_compromise`: lúc IP bị gắn cờ, truy ngược login thành công từ IP đó | **100212** (12) | **Khóa tài khoản** + thu hồi token (`revoke_session.sh`) |
+| KB2 | Đơn của người khác đã trả 200 (`/{id}` khi `OBJECT_AUTHZ=off`, `/invoice` luôn); cần `BEHAVIOR_MODULE=on` nên trong video chỉ thấy ở After (`/invoice`) | `foreign_object_read` (kèm `object_id`, `owner_user_id`, `route`) | **100221** (12) | Chỉ cảnh báo (khóa vẫn theo 100220, giữ số liệu đã đo) |
+| KB3a After | Token bị trộm phát lại từ Kali (bị DPoP chặn 401) | `access_key_mismatch` | **100232** (12) | Chỉ cảnh báo (không đá nạn nhân) |
+| T6 | ~26 cảnh báo "tài khoản bị khóa" mỗi lượt KB2 | – | 100203 hạ level 5, **100205** gộp 5 lần/2 phút | Chỉ cảnh báo |
+
+Ma trận phản ứng theo độ tin cậy: `docs/wazuh-response.md`. Chi tiết sự kiện: `docs/behavior-module.md` §5,
+`docs/log-format.md`. Test: `test_behavior.py`, `test_dpop_server.py`, `test_logging_json.py`, `test_wazuh_rules.py`,
+`test_wazuh_ar_scripts.py` (352 pass).
+
+**Bổ sung sau rà soát "giống doanh nghiệp" (2026-12-14):**
+- **Khóa đến khi admin mở cho tín hiệu chắc chắn.** Trước đây mọi lần khóa tự mở sau 15 phút: KB1 kẻ tấn công có mật
+  khẩu đăng nhập lại được, KB4 còn tệ hơn vì role vẫn là `admin`. Nay `/internal/lock` có `permanent`; 100212 và 100261
+  khóa đến khi admin mở, 100220 (theo ngưỡng) vẫn khóa 15 phút. Số liệu đã đo không đổi.
+- **Lý do khóa.** Redis lưu `{reason, rule_id, since}`; trang Quản lý user hiện ví dụ "Tài khoản bị chiếm (credential
+  stuffing) · luật 100212 · lúc … · đến khi admin mở khóa". Nên chụp màn hình này cho báo cáo (thay ảnh "Quản lý user có
+  nút Mở khóa" ở §4).
+- KB4: active response không trả role về; admin hạ role thủ công trước khi mở khóa (ghi trong giới hạn).
+- Test: 357 pass.
+
+**Việc còn lại trên lab:**
+1. `up -d --build api frontend` (code app + trang Quản lý user mới).
+2. Chép `minishop_rules.xml` vào `local_rules.xml`, thêm khối `<active-response>` 100212 từ `ar-config.xml` vào
+   `ossec.conf` trên Wazuh Server, chép `revoke_session.sh` mới sang agent Web Server; `wazuh-logtest` với một dòng
+   mỗi loại sự kiện mới, rồi `systemctl restart wazuh-manager` (Thiện).
+3. Khi quay các clip After: **KB1 After** thêm cảnh 100212, dòng `LOCK` trong `active-responses.log`, chủ tài khoản đăng
+   nhập nhận 423, admin mở khóa; **KB2 After** thêm 100221 ở cảnh cuối `/invoice`; **KB3a After** thêm 100232 khi phát lại
+   bị 401. Các clip Before **không đổi**: profile Before có `BEHAVIOR_MODULE=off`, `DPOP=off` nên không sinh sự kiện mới.
+   Chỉ clip KB4 Before: nếu Dashboard có lộ cảnh báo 100203 (đăng nhập lại nhận 423) thì đó là mô tả/mức cũ
+   ("quá nhiều lần login sai", mức 10); không cần quay lại, cắt khung đó hoặc không nhắc tới.
+4. Đo lại dòng KB1 After của bảng 10 lượt (`reports/Tuan8/KetQua_BeforeAfter.md`): "1 tài khoản mỗi lượt, rồi bị khóa".
+
+Lời thoại KB1 After (thay câu cuối): "Vẫn mất 1 tài khoản nằm trước ngưỡng, nhưng ngay lúc IP bị gắn cờ, hệ thống truy
+ngược các lần đăng nhập thành công từ IP đó, Wazuh nổ 100212 và khóa tài khoản, thu hồi mọi phiên của kẻ tấn công. Chủ
+tài khoản đăng nhập sẽ được báo liên hệ CSKH."
+
+**Giới hạn (đưa vào báo cáo):** 100212 vẫn dựa vào 100210 nên đánh chậm / rải IP không nổ; người thật chung NAT có thể bị
+khóa nhầm (admin mở khóa). 100232 chỉ có ở After; Before phát lại thành công mà không có tín hiệu.
+
+**Hướng phát triển (báo cáo, không làm để video không dài):** gửi email/SMS báo khách khi tài khoản bị khóa vì đã lộ;
+bắt đổi mật khẩu (và thu hồi mọi phiên) trước khi dùng lại sau khi admin mở khóa — thiếu bước này thì kẻ tấn công có
+mật khẩu vẫn đăng nhập lại được sau khi mở khóa; MFA / xác minh thêm khi đăng nhập từ IP lạ; kiểm mật khẩu đã lộ
+(kiểu HIBP); SRI + quét dependency cho frontend (gốc của KB3a); tạo ticket SOC tự động từ cảnh báo.
+
+## 6. Nhật ký
 
 - 2026-12-11: tạo file, viết kế hoạch tuần và kịch bản quay video bằng Burp.
 - 2026-12-11: đổi bản chất KB3a từ "rò token qua Referer (trang tĩnh `/kb3a/`, cờ `TOKEN_IN_URL`)" sang "SDK quảng
@@ -188,3 +239,7 @@ Thứ tự chiếu: token Before → token After → proof DPoP → code server 
   và snippet `referrer_*.conf`, thêm `frontend/src/kb3a/malicious-ad.tsx`, viết lại `attacks/kb3a_collector.py`,
   cập nhật `scenarios.md` + `token-design.md` §8 + CLAUDE.md. **Việc còn lại:** rebuild lab, quay lại §3.4 và chụp
   lại Hình 5.9 / 5.10 / 2.6 theo kịch bản mới.
+- 2026-12-13: gói A theo nhận xét của cô (§5): sự kiện `stuffing_compromise`, `foreign_object_read`,
+  `access_key_mismatch`; luật 100212 (khóa tài khoản), 100221, 100232; sửa 100203 + thêm 100205 (T6). Code + test xong,
+  chưa cài lab, chưa quay lại clip.
+- 2026-12-14: khóa `permanent` cho 100212/100261 + lưu và hiện lý do khóa trên trang admin. Chưa cài lab.

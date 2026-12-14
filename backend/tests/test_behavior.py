@@ -230,3 +230,103 @@ def test_redis_error_does_not_break_requests(api_client, env, seeded, log_file, 
     assert api_client.get(f"/api/orders/{bob_order.id}", headers=bearer(token)).status_code == 200
     assert api_client.get(f"/api/orders/{bob_order.id}/invoice", headers=bearer(token)).status_code == 200
     assert api_client.get(f"/api/orders/{MISSING_IDS[0]}", headers=bearer(token)).status_code == 404
+
+
+# --- KB1: stuffing_compromise (tuần 9) — tài khoản đã đăng nhập thành công từ IP đang dò stuffing ---
+
+
+def test_kb1_account_compromised_before_threshold_is_reported(api_client, env, seeded, log_file):
+    """Đúng tình huống KB1 After: script trúng một tài khoản TRƯỚC khi IP vượt ngưỡng 8 username không tồn tại."""
+    env(BEHAVIOR_MODULE="on")
+    login(api_client, "alice")
+    for i in range(7):
+        login_fail(api_client, f"khong-ton-tai-{i}")
+    assert behavior_lines(log_file, "stuffing_compromise") == []
+
+    for i in range(7, 12):
+        login_fail(api_client, f"khong-ton-tai-{i}")
+
+    [event] = behavior_lines(log_file, "stuffing_compromise")
+    assert event["user_id"] == seeded.users["alice"].id
+    assert event["src_ip"] == "testclient"
+    assert (event["count"], event["window_s"], event["threshold"]) == (1, 600, 1)
+    assert event["token_id"] is None
+
+
+def test_kb1_login_success_after_flag_is_reported_once(api_client, env, seeded, log_file):
+    env(BEHAVIOR_MODULE="on")
+    for i in range(8):
+        login_fail(api_client, f"khong-ton-tai-{i}")
+
+    login(api_client, "bob")
+    login(api_client, "bob")  # cùng (IP, user) trong cửa sổ: không ghi lặp
+
+    [event] = behavior_lines(log_file, "stuffing_compromise")
+    assert event["user_id"] == seeded.users["bob"].id
+
+
+def test_kb1_success_without_stuffing_is_not_reported(api_client, env, log_file):
+    """Người dùng thật: đăng nhập thành công, gõ nhầm vài username, IP không bị gắn cờ -> không có gì."""
+    env(BEHAVIOR_MODULE="on")
+    login(api_client, "alice")
+    for i in range(7):
+        login_fail(api_client, f"khong-ton-tai-{i}")
+    login(api_client, "bob")
+
+    assert behavior_lines(log_file, "stuffing_compromise") == []
+
+
+def test_kb1_compromise_not_tracked_when_module_off(api_client, env, fake_redis, log_file):
+    env(BEHAVIOR_MODULE="off")
+    login(api_client, "alice")
+    for i in range(10):
+        login_fail(api_client, f"khong-ton-tai-{i}")
+
+    assert behavior_lines(log_file, "stuffing_compromise") == []
+    assert list(fake_redis.scan_iter("behavior:kb1_ok:*")) == []
+
+
+# --- KB2: foreign_object_read (tuần 9) — dữ liệu đơn của người khác đã thực sự trả ra ---
+
+
+def test_kb2_before_each_leaked_order_is_reported(api_client, env, seeded, log_file):
+    env(BEHAVIOR_MODULE="on")  # OBJECT_AUTHZ=off
+    token = login(api_client, "alice")
+    bob_order = seeded.orders["bob"][0]
+
+    assert api_client.get(f"/api/orders/{bob_order.id}", headers=bearer(token)).status_code == 200
+
+    [event] = behavior_lines(log_file, "foreign_object_read")
+    assert event["user_id"] == seeded.users["alice"].id and event["token_id"]
+    assert event["object_id"] == bob_order.id
+    assert event["owner_user_id"] == seeded.users["bob"].id
+    assert event["route"] == "/api/orders/{id}"
+    assert (event["count"], event["window_s"], event["threshold"]) == (1, 0, 1)
+
+
+def test_kb2_after_only_invoice_leaks(api_client, env, seeded, log_file):
+    """After: GET /{id} bị 404 (không lộ, không có sự kiện); /invoice cố ý không kiểm quyền nên vẫn lộ và vẫn báo."""
+    env(BEHAVIOR_MODULE="on", OBJECT_AUTHZ="on")
+    token = login(api_client, "alice")
+    bob_order = seeded.orders["bob"][0]
+
+    assert api_client.get(f"/api/orders/{bob_order.id}", headers=bearer(token)).status_code == 404
+    assert behavior_lines(log_file, "foreign_object_read") == []
+
+    assert api_client.get(f"/api/orders/{bob_order.id}/invoice", headers=bearer(token)).status_code == 200
+    [event] = behavior_lines(log_file, "foreign_object_read")
+    assert event["route"] == "/api/orders/{id}/invoice"
+
+
+def test_kb2_own_missing_staff_and_module_off_not_reported(api_client, env, seeded, log_file):
+    env(BEHAVIOR_MODULE="on")
+    alice, sam = login(api_client, "alice"), login(api_client, "sam")
+    bob_order = seeded.orders["bob"][0]
+
+    api_client.get(f"/api/orders/{seeded.orders['alice'][0].id}", headers=bearer(alice))
+    api_client.get(f"/api/orders/{MISSING_IDS[0]}/invoice", headers=bearer(alice))
+    api_client.get(f"/api/orders/{bob_order.id}", headers=bearer(sam))
+    env(BEHAVIOR_MODULE="off")
+    api_client.get(f"/api/orders/{bob_order.id}", headers=bearer(alice))
+
+    assert behavior_lines(log_file, "foreign_object_read") == []

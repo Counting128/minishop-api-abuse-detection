@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import behavior
+from app import behavior, logging_json
 from app.auth import CurrentUser, require_role
 from app.config import get_settings
 from app.db import get_db
@@ -76,6 +76,29 @@ def _track_bola(
     )
 
 
+def _log_foreign_read(request: Request, user: User, order: Order) -> None:
+    """KB2 (tuần 9): server SẮP TRẢ đơn của người khác cho một customer = dữ liệu đã lộ (foreign_object_read).
+
+    Khác bola_suspect (đếm lần DÒ theo ngưỡng, kể cả 404): sự kiện này chỉ ghi khi dữ liệu thực sự ra ngoài, mỗi
+    lần một dòng, không ngưỡng -> dò chậm cũng không lách được. Người dùng thật không gây ra (frontend chỉ hiện đơn
+    của chính họ). Ghi khi BEHAVIOR_MODULE=on như _track_bola; role xử lý đơn được phép xem nên không ghi."""
+    if not get_settings().behavior_module or user.role in ORDER_STAFF_ROLES or order.user_id == user.id:
+        return
+    logging_json.log_behavior(
+        request_id=request.state.request_id,
+        src_ip=request.client.host if request.client else None,
+        event_type="foreign_object_read",
+        user_id=user.id,
+        token_id=getattr(request.state, "token_id", None),
+        count=1,
+        window_s=0,
+        threshold=1,
+        object_id=order.id,
+        owner_user_id=order.user_id,
+        route=request.scope["route"].path,
+    )
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_order(body: OrderCreate, user: Customer, db: DbSession) -> OrderOut:
     ids = [item.product_id for item in body.items]
@@ -130,6 +153,7 @@ def get_order(id: int, user: CurrentUser, db: DbSession, r: Redis, request: Requ
     # INTENTIONAL-VULN (Before): OBJECT_AUTHZ=off → user đã đăng nhập đọc được đơn của người khác
     # chỉ bằng cách đổi {id} (BOLA, KB2). Module hành vi phát hiện, không phải code này.
 
+    _log_foreign_read(request, user, order)
     return OrderOut.model_validate(order)
 
 
@@ -144,6 +168,7 @@ def get_invoice(id: int, user: CurrentUser, db: DbSession, r: Redis, request: Re
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found")
 
+    _log_foreign_read(request, user, order)
     return InvoiceOut(
         order_id=order.id,
         status=order.status,

@@ -7,6 +7,7 @@ Tuần 9 (nhận xét demo KB2): danh sách user kèm trạng thái khóa + POST
 mở khóa tài khoản bị active response khóa (thay vì chờ hết LOCK_DEFAULT_S).
 """
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 import redis
@@ -18,7 +19,7 @@ from app import logging_json, security
 from app.auth import _request_id, _src_ip, log_role_change, require_role
 from app.db import get_db
 from app.models import User
-from app.routers.schemas import AdminUserOut, MeOut, RoleUpdate
+from app.routers.schemas import AdminUserOut, LockOut, MeOut, RoleUpdate
 from app.security import get_redis
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -28,18 +29,19 @@ Admin = Annotated[User, Depends(require_role("admin"))]
 Redis = Annotated[redis.Redis, Depends(get_redis)]
 
 
-def _admin_view(user: User, locked: bool) -> AdminUserOut:
-    return AdminUserOut(**MeOut.model_validate(user).model_dump(), locked=locked)
+def _admin_view(user: User, lock: security.LockInfo | None) -> AdminUserOut:
+    lock_out = None
+    if lock is not None:
+        since = datetime.fromtimestamp(lock.since, UTC) if lock.since is not None else None
+        lock_out = LockOut(reason=lock.reason, rule_id=lock.rule_id, since=since, expires_in_s=lock.expires_in_s)
+    return AdminUserOut(**MeOut.model_validate(user).model_dump(), locked=lock is not None, lock=lock_out)
 
 
 @router.get("/users")
 def list_users(_: Admin, db: DbSession, r: Redis) -> list[AdminUserOut]:
     users = db.scalars(select(User).order_by(User.id)).all()
-    with r.pipeline() as pipe:
-        for u in users:
-            pipe.exists(security.key_locked(u.id))
-        locked = pipe.execute()
-    return [_admin_view(u, bool(lk)) for u, lk in zip(users, locked, strict=True)]
+    locks = security.get_lock_infos(r, [u.id for u in users])
+    return [_admin_view(u, lk) for u, lk in zip(users, locks, strict=True)]
 
 
 @router.post("/users/{id}/unlock")
@@ -57,7 +59,7 @@ def unlock_user(id: int, admin: Admin, db: DbSession, r: Redis, request: Request
             target_user_id=target.id,
             route=request.scope["route"].path,
         )
-    return _admin_view(target, False)
+    return _admin_view(target, None)
 
 
 @router.patch("/users/{id}/role")

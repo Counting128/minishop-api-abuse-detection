@@ -137,7 +137,12 @@ def test_behavior_type_specific_fields(log_file):
         event_type="mass_assignment_attempt", user_id=3, token_id="j", rejected_fields=["username", "role"], **common
     )
 
-    stuffing, reuse, mismatch, mass = read_lines(log_file)
+    logging_json.log_behavior(
+        event_type="foreign_object_read", user_id=3, token_id="j", object_id=7, owner_user_id=4,
+        route="/api/orders/{id}/invoice", **common,
+    )
+
+    stuffing, reuse, mismatch, mass, leak = read_lines(log_file)
 
     assert list(stuffing)[4:] == BEHAVIOR_FIELDS
     assert list(reuse)[4:] == BEHAVIOR_FIELDS + ["family_id"]
@@ -145,6 +150,8 @@ def test_behavior_type_specific_fields(log_file):
     assert list(mismatch)[4:] == BEHAVIOR_FIELDS + ["family_id"]
     assert list(mass)[4:] == BEHAVIOR_FIELDS + ["rejected_fields"]
     assert mass["rejected_fields"] == "role,username"
+    assert list(leak)[4:] == BEHAVIOR_FIELDS + ["object_id", "owner_user_id", "route"]
+    assert (leak["object_id"], leak["owner_user_id"], leak["route"]) == (7, 4, "/api/orders/{id}/invoice")
 
 
 def test_request_path_strips_query_defensively(log_file):
@@ -188,6 +195,8 @@ def test_request_path_strips_query_defensively(log_file):
         lambda: write_bola(event_type="refresh_key_mismatch", owned_count=None),
         lambda: write_bola(event_type="mass_assignment_attempt", owned_count=None),
         lambda: write_bola(rejected_fields=["role"]),
+        lambda: write_bola(object_id=1, owner_user_id=2, route="/api/orders/{id}"),
+        lambda: write_bola(event_type="foreign_object_read", owned_count=None, object_id=1, owner_user_id=2),
     ],
 )
 def test_invalid_values_raise(log_file, call):

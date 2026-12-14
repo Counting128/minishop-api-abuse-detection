@@ -78,6 +78,10 @@ Access token là JWT stateless nên để thu hồi giữa chừng, mỗi reques
 - `POST /internal/revoke` theo `token_id`: thu hồi token đó **và cả family** của nó.
 - `POST /internal/revoke` theo `user_id`: đặt `user:revoke_after` = hiện tại (chặn cả access lẫn refresh cấp trước mốc). Active response **ưu tiên cách này** cho thu hồi bền vững (xem `docs/report-week1.md`).
 - `POST /internal/lock`: đặt `user:locked` với TTL = thời gian khóa (mặc định `LOCK_DEFAULT_S=900s`, tự mở khi hết hạn), **và** nâng `revoke_after` lên hiện tại (watermark **vĩnh viễn, không TTL** — token cấp trước mốc chết luôn, kể cả sau khi hết khóa).
+  - Tuần 9: body thêm `permanent` (khóa **không TTL**, chỉ admin mở; loại trừ với `seconds` → 400), `reason`
+    (`account_compromise` | `bola` | `privilege_escalation` | `unspecified`) và `rule_id` (chữ số). Giá trị `user:locked`
+    là JSON `{reason, rule_id, since}`; giá trị cũ `"1"` vẫn tính là đang khóa. Trang admin hiện lý do, luật, lúc khóa,
+    và "tự mở sau N phút" hoặc "đến khi admin mở khóa". Active response: 100212, 100261 khóa `permanent`; 100220 khóa tạm.
 - Server internal 8081 **không** phát `log_type:request` (tránh lẫn với traffic người dùng).
 
 ## 8. KB3a — Trộm & phát lại access token qua script quảng cáo độc hại (control: DPoP)

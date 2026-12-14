@@ -88,8 +88,17 @@ export const updateProduct = (id: number, body: ProductIn) => requestJson<Produc
 export const deleteProduct = (id: number) => requestJson<void>("DELETE", `/api/products/${id}`);
 
 // --- admin ---
+/** Vì sao và khóa tới bao giờ; expires_in_s null = khóa đến khi admin mở. */
+export interface LockInfo {
+  reason: "account_compromise" | "bola" | "privilege_escalation" | "unspecified";
+  rule_id: string | null;
+  since: string | null;
+  expires_in_s: number | null;
+}
+
 export interface AdminUser extends Me {
   locked: boolean;
+  lock: LockInfo | null;
 }
 export const listUsers = () => getJson<AdminUser[]>("/api/admin/users");
 export const unlockUser = (id: number) => requestJson<AdminUser>("POST", `/api/admin/users/${id}/unlock`);

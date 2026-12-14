@@ -146,7 +146,17 @@ class MeOut(BaseModel):
     role: str
 
 
+class LockOut(BaseModel):
+    """Vì sao và khóa tới bao giờ (tuần 9, mục 3). expires_in_s None = khóa đến khi admin mở."""
+
+    reason: str
+    rule_id: str | None
+    since: datetime | None
+    expires_in_s: int | None
+
+
 class AdminUserOut(MeOut):
     """Một dòng trong trang quản lý user của admin: hồ sơ + đang bị khóa đăng nhập hay không (Redis user:locked)."""
 
     locked: bool
+    lock: LockOut | None = None

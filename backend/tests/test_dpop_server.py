@@ -273,3 +273,58 @@ def test_dpop_off_issues_bearer_and_ignores_proof_header(api_client, alice):
     claims = jwt.decode(token, options={"verify_signature": False})
     assert "cnf" not in claims
     assert get_me(api_client, token, None, scheme="Bearer").status_code == 200
+
+
+# --- Tuần 9: access_key_mismatch (100232) — access token bị trộm phát lại ở máy khác ---
+
+
+def mismatch_events(log_file: Path) -> list[dict]:
+    return [r for r in read_lines(log_file) if r.get("event_type") == "access_key_mismatch"]
+
+
+@pytest.mark.parametrize(
+    ("scheme", "attacker_signs"),
+    [
+        ("Bearer", False),  # KB3a collector: phát lại bằng Bearer, không proof
+        ("DPoP", False),  # đúng scheme nhưng không có khóa nên không gửi proof
+        ("DPoP", True),  # kẻ tấn công ký proof bằng khóa của chính mình
+    ],
+    ids=["bearer", "khong-proof", "khoa-khac"],
+)
+def test_stolen_access_token_replay_is_reported(api_client, dpop_on, alice, log_file, seeded, scheme, attacker_signs):
+    token = logged_in(api_client, alice)
+    proof = Client().proof("GET", "/api/me", token) if attacker_signs else None
+
+    assert get_me(api_client, token, proof, scheme=scheme).status_code == 401
+
+    (event,) = mismatch_events(log_file)
+    assert event["log_type"] == "behavior" and event["user_id"] == seeded.users["alice"].id
+    assert event["token_id"] and (event["count"], event["window_s"], event["threshold"]) == (1, 0, 1)
+    assert token not in log_file.read_text(encoding="utf-8")
+
+
+def test_legit_and_broken_proofs_not_reported(api_client, dpop_on, alice, log_file):
+    token = logged_in(api_client, alice)
+
+    assert get_me(api_client, token, alice.proof("GET", "/api/me", token)).status_code == 200
+    # Proof của chủ token nhưng hỏng (lệch giờ): có thể là client thật lỗi đồng hồ -> 401, không cảnh báo.
+    stale = alice.proof("GET", "/api/me", token, iat=int(time.time()) - 3600)
+    assert get_me(api_client, token, stale).status_code == 401
+
+    assert mismatch_events(log_file) == []
+
+
+def test_unbound_token_after_turning_dpop_on_not_reported(api_client, env, alice, log_file):
+    token = logged_in(api_client, alice)  # DPOP=off: token không gắn khóa
+    env(DPOP="on")
+
+    assert get_me(api_client, token, None, scheme="Bearer").status_code == 401
+    assert mismatch_events(log_file) == []
+
+
+def test_bearer_replay_when_dpop_off_succeeds_without_event(api_client, alice, log_file):
+    """Before (DPOP=off): token trộm phát lại thành công và KHÔNG có tín hiệu — giới hạn đã nêu của KB3a."""
+    token = logged_in(api_client, alice)
+
+    assert get_me(api_client, token, None, scheme="Bearer").status_code == 200
+    assert mismatch_events(log_file) == []

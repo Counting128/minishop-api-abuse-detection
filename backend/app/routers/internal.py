@@ -29,6 +29,12 @@ class RevokeBody(BaseModel):
 class LockBody(BaseModel):
     user_id: int
     seconds: int | None = Field(default=None, gt=0)
+    # Tuần 9 (mục 1): khóa đến khi admin mở, không TTL. Dùng cho tín hiệu CHẮC CHẮN (tài khoản đã bị chiếm 100212,
+    # đã leo quyền 100261): kẻ tấn công có mật khẩu / đang giữ role admin, khóa tự hết hạn là để nó quay lại.
+    permanent: bool = False
+    # Tuần 9 (mục 3): lý do + luật gây khóa, hiện trên trang quản lý user.
+    reason: str = Field(default="unspecified", pattern="^(" + "|".join(sorted(security.LOCK_REASONS)) + ")$")
+    rule_id: str | None = Field(default=None, pattern=r"^[0-9]{1,10}$")
 
 
 @router.post("/revoke")
@@ -58,9 +64,11 @@ def revoke(body: RevokeBody, r: Redis) -> dict:
 
 @router.post("/lock")
 def lock(body: LockBody, r: Redis) -> dict:
-    ttl = body.seconds or get_settings().lock_default_s
-    now = int(time.time())
-    # locked có TTL: hết hạn thì tự mở khóa. revoke_after KHÔNG TTL: vô hiệu vĩnh viễn token hiện có (§15.5).
-    r.set(security.key_locked(body.user_id), "1", ex=ttl)
-    r.set(security.key_revoke_after(body.user_id), now)
-    return {"user_id": body.user_id, "locked_seconds": ttl}
+    if body.permanent and body.seconds is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="permanent và seconds loại trừ nhau")
+    # Khóa tạm có TTL (mặc định LOCK_DEFAULT_S, tín hiệu theo ngưỡng như 100220): hết hạn thì tự mở. Khóa permanent
+    # không TTL: chỉ admin mở (POST /api/admin/users/{id}/unlock). revoke_after KHÔNG TTL ở cả hai: token hiện có
+    # chết vĩnh viễn (§15.5).
+    ttl = None if body.permanent else (body.seconds or get_settings().lock_default_s)
+    security.lock_user(r, body.user_id, ttl_s=ttl, reason=body.reason, rule_id=body.rule_id)
+    return {"user_id": body.user_id, "locked_seconds": ttl, "permanent": body.permanent, "reason": body.reason}

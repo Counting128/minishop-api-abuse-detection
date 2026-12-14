@@ -87,3 +87,35 @@ def test_mass_assignment_route_triggers_escalation_rule() -> None:
     assert "/api/me" in _routes("PATCH")
     assert not re.search(escalate.text, "/api/me")  # negate="yes" -> khớp luật 100261
     assert int(_rules()["100261"].get("level")) >= 12
+
+
+# --- Tuần 9: tài khoản / dữ liệu / token ĐÃ lộ ---
+
+LEAK_RULES = [("100212", "stuffing_compromise"), ("100221", "foreign_object_read"), ("100232", "access_key_mismatch")]
+
+
+@pytest.mark.parametrize(("rule_id", "event"), LEAK_RULES)
+def test_leak_rules_match_app_events(rule_id: str, event: str) -> None:
+    rule = _rules()[rule_id]
+    assert int(rule.get("level")) >= 10
+    assert rule.findtext("if_sid") == "100130"
+    assert re.fullmatch(_field(rule, "event_type").text.strip("^$"), event)
+    assert event in logging_json.BEHAVIOR_EVENTS
+
+
+def test_only_compromised_account_rule_locks() -> None:
+    """100212 khóa tài khoản đã lộ; 100221/100232 chỉ cảnh báo (không đổi số liệu KB2, không đá nạn nhân KB3a)."""
+    ar = (RULES.parent / "ar-config.xml").read_text(encoding="utf-8")
+    script = (RULES.parent / "revoke_session.sh").read_text(encoding="utf-8")
+    assert "<rules_id>100212</rules_id>" in ar and "100212)" in script
+    assert "100221" not in ar and "100232" not in ar
+
+
+def test_locked_login_rule_is_aggregated() -> None:
+    """T6 tuần 9: 100203 chỉ ghi vết (mức thấp), cảnh báo mức 10 gộp theo tần suất ở 100205."""
+    rules = _rules()
+    assert int(rules["100203"].get("level")) < 10
+    assert "quá nhiều lần login sai" not in rules["100203"].findtext("description")
+    agg = rules["100205"]
+    assert agg.findtext("if_matched_sid") == "100203" and agg.find("same_source_ip") is not None
+    assert int(agg.get("level")) >= 10 and int(agg.get("frequency")) > 1

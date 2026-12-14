@@ -22,7 +22,7 @@ Server internal 8081 không ghi dòng request (§15.5).
 
 | Trường | Ghi chú |
 |---|---|
-| `user_id`, `token_id` | `null` nếu không có access token hợp lệ. Token có chữ ký và `exp` hợp lệ nhưng đã bị thu hồi/khóa vẫn được ghi (dòng `status: 401` kèm `token_id` = có người phát lại token đã thu hồi). Token sai chữ ký: cả hai `null` |
+| `user_id`, `token_id` | `null` nếu không có access token hợp lệ. Token có chữ ký và `exp` hợp lệ nhưng đã bị thu hồi/khóa vẫn được ghi (dòng `status: 401` kèm `token_id` = có người phát lại token đã thu hồi). Token sai chữ ký: cả hai `null`. Từ tuần 9, `DPOP=on` mà gửi token bằng scheme `Bearer` thì token vẫn được kiểm chữ ký (rồi 401) nên dòng log có `user_id`/`token_id` |
 | `method`, `path` | `path` không có query string |
 | `route` | Mẫu route, ví dụ `/api/orders/{id}`; `null` khi không khớp route nào (404) |
 | `object_id` | Path param `id`: số nguyên, hoặc chuỗi (tối đa 64 ký tự) nếu không phải số; `null` nếu route không có `id` |
@@ -66,6 +66,16 @@ Các trường: `event_type`, `user_id`, `token_id`, `count`, `window_s`, `thres
   `count` = số trường bị cấm, `window_s=0`, `threshold=1`. Ghi khi `PROPERTY_AUTHZ=on` và `PATCH /api/me` bị 422 vì có
   **cột của User ngoài whitelist** (`role`, `username`, ...). Trường lạ không phải cột hoặc giá trị sai của trường được
   phép thì không ghi. Luật Wazuh 100262 (level 12), không gắn active response.
+
+- `stuffing_compromise` (tuần 9): login thành công từ `src_ip` bị gắn cờ `stuffing_suspect` trong cùng cửa sổ (kể cả
+  login trước lúc gắn cờ). `user_id` = tài khoản bị chiếm, `token_id=null`, `count=1`, `threshold=1`, `window_s` = cửa sổ
+  KB1. Chỉ khi `BEHAVIOR_MODULE=on`. Luật Wazuh 100212 (level 12) → khóa tài khoản (`docs/behavior-module.md` §5.1).
+- `foreign_object_read` (tuần 9): server **trả** đơn của người khác cho customer. Thêm `object_id`, `owner_user_id`,
+  `route` (mẫu route: `/api/orders/{id}` hoặc `/api/orders/{id}/invoice`); `count=1, window_s=0, threshold=1`. Chỉ khi
+  `BEHAVIOR_MODULE=on`. Luật Wazuh 100221 (level 12), không gắn active response.
+- `access_key_mismatch` (tuần 9): `DPOP=on`, access token **đã gắn khóa** dùng như Bearer / không kèm proof / kèm proof
+  ký bằng khóa khác. `user_id`, `token_id` của token bị trộm; `count=1, window_s=0, threshold=1`. Ghi ở mọi trạng thái
+  `BEHAVIOR_MODULE`. Luật Wazuh 100232 (level 12), không gắn active response.
 
 Hai sự kiện H6 ghi ở mọi trạng thái `BEHAVIOR_MODULE` (giống `refresh_reuse`): chúng là bằng chứng do chính control
 tạo ra, không phải bộ đếm theo ngưỡng.

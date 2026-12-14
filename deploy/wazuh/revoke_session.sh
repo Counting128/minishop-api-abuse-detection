@@ -1,8 +1,12 @@
 #!/bin/bash
 # revoke_session.sh — Wazuh active response: thu hồi token / khóa tài khoản qua API internal
 #
-# Rule 100220 (bola_suspect)  → POST /internal/lock   {"user_id": N}  (khóa đăng nhập + thu hồi token)
-# Rule 100261 (leo quyền KB4) → POST /internal/lock   {"user_id": N}  (khóa đăng nhập + thu hồi token)
+# Rule 100212 (KB1 tài khoản bị chiếm) → POST /internal/lock {"permanent": true, "reason": "account_compromise"}
+# Rule 100220 (bola_suspect)          → POST /internal/lock {"reason": "bola"}  (khóa tạm LOCK_DEFAULT_S, tự mở)
+# Rule 100261 (leo quyền KB4)         → POST /internal/lock {"permanent": true, "reason": "privilege_escalation"}
+# Mọi lần lock đều thu hồi token hiện có. Tuần 9: tín hiệu CHẮC CHẮN (100212, 100261) khóa đến khi admin mở — kẻ tấn
+# công có mật khẩu / đang giữ role admin, khóa tự hết hạn sau 15 phút là để nó quay lại. Tín hiệu theo ngưỡng (100220)
+# vẫn khóa tạm để báo nhầm tự khỏi.
 #
 # Wazuh gọi script trên agent (Web Server) và đưa alert dạng JSON qua stdin (docs/wazuh-response.md).
 # Active response này không có trạng thái: không có bước "delete" để hoàn tác.
@@ -77,6 +81,22 @@ call_internal() {
 
 # ── Xử lý theo rule_id ──
 case "${RULE_ID}" in
+    100212)
+        # KB1 (tuần 9): tài khoản đăng nhập thành công từ IP đang dò stuffing = đã bị chiếm. Khóa (kèm thu hồi token):
+        # kẻ tấn công có mật khẩu, chỉ thu hồi token thì đăng nhập lại từ IP khác được.
+        if [[ "${USER_ID}" == "-" ]]; then
+            log_msg "ERROR: rule ${RULE_ID} (stuffing_compromise) không có user_id hợp lệ"
+            exit 1
+        fi
+        HTTP_CODE=$(call_internal "/internal/lock" \
+            "{\"user_id\": ${USER_ID}, \"permanent\": true, \"reason\": \"account_compromise\", \"rule_id\": \"${RULE_ID}\"}")
+        if [[ "${HTTP_CODE}" == "200" ]]; then
+            log_msg "LOCK: rule ${RULE_ID} (stuffing_compromise) — khóa tài khoản user=${USER_ID} đến khi admin mở"
+        else
+            log_msg "ERROR: rule ${RULE_ID} (stuffing_compromise) — khóa tài khoản user=${USER_ID} thất bại (HTTP ${HTTP_CODE})"
+            exit 1
+        fi
+        ;;
     100220)
         # KB2: BOLA — khóa tài khoản đang dò (lock cũng thu hồi token hiện có), hết hạn sau LOCK_DEFAULT_S.
         # Tuần 8: trước đây chỉ /internal/revoke, nhưng kẻ dò BOLA là user hợp lệ có mật khẩu của chính mình nên
@@ -85,7 +105,8 @@ case "${RULE_ID}" in
             log_msg "ERROR: rule ${RULE_ID} (bola_suspect) không có user_id hợp lệ"
             exit 1
         fi
-        HTTP_CODE=$(call_internal "/internal/lock" "{\"user_id\": ${USER_ID}}")
+        HTTP_CODE=$(call_internal "/internal/lock" \
+            "{\"user_id\": ${USER_ID}, \"reason\": \"bola\", \"rule_id\": \"${RULE_ID}\"}")
         if [[ "${HTTP_CODE}" == "200" ]]; then
             log_msg "LOCK: rule ${RULE_ID} (bola_suspect) — khóa tài khoản user=${USER_ID} thành công"
         else
@@ -104,9 +125,10 @@ case "${RULE_ID}" in
             log_msg "ERROR: rule ${RULE_ID} (role_change) không có target_user_id/user_id hợp lệ"
             exit 1
         fi
-        HTTP_CODE=$(call_internal "/internal/lock" "{\"user_id\": ${LOCK_ID}}")
+        HTTP_CODE=$(call_internal "/internal/lock" \
+            "{\"user_id\": ${LOCK_ID}, \"permanent\": true, \"reason\": \"privilege_escalation\", \"rule_id\": \"${RULE_ID}\"}")
         if [[ "${HTTP_CODE}" == "200" ]]; then
-            log_msg "LOCK: rule ${RULE_ID} (role_change) — khóa tài khoản user=${LOCK_ID} thành công"
+            log_msg "LOCK: rule ${RULE_ID} (role_change) — khóa tài khoản user=${LOCK_ID} đến khi admin mở"
         else
             log_msg "ERROR: rule ${RULE_ID} (role_change) — khóa tài khoản user=${LOCK_ID} thất bại (HTTP ${HTTP_CODE})"
             exit 1

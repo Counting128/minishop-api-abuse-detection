@@ -11,6 +11,9 @@ Nguồn quyết định: CLAUDE.md §11, §15.7; KB4 và các thay đổi theo r
   request mang một IP khác nhau nên log và Dashboard ghi IP giả, không bị chặn theo IP. After
   (`TRUST_ANY_XFF=off`): hệ thống dùng IP thật của kết nối, cộng module hành vi đếm `unknown_user` theo IP →
   `stuffing_suspect` (100210) chặn IP. Số liệu 10 lượt vẫn đo bằng `attacks/kb1_stuffing.py`.
+- **Tài khoản lộ trước ngưỡng (tuần 9):** After vẫn mất 1 tài khoản trước khi IP vượt ngưỡng. Lúc IP bị gắn cờ, app truy
+  ngược các lần đăng nhập thành công từ IP đó → `stuffing_compromise` → 100212 → **khóa tài khoản**, thu hồi phiên của
+  kẻ tấn công; chủ tài khoản đăng nhập nhận 423, admin mở khóa (100270).
 
 ## KB2 – BOLA
 
@@ -23,6 +26,9 @@ Nguồn quyết định: CLAUDE.md §11, §15.7; KB4 và các thay đổi theo r
   `bola_suspect` (100220) → khóa tài khoản. Phần tuần 9: chủ tài khoản đăng nhập đúng mật khẩu nhận **423**
   (liên hệ CSKH), admin mở khóa qua trang quản lý (`POST /api/admin/users/{id}/unlock`, audit 100270). Khi
   `DPOP=on`, mỗi request trong Burp kèm proof sinh bằng `attacks/burp_dpop.py` (chạy lại trước mỗi lần Send).
+- **Dữ liệu đã lộ (tuần 9):** khi `BEHAVIOR_MODULE=on`, mỗi lần server thực sự trả đơn của người khác (`/{id}` khi
+  `OBJECT_AUTHZ=off`, `/invoice` ở cả hai trạng thái) → `foreign_object_read` → 100221 (chỉ cảnh báo, không ngưỡng nên
+  dò chậm vẫn bị thấy). Profile Before tắt module nên trong demo chỉ thấy ở After, cảnh `/invoice`.
 
 ## KB3 – Đánh cắp token
 
@@ -66,7 +72,7 @@ Phân tầng phòng thủ để trình bày trung thực, tránh "hiện trườ
   - Nhiều tài khoản (Sybil, từ §16): đăng ký N tài khoản customer, mỗi tài khoản dò dưới ngưỡng → né
     ngưỡng theo tài khoản. Thiệt hại vẫn = 0 khi `OBJECT_AUTHZ=on`.
   - Dò tài khoản qua `POST /auth/register` ("username đã tồn tại"): chỉ giảm thiểu bằng rate limit + log, không loại bỏ hẳn.
-  - KB3a (SDK quảng cáo độc hại trộm token trong origin): **không có tín hiệu hành vi** — phát lại từ máy khác nhìn như request hợp lệ. Lớp vô hiệu hóa là control `DPOP` (token gắn khóa, không dùng được ở máy khác), không phải phát hiện hành vi. Ghi nhận là giới hạn (C3, `docs/report-week7.md` §9).
+  - KB3a (SDK quảng cáo độc hại trộm token trong origin): ở Before **không có tín hiệu** — phát lại từ máy khác nhìn như request hợp lệ. Lớp vô hiệu hóa là control `DPOP` (token gắn khóa, không dùng được ở máy khác), không phải phát hiện hành vi. Từ tuần 9, ở After lần phát lại bị chặn sinh `access_key_mismatch` → 100232 (chỉ cảnh báo). Bước token rời trình duyệt sang Kali vẫn không nhìn thấy từ server (C3, `docs/report-week7.md` §9).
 - **Ngưỡng**: hiệu chỉnh từ baseline Locust, không chọn số cho vừa kịch bản tấn công.
 
 Kết luận khung đánh giá: detection sớm là lớp bổ trợ; chặn thiệt hại thật dựa vào ba control deterministic.

@@ -1,12 +1,18 @@
 """Module phân tích hành vi — phát hiện bất thường theo cửa sổ trượt (CLAUDE.md §9).
 
-Ba loại sự kiện, chỉ ghi khi BEHAVIOR_MODULE=on (caller kiểm tra cờ):
+Các sự kiện dưới đây chỉ ghi khi BEHAVIOR_MODULE=on (caller kiểm tra cờ):
 
 KB1  credential stuffing  — stuffing_suspect
     Cùng IP gửi login với NHIỀU username KHÔNG TỒN TẠI khác nhau trong cửa sổ (chỉ unknown_user, chốt tuần 5:
     wrong_password không tính, vì 5 người thật sau cùng một NAT gõ nhầm mật khẩu là đủ báo nhầm).
     Redis sorted set member = username, score = epoch  →  ZCARD = distinct count.
     Ngưỡng: kb1_failed_usernames_threshold / kb1_window_s.
+
+KB1  tài khoản đã bị chiếm  — stuffing_compromise (tuần 9, nhận xét GVHD)
+    Login THÀNH CÔNG từ một IP bị gắn cờ stuffing_suspect trong cùng cửa sổ KB1. Hai hướng: lúc IP bị gắn cờ thì
+    truy ngược các lần login thành công trước đó từ IP này (tài khoản lộ TRƯỚC ngưỡng), và login thành công từ IP
+    đã bị gắn cờ (trước khi Wazuh kịp chặn) thì ghi ngay. Mỗi (IP, user) một sự kiện mỗi cửa sổ.
+    Redis sorted set behavior:kb1_ok:{ip}, member = user_id, score = epoch.
 
 KB1  tín hiệu phụ  — login_fail_global (chốt điểm 3, tuần 4)
     TỔNG số login sai TOÀN HỆ THỐNG (mọi IP, mọi username) trong cửa sổ — bắt kiểu rải IP mà
@@ -54,6 +60,11 @@ logger = logging.getLogger(__name__)
 def _key_kb1(src_ip: str) -> str:
     """Sorted set {username: epoch}. Đếm distinct username KHÔNG TỒN TẠI mà IP thử đăng nhập."""
     return f"behavior:kb1:{src_ip}"
+
+
+def _key_kb1_ok(src_ip: str) -> str:
+    """Sorted set {user_id: epoch}. Các user login THÀNH CÔNG từ IP trong cửa sổ KB1 (stuffing_compromise)."""
+    return f"behavior:kb1_ok:{src_ip}"
 
 
 # Sorted set {request_id: epoch}. Đếm tổng login sai toàn hệ thống (một khóa duy nhất, không theo IP).
@@ -154,6 +165,9 @@ def _record_login_failure(
                 window_s=window1,
                 threshold=settings.kb1_failed_usernames_threshold,
             )
+            # Tài khoản đã đăng nhập thành công từ IP này TRƯỚC khi vượt ngưỡng = đã bị chiếm.
+            for member in r.zrangebyscore(_key_kb1_ok(src_ip), now - window1, "+inf"):
+                _emit_compromise(r, src_ip=src_ip, user_id=int(member), request_id=request_id, window=window1)
 
     # --- 2. Tổng login fail toàn hệ thống ---
     key_g = _KEY_GLOBAL_LOGIN
@@ -173,6 +187,38 @@ def _record_login_failure(
             window_s=window_g,
             threshold=settings.global_login_fail_threshold,
         )
+
+
+def record_login_success(r: redis.Redis, *, src_ip: str, user_id: int, request_id: str) -> None:
+    """Ghi nhận một lần login thành công cho stuffing_compromise. Gọi SAU khi login thành công.
+
+    IP đang bị gắn cờ stuffing_suspect (cờ "đã phát" còn hạn) thì ghi stuffing_compromise ngay; nếu chưa, lưu lại
+    để _record_login_failure truy ngược khi IP vượt ngưỡng sau đó."""
+    try:
+        settings = get_settings()
+        window = settings.kb1_window_s
+        _count(r, _key_kb1_ok(src_ip), str(user_id), time.time(), window)
+        if r.exists(_key_emitted(_key_kb1(src_ip))):
+            _emit_compromise(r, src_ip=src_ip, user_id=user_id, request_id=request_id, window=window)
+    except redis.RedisError:
+        logger.warning("behavior: Redis lỗi, bỏ qua lần ghi login thành công", exc_info=True)
+
+
+def _emit_compromise(r: redis.Redis, *, src_ip: str, user_id: int, request_id: str, window: int) -> None:
+    """stuffing_compromise: một sự kiện cho mỗi (IP, user) mỗi cửa sổ. count/threshold = 1: một lần đăng nhập thành
+    công từ IP đang dò stuffing đã là bằng chứng; window_s = cửa sổ truy ngược."""
+    if not _first_in_window(r, f"{_key_kb1_ok(src_ip)}:{user_id}", window):
+        return
+    logging_json.log_behavior(
+        request_id=request_id,
+        src_ip=src_ip,
+        event_type="stuffing_compromise",
+        user_id=user_id,
+        token_id=None,
+        count=1,
+        window_s=window,
+        threshold=1,
+    )
 
 
 # ---------------------------------------------------------------------------

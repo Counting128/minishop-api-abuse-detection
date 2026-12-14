@@ -76,7 +76,8 @@ def _run_revoke(tmp_path, rule_id: str, data: dict) -> tuple[list[tuple[str, dic
 def test_revoke_session_100220_locks_account(tmp_path):
     # KB2: kẻ dò BOLA có mật khẩu của chính mình; chỉ thu hồi token thì đăng nhập lại được -> phải khóa.
     calls, log = _run_revoke(tmp_path, "100220", {"user_id": "21"})
-    assert calls == [("/internal/lock", {"user_id": 21}, "test-key")]
+    # Tín hiệu theo ngưỡng: khóa TẠM (không permanent), tự mở sau LOCK_DEFAULT_S.
+    assert calls == [("/internal/lock", {"user_id": 21, "reason": "bola", "rule_id": "100220"}, "test-key")]
     assert "LOCK: rule 100220 (bola_suspect) — khóa tài khoản user=21 thành công" in log
     assert "test-key" not in log
 
@@ -84,5 +85,15 @@ def test_revoke_session_100220_locks_account(tmp_path):
 @pytest.mark.skipif(None in (BASH, CURL, PYTHON), reason="cần bash, curl, python3")
 def test_revoke_session_100261_locks_target(tmp_path):
     calls, log = _run_revoke(tmp_path, "100261", {"user_id": "21", "target_user_id": "22"})
-    assert calls == [("/internal/lock", {"user_id": 22}, "test-key")]
-    assert "LOCK: rule 100261 (role_change)" in log
+    assert calls == [("/internal/lock", {"user_id": 22, "permanent": True, "reason": "privilege_escalation",
+                                         "rule_id": "100261"}, "test-key")]
+    assert "LOCK: rule 100261 (role_change) — khóa tài khoản user=22 đến khi admin mở" in log
+
+
+@pytest.mark.skipif(None in (BASH, CURL, PYTHON), reason="cần bash, curl, python3")
+def test_revoke_session_100212_locks_compromised_account(tmp_path):
+    # KB1 tuần 9: tài khoản đăng nhập thành công từ IP đang dò stuffing -> khóa (kẻ tấn công có mật khẩu).
+    calls, log = _run_revoke(tmp_path, "100212", {"user_id": "31"})
+    assert calls == [("/internal/lock", {"user_id": 31, "permanent": True, "reason": "account_compromise",
+                                         "rule_id": "100212"}, "test-key")]
+    assert "LOCK: rule 100212 (stuffing_compromise) — khóa tài khoản user=31 đến khi admin mở" in log

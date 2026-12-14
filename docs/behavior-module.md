@@ -43,3 +43,39 @@ Cài đặt: `backend/app/behavior.py` (Thiện, tuần 3); sự kiện ghi qua 
   chia nhỏ được (`docs/authz.md` §16.7).
 - `count` = số ID đơn hàng khác nhau **không thuộc user** (kể cả không tồn tại) mà user truy cập; kèm `owned_count`.
 - Admin **bỏ qua** kiểm tra `OBJECT_AUTHZ` và **không** bị tính vào phép đếm BOLA.
+
+## 5. Sự kiện "đã lộ" (tuần 9, nhận xét GVHD)
+
+Các bộ đếm ở §3–§4 báo khi kẻ tấn công **đang thử**. Ba sự kiện dưới đây báo khi tài khoản / dữ liệu / token **đã lộ**.
+Mỗi sự kiện một dòng, `count=1`, `threshold=1`: bản thân sự việc là bằng chứng, không cần ngưỡng.
+
+### 5.1. `stuffing_compromise` — tài khoản đã bị chiếm (KB1)
+
+- Login **thành công** từ một `src_ip` bị gắn cờ `stuffing_suspect` trong cùng cửa sổ KB1 (600 s). Hai hướng:
+  - lúc IP vượt ngưỡng, truy ngược các lần login thành công trước đó từ IP này (sorted set `behavior:kb1_ok:{ip}`,
+    member = `user_id`) — đúng tình huống KB1 After "mất 1 tài khoản trước ngưỡng";
+  - login thành công từ IP **đã** bị gắn cờ (trước khi Wazuh kịp chặn) thì ghi ngay.
+- Mỗi cặp (IP, user) một sự kiện mỗi cửa sổ. `user_id` = tài khoản bị chiếm, `window_s` = cửa sổ truy ngược.
+- Chỉ khi `BEHAVIOR_MODULE=on`. Wazuh 100212 (mức 12) → **khóa tài khoản** (`/internal/lock`, kèm thu hồi token).
+- Làm ở app chứ không bằng luật tương quan thuần Wazuh: alert chỉ mang trường của sự kiện hiện tại, 100210 có
+  `user_id=null` nên không biết tài khoản nào cần khóa.
+- **Giới hạn:** vẫn dựa vào `stuffing_suspect`. KB1 đánh chậm / rải IP / password spraying không nổ `stuffing_suspect`
+  thì cũng không có sự kiện này. Người thật dùng chung NAT và đăng nhập đúng lúc IP đó bị gắn cờ có thể bị khóa
+  nhầm (admin mở khóa được).
+
+### 5.2. `foreign_object_read` — dữ liệu đơn hàng đã lộ (KB2)
+
+- Server **trả** đơn của người khác cho một customer: `GET /api/orders/{id}` khi `OBJECT_AUTHZ=off`, và
+  `/api/orders/{id}/invoice` ở **cả hai** trạng thái (endpoint cố ý không kiểm quyền). 404 không ghi (không lộ gì).
+- Không ngưỡng nên dò chậm dưới ngưỡng `bola_suspect` cũng không lách được. Người dùng thật không gây ra (frontend chỉ
+  hiện đơn của chính họ); staff/manager/admin được phép xem nên không ghi.
+- Thêm `object_id`, `owner_user_id` (chủ đơn bị lộ), `route`. Chỉ khi `BEHAVIOR_MODULE=on`. Wazuh 100221 (mức 12), chỉ
+  cảnh báo; khóa tài khoản vẫn theo 100220 để không đổi số liệu KB2 đã đo.
+
+### 5.3. `access_key_mismatch` — access token bị trộm phát lại (KB3a)
+
+- Ghi trong `auth.get_current_user` (không thuộc module đếm, như `refresh_key_mismatch`), ở mọi trạng thái
+  `BEHAVIOR_MODULE`, khi `DPOP=on` và access token **đã gắn khóa** được dùng như Bearer, không kèm proof, hoặc kèm proof
+  hợp lệ ký bằng **khóa khác**. Proof của chủ token nhưng hỏng (lệch giờ, `jti` lặp) và token không gắn khóa thì không ghi.
+- Wazuh 100232 (mức 12), chỉ cảnh báo: DPoP đã chặn, thu hồi phiên sẽ đá nạn nhân ra.
+- **Giới hạn:** Before (`DPOP=off`) phát lại thành công và không có tín hiệu này.

@@ -81,7 +81,7 @@ def test_lock_sets_locked_and_revoke_after(api_client, internal_client, fake_red
     response = internal_client.post("/internal/lock", json={"user_id": uid, "seconds": 120})
 
     assert response.status_code == 200
-    assert response.json() == {"user_id": uid, "locked_seconds": 120}
+    assert response.json() == {"user_id": uid, "locked_seconds": 120, "permanent": False, "reason": "unspecified"}
     assert fake_redis.exists(security.key_locked(uid))
     assert 0 < fake_redis.ttl(security.key_locked(uid)) <= 120
     assert fake_redis.get(security.key_revoke_after(uid)) is not None
@@ -99,6 +99,39 @@ def test_lock_default_seconds(api_client, internal_client, fake_redis, seeded):
     default = get_settings().lock_default_s
     assert response.json()["locked_seconds"] == default
     assert 0 < fake_redis.ttl(security.key_locked(uid)) <= default
+
+
+def test_permanent_lock_has_no_ttl_and_keeps_reason(api_client, internal_client, fake_redis, seeded):
+    """Tuần 9 (mục 1): tài khoản đã bị chiếm / đã leo quyền -> khóa đến khi admin mở, không tự hết hạn."""
+    token = login(api_client, "alice")
+    uid = seeded.users["alice"].id
+
+    response = internal_client.post(
+        "/internal/lock",
+        json={"user_id": uid, "permanent": True, "reason": "account_compromise", "rule_id": "100212"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"user_id": uid, "locked_seconds": None, "permanent": True, "reason": "account_compromise"}
+    assert fake_redis.ttl(security.key_locked(uid)) == -1  # tồn tại, không TTL
+    (info,) = security.get_lock_infos(fake_redis, [uid])
+    assert (info.reason, info.rule_id, info.expires_in_s) == ("account_compromise", "100212", None)
+    assert whoami_status(api_client, token) == 401
+
+
+def test_lock_rejects_permanent_with_seconds_and_bad_reason(internal_client, seeded):
+    uid = seeded.users["alice"].id
+
+    assert internal_client.post("/internal/lock", json={"user_id": uid, "permanent": True, "seconds": 60}).status_code == 400
+    assert internal_client.post("/internal/lock", json={"user_id": uid, "reason": "<script>"}).status_code == 422
+    assert internal_client.post("/internal/lock", json={"user_id": uid, "rule_id": "1; rm"}).status_code == 422
+
+
+def test_legacy_lock_value_still_locked(fake_redis):
+    """Khóa ghi trước tuần 9 (giá trị "1") vẫn là đang khóa, lý do không rõ."""
+    fake_redis.set(security.key_locked(5), "1", ex=100)
+    (info,) = security.get_lock_infos(fake_redis, [5])
+    assert info.reason == "unspecified" and info.rule_id is None and 0 < info.expires_in_s <= 100
 
 
 def test_lock_rejects_non_positive_seconds(internal_client, seeded):
