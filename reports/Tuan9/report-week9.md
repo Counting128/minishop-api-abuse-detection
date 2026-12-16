@@ -21,17 +21,17 @@
 
 | # | Việc | Nguồn | Trạng thái |
 | --- | --- | --- | --- |
-| T1 | Commit phần code sửa ngày 6–7/12 (mở khóa, 423, 100270, KB3a bấm ×, `burp_dpop.py`) | Thread xử lý nhận xét của cô | [ ] |
-| T2 | Rebuild lab: `up -d --build` api + frontend, chép `minishop_rules.xml` lên Wazuh, restart manager | Như trên | [ ] |
-| T3 | Quay 5 KB + phần token/DPoP bằng Burp (§3) | Góp ý GVHD | [ ] |
-| T4 | Chụp lại/chụp thêm ảnh cho báo cáo cuối kỳ trong lúc quay (§4) | Đối chiếu báo cáo cuối kỳ | [ ] |
+| T1 | Commit phần code sửa ngày 6–7/12 (mở khóa, 423, 100270, KB3a bấm ×, `burp_dpop.py`) | Thread xử lý nhận xét của cô | [x] (commit `aafdbdc`) |
+| T2 | Rebuild lab: `up -d --build` api + frontend, chép `minishop_rules.xml` lên Wazuh, restart manager | Như trên | [x] Lab đã chạy code mới: clip 15–16/12 có 423, trang Quản lý user, 100212, 100221, 100270 |
+| T3 | Quay 5 KB + phần token/DPoP bằng Burp (§3) | Góp ý GVHD | Đang làm: 7/10 clip KB dùng được, KB4 Before thiếu cảnh Wazuh; còn KB3a ×2, KB3b After, KB4 After, token/DPoP (§3.10) |
+| T4 | Chụp lại/chụp thêm ảnh cho báo cáo cuối kỳ trong lúc quay (§4) | Đối chiếu báo cáo cuối kỳ | Ảnh 423, Quản lý user + lý do khóa, 100270 cắt được từ clip KB1/KB2 After; còn Hình 5.9, 5.10, 5.15 (§3.10) |
 | T5 | Sửa chữ báo cáo cuối kỳ: 3.9, 3.10, 4.3, 5.2, 6.2 + Hình 2.6 | Như trên | [ ] |
 | T6 | Sửa luật 100203: đổi mô tả "quá nhiều lần login sai", gộp cảnh báo theo tần suất (~26 cảnh báo/lượt KB2) | Báo cáo tuần 8, mục V | Code xong (100203 level 5 + 100205 gộp), chờ cài lab |
-| T7 | Luật tương quan KB1 "đăng nhập thành công từ IP đã bị gắn cờ" (nếu kịp, không thì ghi vào giới hạn) | Báo cáo tuần 8, mục V | Code xong bằng sự kiện app `stuffing_compromise` + 100212 khóa tài khoản (§5), chờ cài lab |
+| T7 | Luật tương quan KB1 "đăng nhập thành công từ IP đã bị gắn cờ" (nếu kịp, không thì ghi vào giới hạn) | Báo cáo tuần 8, mục V | Code xong bằng sự kiện app `stuffing_compromise` + 100212 khóa tài khoản (§5); đã chạy trên lab (clip KB1 After) |
 | T8 | Giải thích vì sao `/auth/refresh` After nhanh hơn Before | `KetQua_BeforeAfter.md` §6 | [ ] |
 | T9 | Viết lại script thuyết minh theo mốc thời gian của clip mới | Sau T3 | [ ] |
 | T10 | Slide final (lấy lại phần dùng được từ slide tuần 8) | Sau T3 | [ ] |
-| T11 | Luật "đã lộ" theo nhận xét của cô: KB1 100212, KB2 100221, KB3a 100232 (gói A, §5) | Nhận xét GVHD | Code + test xong, chờ cài lab và quay lại clip After |
+| T11 | Luật "đã lộ" theo nhận xét của cô: KB1 100212, KB2 100221, KB3a 100232 (gói A, §5) | Nhận xét GVHD | 100212, 100221 đã nổ trên lab và có trong clip; 100232 chờ quay KB3a After |
 
 ## 3. Kịch bản quay video demo lab
 
@@ -163,10 +163,43 @@ Thứ tự chiếu: token Before → token After → proof DPoP → code server 
 
 ### 3.9. Checklist sau khi quay
 
-- [ ] 10 clip KB (5 KB × Before/After) + clip token/DPoP trong `reports/Video/`
+- [ ] 10 clip KB (5 KB × Before/After) + clip token/DPoP trong `reports/Video/` (đang có 6 clip chính + 1 clip trung gian KB3b, xem §3.10; còn KB3a B/A, KB3b After, KB4 After, token/DPoP)
 - [ ] Mỗi clip thấy rõ cờ `.env`, request trong Burp, kết quả, rule id trên Dashboard
 - [ ] Dashboard ghi chú "UTC+7" khi đặt cạnh `active-responses.log` (UTC)
 - [ ] Đã chụp 6 ảnh cho báo cáo (§4)
+
+### 3.10. Rà các clip đã quay (2026-12-16)
+
+Clip nằm ở `reports/Video/New/` (`*_edit.mp4`, 1920×1128). Clip cũ (kịch bản trước Burp, KB3a kiểu Referer) dời sang
+`reports/Video/Old/`, không dùng nữa. Đã xem bằng cách trích khung hình theo từng đoạn 5 s.
+
+| Clip | Ngày quay | Dài | Có gì | Đánh giá |
+| --- | --- | --- | --- | --- |
+| `KB1_Before` | 11/12 | 1:02 | `.env` (`TRUST_ANY_XFF=on`, `BEHAVIOR_MODULE=off`); Repeater `/auth/login` với XFF 1.2.3.4 / 1.2.3.5, `app.json` ghi `src_ip` giả; `kb1_stuffing.py` chiếm **5 tài khoản** (trang, vy, bao, yen, tuan); Dashboard lọc 100210 không có kết quả | Đủ |
+| `KB1_After` | 15/12 | 1:55 | `.env` After; Burp gửi XFF 1.2.3.5 nhưng `app.json` ghi IP thật 192.168.50.10; `kb1_stuffing.py --dpop` chiếm 1 tài khoản (trang, request 6), sau đó chuyển sang **403** (từ `[50/500]` đến hết đều 403), kết thúc 1/499; Dashboard có **100210**, **100212** (12), 100202, 100200; trang Quản lý user hiện trang "Đang bị khóa · Tài khoản bị chiếm (credential stuffing) · luật 100212 · đến khi admin mở khóa"; trang đăng nhập nhận thông báo 423 "liên hệ CSKH"; admin bấm Mở khóa (hộp xác nhận) | Đủ, có cả phần mới §5. Đoạn chạy `curl /health` chỉ thấy gõ lệnh, không rõ kết quả 403 trên màn hình |
+| `KB2_Before` | 11/12 | 0:59 | `.env` (`OBJECT_AUTHZ=off`, `BEHAVIOR_MODULE=off`); Repeater đổi `/api/orders/241` → `242` → **200** (đơn user 23, địa chỉ, tổng tiền); `kb2_bola.py` đọc **20/20** đơn lạ + `/invoice` 200; cảnh Wazuh (clip bổ sung 16/12, thay cảnh archives cũ): `rule.id: 100220 or 100221` (20:05–20:15) ra **No results**, rồi `rule.id: 100110 and data.path: /api/orders*` ra **46 hits** `GET /api/orders/{id}/invoice -> 200` (có log, không cảnh báo) | Đủ, đã thay cảnh archives bằng cảnh alerts đúng khoảng giờ. Header trang hiện "trang (pwned)" do đổi `full_name` từ lượt KB4 thử trước, nên `seed` lại nếu quay lại |
+| `KB2_After` | 16/12 | 1:54 | `.env` After; Repeater `/api/orders/242` + proof mới (`burp_dpop.py ... --token`) → **404**; `/242/invoice` → **200**; `kb2_bola.py --dpop` 404 rồi 423 khi tài khoản bị khóa; Dashboard **100221** (Lộ dữ liệu, đơn #242 qua `/invoice`) + **100220**; `active-responses.log` có `LOCK rule 100212` (lượt KB1) và `LOCK rule 100220`; đăng nhập nhận 423; Quản lý user "Dò đơn hàng của người khác (BOLA) · luật 100220 · tự mở sau 14 phút"; Mở khóa → **100270** | Đủ, có cả phần mới §5 |
+| `KB3b_Before` | 11/12 | 1:08 | `.env` (`TOKEN_ROTATION=off`, `DPOP=off`); bắt `POST /auth/refresh` của nạn nhân, Repeater gửi lại cùng cookie nhiều lần → **200** mỗi lần, access token mới gọi `/api/me` 200; cảnh Wazuh (clip bổ sung 16/12, thay cảnh archives cũ): `rule.id: 100230 or 100231` (23:35–23:45) ra **No results**, rồi `rule.id: 100120` ra **15 hits** refresh/logout của `trang`, mở Document Details thấy `data.src_ip: 192.168.50.10` (IP Kali) | Đủ, đã thay cảnh archives bằng cảnh alerts đúng khoảng giờ |
+| `KB3b_Middle` | 11/12 | 0:35 | `.env` (`TOKEN_ROTATION=on`, `DPOP=off`); gửi lại cookie đã dùng → **401** `invalid credentials`; Dashboard **100230** | **Bỏ khỏi demo chính** (chốt 2026-12-16, report-week8 §4), giữ làm clip dự phòng khi bị hỏi "rotation bắt reuse rồi thì cần gì DPoP". Thiếu cảnh nạn nhân bị đăng xuất (cột "Nạn nhân: mất phiên" §3.5) nên chưa chứng minh được điểm riêng; so sánh 3 trạng thái chuyển vào báo cáo viết |
+| `KB4_Before` | 11/12 | 1:14 | `.env` (`OBJECT_AUTHZ=on`, `PROPERTY_AUTHZ=off`, `DPOP=off`); user `vy` sửa hồ sơ, Repeater thêm `"role":"admin"` → **200**, `/api/me` trả `role: admin`; `GET /api/orders` (danh sách mọi đơn) và `/api/orders/248` của user 20 → 200 dù `OBJECT_AUTHZ=on` | Đã **cắt** cảnh Wazuh archives ở cuối (sai dữ liệu: mở archives không lọc, toàn sự kiện SCA). Clip kết ở Burp đọc đơn người khác. **Không quay lại** cảnh Wazuh Before cho KB4: lúc quay 11/12 luật tùy chỉnh trên Wazuh vẫn bật nên `role_change` ở Before vẫn làm **100261 nổ** (không ra "No results") — ý "Before không chặn, chỉ phát hiện sau khi đã thành admin" đưa vào báo cáo viết (chốt 2026-12-16) |
+
+**Còn phải quay:**
+
+1. **KB3a Before + After** (§3.4), After phải có **100232** khi phát lại bị 401. Đã sửa `DEFAULT_COLLECTOR` trong
+   `malicious-ad.tsx` về IP lab Kali `192.168.50.10` (2026-12-16) để link nạn nhân còn `/products?kb3a=1` (collector
+   nằm trong SDK, không lộ trên URL) — **phải `up -d --build` lại frontend trên Web Server trước khi quay**.
+2. **KB3b After** (§3.5): proof ký bằng khóa kẻ tấn công → 401, nạn nhân giữ phiên, **100231** (không khóa tài khoản).
+3. **KB4 After** (§3.6): thêm `role` → **422**, **100262** (không khóa tài khoản).
+4. **Token + DPoP** (§3.7): chiếu code, không cần lab. Kiểm lại số dòng trước khi chiếu.
+
+KB4 Before **không quay lại** cảnh Wazuh (xem bảng trên): đã cắt cảnh archives, ý "Before không chặn" đưa vào báo cáo viết.
+
+**Ảnh §4 lấy từ clip có sẵn:** màn hình 423 và Quản lý user có lý do khóa + nút Mở khóa (KB1 After, khoảng 1:45–1:55),
+cảnh báo 100270 (KB2 After, khoảng 1:50). Hình 5.9, 5.10 chờ KB3a; Hình 5.15 (KB4 đăng nhập sau khi bị khóa) dùng chung màn 423 từ KB1/KB2 After, sửa chú thích (KB4 After không khóa nên không có 423 riêng).
+
+**Lưu ý nhỏ (không cần quay lại):** các clip quay ngày 11/12 (KB1/KB2/KB3b/KB4 Before) còn header
+`Referrer-Policy: unsafe-url` trong response, là cấu hình cũ trước khi gỡ `TOKEN_IN_URL` cùng ngày. Không ảnh hưởng nội
+dung KB; nếu cô hỏi thì giải thích là bản build trước khi đổi KB3a.
 
 ## 4. Ảnh cần cho báo cáo cuối kỳ
 
@@ -243,3 +276,6 @@ mật khẩu vẫn đăng nhập lại được sau khi mở khóa; MFA / xác m
   `access_key_mismatch`; luật 100212 (khóa tài khoản), 100221, 100232; sửa 100203 + thêm 100205 (T6). Code + test xong,
   chưa cài lab, chưa quay lại clip.
 - 2026-12-14: khóa `permanent` cho 100212/100261 + lưu và hiện lý do khóa trên trang admin. Chưa cài lab.
+- 2026-12-16: rà 7 clip trong `reports/Video/New/` (§3.10). Lab đã chạy code gói A (100212, 100221, 100270 có trong clip).
+  Đủ: KB1 Before/After, KB2 Before/After, KB3b Before, KB3b chỉ rotation. KB4 Before thiếu cảnh 100261/LOCK/423. Còn
+  quay: KB3a ×2, KB3b After, KB4 After, token/DPoP.
