@@ -19,7 +19,7 @@
 | W3 | Cắt và chụp lại ảnh cho báo cáo cuối kỳ (§3) | report-week9 T4 | [x] |
 | W4 | Sửa `BaoCao_CuoiKy_DACN.docx` cho khớp code (§4) | report-week9 T5 | [x] Mọi hình đã khớp code (65 hình) |
 | W5 | Sửa `run_e2e.py`: đăng nhập khi bị khóa kỳ vọng 423 (trước ghi 401) | Rà ảnh 17/12 | [x] Đã chạy trên lab: Before 67/67, After 78/78 |
-| W7 | Đo lại Bảng 4.3 (E2E 3 profile, UI, tranh chấp nhiều tab) | Rà ảnh 17/12 | Before 67/67, KB3b 71/71, After 78/78, tranh chấp đạt; UI chờ chạy lại sau khi sửa `run_ui.py` (§6) |
+| W7 | Đo lại Bảng 4.3 (E2E 3 profile, UI, tranh chấp nhiều tab) | Rà ảnh 17/12 | [x] Before 67/67, KB3b 71/71, After 78/78, UI 22/22, tranh chấp nhiều tab đạt |
 | W6 | Việc mang từ tuần 9: T8 (vì sao `/auth/refresh` After nhanh hơn), T9 (script thuyết minh), T10 (slide final) | report-week9 §2 | [ ] |
 
 ## 2. Rà các clip đã quay (2026-12-16, bổ sung 2026-12-17)
@@ -111,13 +111,36 @@ dung KB; nếu cô hỏi thì giải thích là bản build trước khi đổi 
 - **Hình 4.13** thay bằng ảnh Bảo chụp trên lab 17/12 (`Hinh4.13_cau_hinh_khoi_dong.png`; ảnh gốc 1 dòng rất rộng lưu ở
   `..._goc.png`, bản dùng trong báo cáo cắt mỗi dòng làm hai để chữ đọc được). Ảnh mới không còn `TOKEN_IN_URL`, ngưỡng
   KB1 = 8. Ảnh chụp ở profile Before (`BEHAVIOR_MODULE=off`) nên chú thích đổi "BEHAVIOR_MODULE=on và các ngưỡng" →
-  "sáu cờ và các ngưỡng". Ghi chú: `dpop_iat_window_s` trên lab là 300, `.env.example` ghi 60 (báo cáo không nêu số này).
+  "sáu cờ và các ngưỡng". Ghi chú: `dpop_iat_window_s` trên lab là 300, `.env.example` ghi 60; đoạn cấu hình §5.1.3 đã sửa theo lab (rà lần 4).
 - **Sửa chữ còn sót (rà lần 3):** "327 test" → 357 (mục 4.7.1 và tóm tắt Chương 4); "Bảng 3.3 liệt kê bảy cờ" → sáu
   cờ; đoạn DPoP "lấy được token qua … Referer" → "qua mã độc chạy trong trang"; Bảng 4.3 dòng E2E Before 69/69 → **67/67**
   (chạy lại trên lab 17/12 bằng `run_e2e.py` mới, ảnh `screenshots/E2E_before_67_67.png`; ít hơn 2 bước vì đã bỏ các
   kiểm `TOKEN_IN_URL`).
 - **Hình 5.20** vẽ lại (`Tuan10/ve_hinh5.20.py`, số liệu `Tuan8/KetQua_BeforeAfter.md`): chú giải đưa lên trên, không
   còn đè nhãn 10/10 của cột KB1.
+- **Rà nội dung chữ với code (rà lần 4, 2026-12-17)**, sửa 11 chỗ:
+  - §5.1.1 bỏ "và chấp nhận token trên URL" (cờ `TOKEN_IN_URL` đã bỏ).
+  - §5.1.3 đoạn `.env`: `DPOP_IAT_WINDOW_S=300` (khớp Hình 4.13 lab), thêm `LOCK_DEFAULT_S=900`.
+  - §3.6.4 `/internal/lock`: thêm khóa đến khi admin mở (`permanent: true`, luật 100212, 100261).
+  - Bảng 3.4 thêm `POST .../{id}/unlock` (admin).
+  - Bảng 4.1 số dòng theo code hiện tại: main+run 251, config 226, auth 420, security 317, behavior 286,
+    logging_json 246, routers 678; Bảng 4.2 `incident_timeline.py` 259.
+  - Số test DPoP: §4.2.4 "35 test DPoP phía máy chủ" (13 proof hỏng tham số hóa), §4.7.1 "45 test cho DPoP
+    (35 phía máy chủ, 10 cho thư viện ký proof)". Đếm từ mã nguồn, chưa chạy pytest (máy dev thiếu `fakeredis`).
+  - Log `audit` gồm cả `account_unlock` (Bảng 3.7, §4.2.6).
+  - Bảng 2.2 thêm T1078 (100212), T1498 (100241), T1595 (100251); TLTK [9] liệt kê đủ 9 mã.
+  - §4.1.3 rate limit thêm `/redoc`, `/openapi.json`.
+- **Bộ luật và phụ lục (rà lần 5, 2026-12-17):**
+  - §3.9.1 viết lại theo đúng `minishop_rules.xml`: 28 luật, ba lớp (nền 1001xx 6 luật; lớp sự kiện 100200, 100201,
+    100203, 100240, 100250; lớp cảnh báo 17 luật).
+  - Bảng 3.8 đổi tên "Các luật trong dải 1002xx", thêm 5 luật lớp sự kiện (đủ 22 luật); 100212 ATT&CK
+    "T1078, T1110.004" như file luật. Mức, tần suất, cửa sổ của mọi dòng đã đối chiếu khớp.
+  - Chương 6: "17 luật tương quan" → "28 luật (trong đó 17 luật sinh cảnh báo)".
+  - Thêm **Phụ lục C** (decoder + `minishop_rules.xml`) và **Phụ lục D** (`ar-config.xml`), nguyên văn từ
+    `deploy/wazuh/`, bỏ khối chú thích đầu file và đường dẫn `docs/`; không kèm hai script (đã trích ở Hình 4.17, 4.18).
+    Báo cáo 110 → 118 trang.
+  - Sửa 2 dòng chú thích cũ trong `deploy/wazuh/minishop_rules.xml` (cách cài: file riêng, không dán vào
+    `local_rules.xml`; log audit gồm cả `account_unlock`). Chỉ chú thích, luật không đổi.
 
 ## 5. Gói A: bổ sung sau rà soát "giống doanh nghiệp" (2026-12-14)
 
@@ -164,10 +187,11 @@ mật khẩu vẫn đăng nhập lại được sau khi mở khóa; MFA / xác m
 - [x] Bảng 4.3 đo lại trên lab 17/12 (ảnh trong `screenshots/`): KB3b trung gian (Before + `TOKEN_ROTATION=on`)
   73/73 → **71/71** (`E2E_kb3b_trung_gian_71_71.png`); tranh chấp refresh After: bật Web Locks `[200×4]` phiên còn, tắt
   `[200, 401×4]` phiên bị khai tử, không đổi chữ (`UI_refresh_race_after.png`).
-- [ ] Bảng 4.3 dòng **giao diện Chrome After**: lần chạy 17/12 ra **21/22**, FAIL ở bước KB3a vì collector trên Kali
+- [x] Bảng 4.3 dòng **giao diện Chrome After**: lần chạy 17/12 ra **21/22**, FAIL ở bước KB3a vì collector trên Kali
   không bật, tab `?t=` thành `chrome-error://` (`UI_after_21_22_kb3a_fail_collector_tat.png`). Đã sửa `run_ui.py`: chặn
   `**/uu-dai**` ngay trong trình duyệt test (trả trang giả), test không còn phụ thuộc Kali và token test không ra ngoài.
-  Cần chép `run_ui.py` mới lên lab, chạy lại ở profile After, rồi sửa dòng 21/21 theo số mới.
+  Chạy lại trên lab sau khi sửa: **22/22** (`UI_after_22_22.png`; thêm 1 bước so với 21 cũ là bước KB3a), Bảng 4.3
+  dòng giao diện Chrome 21/21 → 22/22.
 - [x] Hình 5.20 (§4).
 - [ ] Clip token/DPoP (report-week9 §3.7).
 - [ ] W6.
@@ -189,3 +213,17 @@ mật khẩu vẫn đăng nhập lại được sau khi mở khóa; MFA / xác m
 - 2026-12-17: E2E Before trên lab 67/67 (Bảng 4.3); sửa "327", "bảy cờ", "Referer" còn sót; rà lại 65 hình, chỉ còn Hình 4.22.
 - 2026-12-17: E2E After trên lab 78/78, thay Hình 4.22 và Bảng 4.3. Mọi hình trong báo cáo đã khớp code.
 - 2026-12-17: đo lại Bảng 4.3 (KB3b 71/71, tranh chấp nhiều tab đạt); UI After 21/22 do collector Kali tắt → sửa `run_ui.py` chặn `/uu-dai` trong trình duyệt test.
+- 2026-12-17: UI After chạy lại với `run_ui.py` mới 22/22, sửa Bảng 4.3. Bảng 4.3 đã đo lại đủ cả 5 dòng.
+- 2026-12-17: rà nội dung chữ của báo cáo với code/config, sửa 11 chỗ lệch (§4, rà lần 4).
+- 2026-12-17: sửa §3.9.1, Bảng 3.8 khớp file luật; thêm Phụ lục C (decoder, luật), D (active response) (§4, rà lần 5).
+- 2026-12-17: kiểm nốt các ý trong báo cáo:
+  - pytest trên máy dev (`backend/.venv`) đạt **357/357**, có **45** test DPoP (khớp §4.2.4 và §4.7.1).
+    3 test chạy thật `revoke_session.sh` chỉ đạt khi `python3` trỏ tới Python thật. Trên Windows `python3`
+    là bản giả của Microsoft Store, nên phải tạo shim tạm; trên Linux không cần.
+  - Ảnh `screenshots/AR_scripts_root_wazuh_750.png`: hai script AR trên Web Server có chủ `root:wazuh`, quyền 750,
+    cùng kích thước với bản trong repo (khớp §4.5.2).
+  - `chronyc tracking` trên Web Server (`screenshots/chrony_web_server.png`): System time lệch 0,00079 s, RMS offset
+    0,00076 s, Leap status Normal, khớp §4.1.1 ("dưới 1 giây").
+  - `chronyc tracking` trên Wazuh Server (`screenshots/chrony_wazuh_server.png`): đồng bộ theo Web Server
+    (10.10.30.11, stratum 5), System time lệch 0,000016 s, Leap status Normal. Hai máy dùng để đo thời gian lệch nhau
+    cỡ micro giây. Mọi ý trong báo cáo kiểm được đều đã khớp.

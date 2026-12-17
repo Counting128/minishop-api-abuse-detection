@@ -1,6 +1,6 @@
 <!--
   Rule nền mini shop cho Wazuh manager 4.14.8 (docs/report-week2.md §5.1, docs/lab-setup.md §9).
-  Cài: dán khối <group> dưới vào /var/ossec/etc/rules/local_rules.xml trên Wazuh Server, kiểm bằng
+  Cài: chép file này thành /var/ossec/etc/rules/minishop_rules.xml trên Wazuh Server (file riêng từ 2026-11-03), kiểm bằng
   wazuh-logtest (Phase 3) rồi `systemctl restart wazuh-manager`.
 
   Cần decoder deploy/wazuh/minishop_decoder.xml (field log_type, method, path, status... đã được tách).
@@ -63,7 +63,7 @@
     <group>minishop_nginx,</group>
   </rule>
 
-  <!-- app.json, log_type=audit: thay đổi quyền (hiện chỉ event_type=role_change, docs/log-format.md §16.6).
+  <!-- app.json, log_type=audit: đổi role và mở khóa tài khoản (event_type=role_change, account_unlock; docs/log-format.md §16.6).
        Ghi ở MỌI trạng thái cờ. Giống log behavior, dòng audit có cả "timestamp" lẫn "event_type" nên rule
        Suricata gốc 86600 bắt trước 100100 -> nhận thêm cha 86600 (xem 100130).
        Thêm tuần 4 (điểm 12): trước đó 100100 thiếu "audit" nên log role_change bị bỏ qua hoàn toàn. -->
