@@ -316,7 +316,7 @@ def run(env: dict[str, str]) -> None:
     r = httpx.post(INTERNAL + "/internal/lock", json={"user_id": xid, "seconds": 30},
                    headers={"X-Internal-Key": key})
     check("internal lock → 200", r.status_code == 200, r.text[:200])
-    check("login khi bị khóa → 401", X.login().status_code == 401)
+    check("login khi bị khóa → 423", X.login().status_code == 423)
     rec = last_log("app.json", lambda x: x.get("action") == "login" and x.get("username") == xname)
     check("log login_result=locked", rec and rec.get("login_result") == "locked", rec)
     r = http.post(BASE + "/internal/lock", json={"user_id": xid}, headers={"X-Internal-Key": key})
