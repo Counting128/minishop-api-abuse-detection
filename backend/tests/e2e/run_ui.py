@@ -283,6 +283,9 @@ def run(env: dict[str, str], browser_name: str, internal: str) -> None:
 
         # ===== KB3a: quảng cáo độc hại trộm token + bấm × exfil sang collector =====
         kctx = mk()
+        # Chặn collector ngay trong trình duyệt test: không phụ thuộc Kali có bật kb3a_collector.py hay không (không
+        # chặn thì tab mới thành chrome-error:// khi collector tắt), và token test không rời khỏi máy chạy test.
+        kctx.route("**/uu-dai**", lambda route: route.fulfill(status=200, content_type="text/html", body="collector stub"))
         kpage = new_page(kctx, "kb3a")
 
         def kb3a_flow():

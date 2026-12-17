@@ -17,8 +17,9 @@
 | W1 | Khóa đến khi admin mở cho 100212/100261, lưu và hiện lý do khóa (§5) | Rà soát 14/12 | [x] Code + test (357 pass), đã chạy trên lab (clip KB1/KB2 After) |
 | W2 | Quay và edit 10 clip KB, rà từng khung (§2) | report-week9 T3 | [x] Còn clip token/DPoP (report-week9 §3.7) |
 | W3 | Cắt và chụp lại ảnh cho báo cáo cuối kỳ (§3) | report-week9 T4 | [x] |
-| W4 | Sửa `BaoCao_CuoiKy_DACN.docx` cho khớp code (§4) | report-week9 T5 | [x] Còn Hình 4.13, 4.22 cần chụp trên lab (§6) |
-| W5 | Sửa `run_e2e.py`: đăng nhập khi bị khóa kỳ vọng 423 (trước ghi 401) | Rà ảnh 17/12 | [x] Sửa code, **chưa chạy lại trên lab** |
+| W4 | Sửa `BaoCao_CuoiKy_DACN.docx` cho khớp code (§4) | report-week9 T5 | [x] Mọi hình đã khớp code (65 hình) |
+| W5 | Sửa `run_e2e.py`: đăng nhập khi bị khóa kỳ vọng 423 (trước ghi 401) | Rà ảnh 17/12 | [x] Đã chạy trên lab: Before 67/67, After 78/78 |
+| W7 | Đo lại Bảng 4.3 (E2E 3 profile, UI, tranh chấp nhiều tab) | Rà ảnh 17/12 | Before 67/67, KB3b 71/71, After 78/78, tranh chấp đạt; UI chờ chạy lại sau khi sửa `run_ui.py` (§6) |
 | W6 | Việc mang từ tuần 9: T8 (vì sao `/auth/refresh` After nhanh hơn), T9 (script thuyết minh), T10 (slide final) | report-week9 §2 | [ ] |
 
 ## 2. Rà các clip đã quay (2026-12-16, bổ sung 2026-12-17)
@@ -98,7 +99,7 @@ dung KB; nếu cô hỏi thì giải thích là bản build trước khi đổi 
 - **Hình 4.18** tạo lại từ `deploy/wazuh/revoke_session.sh` dòng 82–140 (`Tuan10/ve_hinh4.18.py`, đọc thẳng file, không
   gõ tay); chú thích: "ba nhánh 100212, 100220, 100261 đều gọi /internal/lock". Mục lục/danh mục cập nhật lại bằng
   Word (110 trang).
-- **Rà toàn bộ 69 hình (2026-12-17, lần 2)** và sửa thêm:
+- **Rà toàn bộ 65 hình (2026-12-17, lần 2)** và sửa thêm:
   - **Hình 1.2** vẽ lại: ô "Token bị lộ (Referer, log)" → "Token bị trộm (mã độc trong trang) → phát lại".
   - **Hình 3.1** vẽ lại: mũi tên phản ứng chỉ còn `/internal/lock`; FastAPI thêm "chặn đăng nhập khi bị khóa (423)";
     Redis thêm "cờ khóa". Script: `Tuan10/ve_hinh1.2_3.1.py`.
@@ -107,6 +108,16 @@ dung KB; nếu cô hỏi thì giải thích là bản build trước khi đổi 
     thay cho ảnh nano cũ (khóa `global_login` cũ theo IP, chữ ký `attack` cũ).
   - Đoạn văn dẫn Hình 4.11: "ba nhóm khóa" → "bốn nhóm khóa", thêm `behavior:kb1_ok:<src_ip>`; chú thích 4.11 sửa theo.
   - Mục lục/danh mục cập nhật lại bằng Word (vẫn 110 trang).
+- **Hình 4.13** thay bằng ảnh Bảo chụp trên lab 17/12 (`Hinh4.13_cau_hinh_khoi_dong.png`; ảnh gốc 1 dòng rất rộng lưu ở
+  `..._goc.png`, bản dùng trong báo cáo cắt mỗi dòng làm hai để chữ đọc được). Ảnh mới không còn `TOKEN_IN_URL`, ngưỡng
+  KB1 = 8. Ảnh chụp ở profile Before (`BEHAVIOR_MODULE=off`) nên chú thích đổi "BEHAVIOR_MODULE=on và các ngưỡng" →
+  "sáu cờ và các ngưỡng". Ghi chú: `dpop_iat_window_s` trên lab là 300, `.env.example` ghi 60 (báo cáo không nêu số này).
+- **Sửa chữ còn sót (rà lần 3):** "327 test" → 357 (mục 4.7.1 và tóm tắt Chương 4); "Bảng 3.3 liệt kê bảy cờ" → sáu
+  cờ; đoạn DPoP "lấy được token qua … Referer" → "qua mã độc chạy trong trang"; Bảng 4.3 dòng E2E Before 69/69 → **67/67**
+  (chạy lại trên lab 17/12 bằng `run_e2e.py` mới, ảnh `screenshots/E2E_before_67_67.png`; ít hơn 2 bước vì đã bỏ các
+  kiểm `TOKEN_IN_URL`).
+- **Hình 5.20** vẽ lại (`Tuan10/ve_hinh5.20.py`, số liệu `Tuan8/KetQua_BeforeAfter.md`): chú giải đưa lên trên, không
+  còn đè nhãn 10/10 của cột KB1.
 
 ## 5. Gói A: bổ sung sau rà soát "giống doanh nghiệp" (2026-12-14)
 
@@ -147,11 +158,17 @@ mật khẩu vẫn đăng nhập lại được sau khi mở khóa; MFA / xác m
 
 ## 6. Còn lại
 
-- [ ] **Hình 4.13** (cấu hình khởi động): ảnh còn cờ `TOKEN_IN_URL` và ngưỡng KB1 = 5, `.env` hiện là 8. Chụp lại
-  `docker logs minishop-api-1 2>&1 | head -30` sau khi `up -d` trên lab.
-- [ ] **Hình 4.22** (E2E 80/80): ảnh còn "login khi bị khóa → 401". Chạy lại `python backend/tests/e2e/run_e2e.py`
-  trên lab (đã sửa dòng 319 thành 423), chụp dòng tổng kết. Nếu số bước khác 80 thì sửa chú thích và đoạn văn.
-- [ ] Hình 5.20: chú giải "After" đè nhãn 10/10 của cột KB1 (lỗi trình bày nhỏ).
+- [x] Hình 4.13 (§4).
+- [x] **Hình 4.22**: E2E After chạy lại trên lab 17/12 đạt **78/78** (có "login khi bị khóa → 423"); thay ảnh
+  (`screenshots/Hinh4.22_e2e_after_78_78.png`), chú thích "80/80" → "78/78", Bảng 4.3 dòng After 80/80 → 78/78.
+- [x] Bảng 4.3 đo lại trên lab 17/12 (ảnh trong `screenshots/`): KB3b trung gian (Before + `TOKEN_ROTATION=on`)
+  73/73 → **71/71** (`E2E_kb3b_trung_gian_71_71.png`); tranh chấp refresh After: bật Web Locks `[200×4]` phiên còn, tắt
+  `[200, 401×4]` phiên bị khai tử, không đổi chữ (`UI_refresh_race_after.png`).
+- [ ] Bảng 4.3 dòng **giao diện Chrome After**: lần chạy 17/12 ra **21/22**, FAIL ở bước KB3a vì collector trên Kali
+  không bật, tab `?t=` thành `chrome-error://` (`UI_after_21_22_kb3a_fail_collector_tat.png`). Đã sửa `run_ui.py`: chặn
+  `**/uu-dai**` ngay trong trình duyệt test (trả trang giả), test không còn phụ thuộc Kali và token test không ra ngoài.
+  Cần chép `run_ui.py` mới lên lab, chạy lại ở profile After, rồi sửa dòng 21/21 theo số mới.
+- [x] Hình 5.20 (§4).
 - [ ] Clip token/DPoP (report-week9 §3.7).
 - [ ] W6.
 
@@ -168,3 +185,7 @@ mật khẩu vẫn đăng nhập lại được sau khi mở khóa; MFA / xác m
 - 2026-12-17: rà lại toàn bộ hình (§4): vẽ lại Hình 1.2, 3.1, 3.7; tạo lại ảnh code 4.11, 4.12, 4.18, 4.19 từ file hiện
   tại; Hình 5.19 ghép 3 ảnh `measure.py` (Before, After, KB2 After đo lại). Sửa `run_e2e.py` (423). Tạo file này,
   chuyển các mục từ 14/12 khỏi report-week9.
+- 2026-12-17: thay Hình 4.13 (ảnh lab mới, sửa chú thích), vẽ lại Hình 5.20 (§4).
+- 2026-12-17: E2E Before trên lab 67/67 (Bảng 4.3); sửa "327", "bảy cờ", "Referer" còn sót; rà lại 65 hình, chỉ còn Hình 4.22.
+- 2026-12-17: E2E After trên lab 78/78, thay Hình 4.22 và Bảng 4.3. Mọi hình trong báo cáo đã khớp code.
+- 2026-12-17: đo lại Bảng 4.3 (KB3b 71/71, tranh chấp nhiều tab đạt); UI After 21/22 do collector Kali tắt → sửa `run_ui.py` chặn `/uu-dai` trong trình duyệt test.
